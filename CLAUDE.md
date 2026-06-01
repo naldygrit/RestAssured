@@ -1,0 +1,110 @@
+# RestAssured — Project Context for Claude Code
+
+## What this project is
+
+RestAssured is a Smart Will Vault that orchestrates the transmission of personal
+legacies in France. A cryptographic protocol (WebCrypto + Shamir 2-of-3 + ERC-4337
++ Arweave + ZK commitments + L2 audit anchoring) wrapped in a notaire-anchored
+legal product. Full spec: `SPEC.md` (v1.1, 1,087 lines).
+
+## Build philosophy — non-negotiable
+
+**Integrators of audited cryptography, never authors.**
+
+All crypto operations use mature, audited SDKs:
+- `shamir-secret-sharing` (Privy, Cure53 + Zellic audited) — Shamir 2-of-3
+- `@noble/hashes` — Argon2id KDF
+- `@noble/curves` — Pedersen commitments
+- `snarkjs` + `circom` — Merkle tree commitments where needed
+- Alchemy Account Kit / ZeroDev — ERC-4337 smart accounts
+
+`packages/crypto/` is the only place in the monorepo that may import
+cryptographic libraries. No other package writes crypto code.
+
+Run `/ultrareview` before any commit that touches `packages/crypto/` or
+`services/chain/`. No exceptions.
+
+## Monorepo map
+
+```
+apps/www/       → restassured.fr        Next.js 16 marketing site
+apps/app/       → app.restassured.fr    Next.js 16 vault PWA
+api/            → api.restassured.fr    Django 5.1 + DRF + Postgres
+services/chain/ → chain.restassured.fr  Node.js sidecar (Arweave, L2, ERC-4337)
+packages/ui/    → @restassured/ui       shadcn/ui components + brand tokens
+packages/types/ → @restassured/types    Shared TypeScript types + flag keys
+packages/crypto/→ @restassured/crypto   Crypto primitives (Session 4+)
+```
+
+Python commands: `api/.venv/bin/python3.12 manage.py <command>`
+
+## Session scope index
+
+| Session | Area |
+|---|---|
+| 1 (done) | Monorepo bootstrap, Django skeleton, OpenFeature wired |
+| 2 | Marketing pages (www): homepage, /familles, /notaires, /equipe, legal pages |
+| 3 | Brand system + shared UI package refinement, PWA service worker |
+| 4 | `packages/crypto`: WebCrypto AES-GCM, Argon2id KDF, Shamir 2-of-3 |
+| 5 | Django models: Vault, VaultOwnership, Document, Beneficiary, ConditionalPermission, ShareEscrow, AuditLog, Identity |
+| 6 | Auth flow: registration, login, email (Resend), Stripe Identity KYC, Stripe Connect notaire onboarding |
+| 7 | Vault onboarding wizard — composable across all 4 vault types |
+| 7b | Multi-owner mechanics: Joint co-signature, Family collaborators, Guardian operation |
+| 8 | Beneficiary designation + Conditional Permission Logic matrix |
+| 9 | Shamir key ceremony + first crypto integration |
+| 10 | Notaire onboarding dashboard |
+| 11 | Death declaration trigger + INSEE bulk file ingestion |
+| 12 | Sorting Hat: post-mortem key release, pre-filled 2705-SD |
+| 13 | Phase 4b: closure letters via La Poste API |
+| 14 | Arweave document storage (services/chain) |
+| 15 | L2 audit log Merkle root anchoring (Base/Optimism) |
+| 16 | ERC-4337 smart account provisioning for heirs |
+| 17 | Heir post-mortem access flow |
+| 18 | ZK commitments for metadata integrity |
+| 19 | Atomic Payout Escrow architecture (Lemonway/Mangopay) |
+| 20 | Phase 4 reconciliation + notaire accounting |
+| 21 | Notaire Pro subscription tier |
+| 22 | End-to-end integration test of full crypto flow |
+| 23 | Security audit documentation |
+| 24 | Security audit by contracted French infosec consultant (€5-15K, non-skippable) |
+| 25 | Soft launch prep |
+
+## What is OUT OF SCOPE until named session
+
+- **Arweave, Backblaze B2** — Session 14. Do not import arweave or ardrive-core-js before Session 14.
+- **L2 / viem / blockchain writes** — Session 15.
+- **ERC-4337, Alchemy Account Kit, ZeroDev** — Session 16.
+- **PSP real money flows** (Lemonway/Mangopay) — Session 19+, gated on legal review.
+- **Full document-level ZK proofs** — post-Series A. ZK commitments over metadata only in v1.
+- **FranceConnect** — v1.1, post-DINUM Datapass approval.
+- **DSP2 / AISP open banking** — v1.1, post-AISP partnership + ACPR counsel sign-off (UNSETTLED).
+- **Capacitor native wrappers** — v1.1, Sessions 26-28.
+- **Ciclade live CDC API** — v2, post-CDC partnership.
+- **Genapi/iNot real API push** — v2, post-partnership.
+
+If a request builds any of the above before its named session, push back and ask.
+
+## Security non-negotiables
+
+- Never write cryptographic primitives. Use the audited SDKs listed above.
+- Never hardcode secrets, API keys, or credentials. Fail at use, not at server start.
+- Defence in depth on every API view: `get_queryset()` filtering AND `check_object_permissions()`.
+- CORS wildcard never acceptable when credentials are involved.
+- Flag any security concern before implementing. If a security skill fires, read it before proceeding.
+- Run `/ultrareview` before any commit touching `packages/crypto/` or `services/chain/`.
+
+## Workflow
+
+- Per-command-approval: present each command and wait for explicit approval.
+- Full file review for load-bearing files (models.py, settings.py, flags.py, any crypto file) before writing.
+- Python: `api/.venv/bin/python3.12 manage.py <command>` — shell activation does not persist.
+- Postgres 14 in dev. Production target is Postgres 16. Upgrade before Session 14.
+- Sessions append to `docs/session-log.md` (create this file in Session 2).
+- Superuser creation: `api/.venv/bin/python3.12 manage.py createsuperuser`.
+
+## Known deviations from spec
+
+- **Postgres 14 in dev** (spec targets 16). Functionally identical for Sessions 1-13.
+  Upgrade to PG16 before Session 14 (Arweave integration). See SPEC.md §7.2.
+- **shadcn/ui components written by hand** in `packages/ui` (Session 1 baseline:
+  Button, Card). Full shadcn registry used in Session 3 brand pass.
