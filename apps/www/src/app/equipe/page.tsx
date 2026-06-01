@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "L'équipe",
   description:
-    "RestAssured est fondé par Toyosi Oladapo, Larry Omoareghan et Oluwabunmi Balogun. SAS enregistrée à Paris, incubée par Paris&Co.",
+    "RestAssured est fondé par Oluwatobi Oladapo, Larry Omoareghan et Oluwabunmi Balogun. SAS enregistrée à Paris, incubée par Paris&Co.",
 };
 
 /* -------------------------------------------------------------------------
@@ -16,30 +16,49 @@ export const metadata: Metadata = {
 type TeamMember = {
   name: string;
   role: string;
-  bio: string;
+  credentials: string[];
+  focus: string;
   placeholder?: boolean;
 };
 
 const TEAM: TeamMember[] = [
   {
-    name: "Toyosi Oladapo",
-    role: "CPO — Chief Product Officer",
-    bio: "Responsable produit et expérience utilisateur. Construit RestAssured de la spécification au code, session par session. Fondateur nigérian basé à Paris.",
+    name: "Oluwatobi Oladapo",
+    role: "Founder & CEO",
+    credentials: [
+      "ex-Head of Product · myCircle (70 000+ utilisateurs)",
+      "ISC2 Certified Cybersecurity Expert",
+      "Behavioral Architect",
+    ],
+    focus: "Vision, architecture Zéro-Connaissance et protocoles de sécurité.",
   },
   {
     name: "Larry Omoareghan",
-    role: "CEO — Directeur général",
-    bio: "Responsable stratégie, partenariats notariaux et développement commercial. Dirige la constitution du réseau d'études partenaires et les conversations institutionnelles.",
+    role: "Co-Founder & CPO",
+    credentials: [
+      "ex-Product Lead · Beternal.life (Digital Legacy & Death Tech)",
+      "The Pensions Regulator — Gouvernement britannique",
+      "Product veteran · Interswitch (licorne fintech africaine)",
+    ],
+    focus: "Stratégie produit, roadmap et cadres réglementaires.",
   },
   {
     name: "Oluwabunmi Balogun",
-    role: "CGO — Chief Growth Officer",
-    bio: "Responsable acquisition, canaux de distribution et relations avec les mutuelles et courtiers. Pilote la stratégie go-to-market pour les segments familles et B2B2C.",
+    role: "Co-Founder & CGO",
+    credentials: [
+      "Growth Lead · Zunoma (Security SaaS) & Pocketfood",
+      "Pipeline B2B construit : +12 M£",
+      "Techstars & 500 Global — Batch 2024",
+    ],
+    focus: "Go-to-Market, partenariats notariaux « Zéro-CAC » et relations investisseurs.",
   },
   {
     name: "CTO français",
     role: "CTO — Directeur technique",
-    bio: "Responsable architecture technique, conformité réglementaire française et relations avec l'écosystème notarial (Genapi, iNot, ADSN). Profil à confirmer.",
+    credentials: [
+      "Profil en cours de confirmation",
+    ],
+    focus: "Architecture technique, conformité réglementaire française et intégration notariale (Genapi, iNot, ADSN).",
     placeholder: true,
   },
 ];
@@ -69,7 +88,7 @@ export default function EquipePage() {
       <section className="bg-white py-20 sm:py-28">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 sm:grid-cols-2">
-            {TEAM.map(({ name, role, bio, placeholder }) => (
+            {TEAM.map(({ name, role, credentials, focus, placeholder }) => (
               <div
                 key={name}
                 className={`rounded-2xl border p-8 ${
@@ -78,10 +97,11 @@ export default function EquipePage() {
                     : "border-slate-200 bg-ra-cream"
                 }`}
               >
-                {/* Avatar placeholder — replaced with photos in Session 3 */}
+                {/* Avatar — replaced with photos in Session 3 */}
                 <div className="mb-4 h-14 w-14 rounded-full bg-ra-navy/10 flex items-center justify-center text-ra-navy font-bold text-lg">
                   {name.charAt(0)}
                 </div>
+
                 <h2 className="text-lg font-semibold text-ra-navy">
                   {name}
                   {placeholder && (
@@ -90,8 +110,21 @@ export default function EquipePage() {
                     </span>
                   )}
                 </h2>
-                <p className="text-sm font-medium text-ra-sky">{role}</p>
-                <p className="mt-3 text-sm leading-relaxed text-slate-600">{bio}</p>
+                <p className="text-sm font-semibold text-ra-sky">{role}</p>
+
+                <ul className="mt-3 space-y-1">
+                  {credentials.map((c) => (
+                    <li key={c} className="flex items-start gap-2 text-xs text-slate-500">
+                      <span className="mt-0.5 flex-shrink-0 text-ra-sky">·</span>
+                      {c}
+                    </li>
+                  ))}
+                </ul>
+
+                <p className="mt-4 text-sm leading-relaxed text-slate-600">
+                  <span className="font-medium text-ra-navy">Focus : </span>
+                  {focus}
+                </p>
               </div>
             ))}
           </div>
@@ -121,12 +154,12 @@ export default function EquipePage() {
           <div className="mt-8 rounded-2xl border border-slate-200 bg-ra-cream p-8 text-sm">
             <dl className="grid gap-4 sm:grid-cols-2">
               {[
-                { dt: "Forme juridique",   dd: "SAS (Société par Actions Simplifiée)" },
-                { dt: "Siège social",      dd: "Paris, France" },
-                { dt: "KBIS",             dd: "Obtenu 2026" },
-                { dt: "SIRET",            dd: "À compléter" },
-                { dt: "Incubateur",        dd: "Paris&Co — Cohorte 2026" },
-                { dt: "Contact général",   dd: "contact@restassured.fr" },
+                { dt: "Forme juridique",  dd: "SAS (Société par Actions Simplifiée)" },
+                { dt: "Siège social",     dd: "Paris, France" },
+                { dt: "KBIS",            dd: "Obtenu 2026" },
+                { dt: "SIRET",           dd: "À compléter" },
+                { dt: "Incubateur",       dd: "Paris&Co — Cohorte 2026" },
+                { dt: "Contact général",  dd: "contact@restassured.fr" },
               ].map(({ dt, dd }) => (
                 <div key={dt}>
                   <dt className="text-xs font-semibold uppercase tracking-widest text-slate-400">
