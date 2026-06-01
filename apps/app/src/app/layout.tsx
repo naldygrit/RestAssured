@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { FeatureFlagsProvider } from "@/providers/FeatureFlags";
+import { PwaRegistrar }         from "@/components/PwaRegistrar";
+import { IosInstallBanner }     from "@/components/IosInstallBanner";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,7 +16,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RestAssured — Coffre-fort testamentaire intelligent",
+  title: {
+    default: "RestAssured — Coffre-fort testamentaire intelligent",
+    template: "%s · RestAssured",
+  },
   description:
     "Organisez votre succession, protégez vos proches, et garantissez la transmission de votre patrimoine.",
   manifest: "/manifest.webmanifest",
@@ -31,9 +36,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
       lang="fr"
@@ -41,6 +44,8 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <FeatureFlagsProvider>{children}</FeatureFlagsProvider>
+        <PwaRegistrar />
+        <IosInstallBanner />
       </body>
     </html>
   );
