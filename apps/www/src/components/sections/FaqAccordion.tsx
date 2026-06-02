@@ -1,0 +1,56 @@
+"use client";
+
+import { useState } from "react";
+import { motion, AnimatePresence } from "motion/react";
+
+interface FaqItem {
+  q: string;
+  a: string;
+}
+
+export function FaqAccordion({ items }: { items: readonly FaqItem[] }) {
+  const [open, setOpen] = useState<number | null>(null);
+
+  function toggle(i: number) {
+    setOpen((cur) => (cur === i ? null : i));
+  }
+
+  return (
+    <div className="divide-y" style={{ borderColor: "rgba(196,160,80,0.2)" }}>
+      {items.map(({ q, a }, i) => (
+        <div key={q}>
+          <button
+            className="flex w-full items-center justify-between gap-4 py-5 text-left"
+            onClick={() => toggle(i)}
+            aria-expanded={open === i}
+          >
+            <span className="text-sm font-medium text-ra-forest">{q}</span>
+            <motion.span
+              className="flex-shrink-0 text-ra-amber"
+              animate={{ rotate: open === i ? 180 : 0 }}
+              transition={{ duration: 0.2 }}
+              aria-hidden="true"
+            >
+              ▾
+            </motion.span>
+          </button>
+
+          <AnimatePresence initial={false}>
+            {open === i && (
+              <motion.div
+                key="answer"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: open === i ? 0.3 : 0.2, ease: "easeOut" }}
+                style={{ overflow: "hidden" }}
+              >
+                <p className="pb-5 text-sm leading-relaxed text-slate-600">{a}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      ))}
+    </div>
+  );
+}

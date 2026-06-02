@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Cormorant_Garamond, Playfair_Display } from "next/font/google";
-import { Nav }    from "@/components/layout/Nav";
-import { Footer } from "@/components/layout/Footer";
+import { Nav }            from "@/components/layout/Nav";
+import { Footer }          from "@/components/layout/Footer";
+import { MotionProvider }  from "@/components/motion/MotionProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -54,9 +55,11 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${playfair.variable} antialiased`}
     >
       <body className="flex min-h-screen flex-col bg-ra-parchment text-ra-forest">
-        <Nav />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <MotionProvider>
+          <Nav />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </MotionProvider>
       </body>
     </html>
   );

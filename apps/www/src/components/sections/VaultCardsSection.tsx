@@ -1,0 +1,65 @@
+"use client";
+
+import { motion } from "motion/react";
+
+interface Vault {
+  tier: string;
+  name: string;
+  price: string;
+  extra: string;
+  desc: string;
+  urgent: boolean;
+}
+
+export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
+  return (
+    <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {vaults.map(({ tier, name, price, extra, desc, urgent }, i) => (
+        <motion.div
+          key={name}
+          className="rounded-sm bg-ra-dark-1 p-5 flex flex-col"
+          style={{
+            border: urgent ? "1.5px solid rgba(196,160,80,0.6)" : "0.5px solid rgba(196,160,80,0.2)",
+          }}
+          initial={{ opacity: 0, y: 40 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ type: "spring", stiffness: 60, damping: 20, delay: i * 0.08 }}
+          whileHover={{
+            scale: 1.02,
+            boxShadow: "0 0 0 1px rgba(196,160,80,0.6)",
+          }}
+        >
+          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-ra-amber/65">{tier}</p>
+          <p
+            className="mb-1 text-base font-semibold text-ra-ivory sm:text-lg"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+          >
+            {name}
+          </p>
+          <p
+            className="text-3xl font-semibold text-ra-ivory"
+            style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}
+          >
+            {price}
+          </p>
+          <p className="mt-0.5 text-xs text-ra-ivory/50">à vie · transmission incluse</p>
+          <div className="my-3 h-px bg-ra-amber/20" />
+          <p className="mb-3 text-xs leading-relaxed text-ra-ivory/65 flex-1">{desc}</p>
+          <p className="text-xs text-ra-ivory/50">{extra}</p>
+          <a
+            href="https://app.restassured.fr"
+            className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-colors"
+            style={
+              urgent
+                ? { background: "#c4a050", color: "#0f1a0a" }
+                : { border: "0.5px solid rgba(196,160,80,0.4)", color: "#e8d9b0" }
+            }
+          >
+            Commencer {name}
+          </a>
+        </motion.div>
+      ))}
+    </div>
+  );
+}

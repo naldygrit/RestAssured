@@ -1,26 +1,29 @@
 @import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@import "@restassured/ui/styles/tokens.css";
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* ---- Brand palette (shared with apps/www) ---- */
+  --color-ra-forest:    var(--ra-forest);
+  --color-ra-dark-1:    var(--ra-dark-1);
+  --color-ra-dark-2:    var(--ra-dark-2);
+  --color-ra-parchment: var(--ra-parchment);
+  --color-ra-amber:     var(--ra-amber);
+  --color-ra-sky:       var(--ra-sky);
+  --color-ra-ivory:     var(--ra-ivory);
+
+  /* ---- Typography ---- */
+  --font-sans:    var(--font-geist-sans);
+  --font-mono:    var(--font-geist-mono);
+  --font-display: var(--font-playfair);
+  --font-serif:   var(--font-cormorant);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--ra-parchment);
+  color: var(--ra-forest);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }

@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "./styles/tokens.css";
+@import "@restassured/ui/styles/tokens.css";
 
 @theme inline {
   /* ---- Session 3 forest-green palette ---- */
