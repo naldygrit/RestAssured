@@ -1,3 +1,4 @@
+import { setRequestLocale } from "next-intl/server";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -6,25 +7,18 @@ export const metadata: Metadata = {
     "Organisez votre succession quel que soit votre situation familiale — célibataire, en couple, recomposé ou sous protection judiciaire.",
 };
 
-/* -------------------------------------------------------------------------
-   /familles — emotional register.
-   Four high-urgency segments from SPEC §1 + USER-RESEARCH profiles:
-   blended family (Thierry), unmarried couple with property (Camille),
-   recently divorced with stale beneficiaries (Sophie), self-employed (Hélène).
-   ------------------------------------------------------------------------- */
-
 const SITUATIONS = [
   {
     tag: "Famille recomposée",
     headline: "Vos enfants de deux unions méritent chacun une réponse claire.",
     body: "La réserve héréditaire protège vos enfants, mais elle ne règle pas les tensions entre une nouvelle union et la précédente. RestAssured vous permet de configurer qui reçoit quoi, dans quel ordre, avec vos propres mots.",
-    cta: "Coffre Solo ou Joint",
+    cta: "Coffre Solo ou Conjoint",
   },
   {
     tag: "Couple non marié, propriétaire",
     headline: "Votre conjoint(e) n'hérite pas automatiquement. La loi ne vous protège pas.",
     body: "Sans testament, votre concubin ou partenaire pacsé peut se retrouver co-propriétaire avec vos parents ou vos frères et sœurs. RestAssured vous aide à sécuriser juridiquement ce que vous avez construit ensemble.",
-    cta: "Coffre Joint",
+    cta: "Coffre Conjoint",
   },
   {
     tag: "Divorce récent, bénéficiaires périmés",
@@ -36,7 +30,7 @@ const SITUATIONS = [
     tag: "Indépendant, chef d'entreprise",
     headline: "Votre entreprise représente la moitié de votre patrimoine. Qui la reprend ?",
     body: "Sans instructions claires, vos héritiers se retrouveront face à des contrats en cours, des dettes professionnelles et des employés sans réponse. RestAssured permet d'intégrer des instructions opérationnelles à côté du testament.",
-    cta: "Coffre Solo ou Famille",
+    cta: "Coffre Solo ou Proches",
   },
 ] as const;
 
@@ -64,26 +58,38 @@ const FAQ = [
 ] as const;
 
 const VAULT_PRICING = [
-  { name: "Solo",    standard: "149 €", plenitude: "249 €" },
-  { name: "Joint",   standard: "250 €", plenitude: "350 €" },
-  { name: "Famille", standard: "299 €", plenitude: "399 €" },
-  { name: "Tutelle", standard: "149 €", plenitude: "249 €" },
+  { name: "Solo",       standard: "149 €", plenitude: "249 €" },
+  { name: "Conjoint",   standard: "250 €", plenitude: "350 €" },
+  { name: "Proches",    standard: "299 €", plenitude: "399 €" },
+  { name: "Protection", standard: "220 €", plenitude: "320 €" },
 ] as const;
 
-export default function FamillesPage() {
+export default async function FamillesPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+
   return (
     <>
-      {/* Hero */}
-      <section className="bg-ra-navy text-white">
+      <section className="bg-ra-forest text-ra-ivory">
         <div className="mx-auto max-w-4xl px-4 py-20 text-center sm:px-6 sm:py-28">
-          <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-ra-sky">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-ra-amber">
             Pour les familles
           </p>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
+          <h1
+            className="text-4xl font-medium tracking-tight sm:text-5xl"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+          >
             Quelle que soit votre situation,
             <br className="hidden sm:block" /> votre famille mérite une réponse claire.
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">
+          <p
+            className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed"
+            style={{ color: "rgba(232,217,176,0.65)" }}
+          >
             Solo, en couple, recomposé, indépendant — RestAssured s'adapte à votre
             situation réelle, pas à un cas théorique. Votre notaire partenaire est
             inclus dès le premier jour.
@@ -91,13 +97,14 @@ export default function FamillesPage() {
           <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
             <a
               href="https://app.restassured.fr"
-              className="rounded-full bg-ra-sky px-8 py-3.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              className="rounded bg-ra-amber px-8 py-3.5 text-sm font-semibold text-ra-forest transition-opacity hover:opacity-90"
             >
               Créer mon coffre
             </a>
             <a
               href="#situations"
-              className="rounded-full border border-slate-600 px-8 py-3.5 text-sm font-semibold text-slate-300 transition-colors hover:border-slate-400 hover:text-white"
+              className="rounded border px-8 py-3.5 text-sm font-semibold transition-colors"
+              style={{ borderColor: "rgba(232,217,176,0.2)", color: "rgba(232,217,176,0.6)" }}
             >
               Trouver ma situation
             </a>
@@ -105,27 +112,30 @@ export default function FamillesPage() {
         </div>
       </section>
 
-      {/* Situations */}
       <section id="situations" className="bg-white py-20 sm:py-28">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <h2 className="text-center text-3xl font-bold tracking-tight text-ra-navy sm:text-4xl">
+          <h2
+            className="text-center text-3xl font-medium tracking-tight text-ra-forest sm:text-4xl"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+          >
             Votre situation, votre coffre
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-center text-lg text-slate-600">
             Ces quatre situations représentent la majorité des dossiers en attente
             chez les notaires français.
           </p>
-
           <div className="mt-14 grid gap-8 md:grid-cols-2">
             {SITUATIONS.map(({ tag, headline, body, cta }) => (
-              <div
-                key={tag}
-                className="rounded-2xl border border-slate-200 bg-ra-cream p-8"
-              >
-                <span className="inline-block rounded-full bg-ra-sky/10 px-3 py-1 text-xs font-semibold text-ra-sky">
+              <div key={tag} className="rounded-sm border bg-ra-parchment p-8"
+                style={{ borderColor: "rgba(196,160,80,0.2)" }}>
+                <span
+                  className="inline-block rounded px-3 py-1 text-xs font-semibold"
+                  style={{ background: "rgba(14,165,233,0.1)", color: "#0369a1", border: "0.5px solid rgba(14,165,233,0.25)" }}
+                >
                   {tag}
                 </span>
-                <h3 className="mt-4 text-lg font-semibold leading-snug text-ra-navy">
+                <h3 className="mt-4 text-lg font-medium leading-snug text-ra-forest"
+                  style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}>
                   {headline}
                 </h3>
                 <p className="mt-3 text-sm leading-relaxed text-slate-600">{body}</p>
@@ -138,40 +148,41 @@ export default function FamillesPage() {
         </div>
       </section>
 
-      {/* Heartbeat */}
-      <section className="bg-ra-cream py-16 sm:py-20">
+      <section className="bg-ra-parchment py-16 sm:py-20"
+        style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
         <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
-          <h2 className="text-2xl font-bold tracking-tight text-ra-navy sm:text-3xl">
+          <h2 className="text-2xl font-medium tracking-tight text-ra-forest sm:text-3xl"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}>
             30 secondes par mois. Pas une détection de décès.
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-slate-600">
             Le Heartbeat mensuel confirme que votre coffre est à jour — pas que
-            vous êtes en vie. C'est une vérification de fraîcheur : vos
-            bénéficiaires sont-ils encore les bons ? Votre inventaire est-il
-            exact ? Un rappel annuel suffit pour les seniors via Plénitude.
+            vous êtes en vie. Vos bénéficiaires sont-ils encore les bons ? Votre
+            inventaire est-il exact ? Un rappel annuel suffit pour les seniors via Plénitude.
           </p>
         </div>
       </section>
 
-      {/* Pricing */}
-      <section className="bg-white py-20 sm:py-28">
+      <section className="bg-white py-20 sm:py-28"
+        style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <h2 className="text-center text-3xl font-bold tracking-tight text-ra-navy">
+          <h2 className="text-center text-3xl font-medium tracking-tight text-ra-forest"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}>
             Tarifs
           </h2>
           <p className="mt-3 text-center text-slate-500">
             Achat unique · La transmission est incluse · Maintenance à partir de 39 €/an
           </p>
-
-          <div className="mt-10 overflow-x-auto rounded-2xl border border-slate-200">
+          <div className="mt-10 overflow-x-auto rounded-sm border"
+            style={{ borderColor: "rgba(196,160,80,0.2)" }}>
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-ra-cream text-left text-xs font-semibold uppercase tracking-widest text-slate-500">
-                  <th className="px-6 py-4">Coffre</th>
+                <tr className="bg-ra-parchment text-left text-xs font-semibold uppercase tracking-widest text-slate-500">
+                  <th className="px-6 py-4">Formule</th>
                   <th className="px-6 py-4">Standard</th>
                   <th className="px-6 py-4">
-                    Plénitude
-                    <span className="ml-1 font-normal normal-case text-slate-400">
+                    Plénitude{" "}
+                    <span className="font-normal normal-case text-slate-400">
                       (avec notaire en présentiel)
                     </span>
                   </th>
@@ -180,31 +191,33 @@ export default function FamillesPage() {
               <tbody className="divide-y divide-slate-100">
                 {VAULT_PRICING.map(({ name, standard, plenitude }) => (
                   <tr key={name} className="bg-white">
-                    <td className="px-6 py-4 font-medium text-ra-navy">{name}</td>
-                    <td className="px-6 py-4 font-semibold text-ra-navy">{standard}</td>
-                    <td className="px-6 py-4 font-semibold text-ra-navy">{plenitude}</td>
+                    <td className="px-6 py-4 font-medium text-ra-forest">{name}</td>
+                    <td className="px-6 py-4 font-semibold text-ra-forest">{standard}</td>
+                    <td className="px-6 py-4 font-semibold text-ra-forest">{plenitude}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <p className="mt-4 text-center text-xs text-slate-400">
-            Plénitude inclut un rendez-vous notaire en présentiel ou visio, un classeur certifié
-            physique, et la génération de la clé cryptographique dans l'étude.
+            Plénitude inclut un rendez-vous notaire en présentiel ou visio, un binder certifié
+            physique, et la génération du Shard C dans l'étude.
           </p>
         </div>
       </section>
 
-      {/* FAQ */}
-      <section className="bg-ra-cream py-20 sm:py-28">
+      <section className="bg-ra-parchment py-20 sm:py-28"
+        style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
-          <h2 className="text-center text-3xl font-bold tracking-tight text-ra-navy">
+          <h2 className="text-center text-3xl font-medium tracking-tight text-ra-forest"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}>
             Questions fréquentes
           </h2>
-          <div className="mt-10 space-y-6">
+          <div className="mt-10 space-y-4">
             {FAQ.map(({ q, a }) => (
-              <div key={q} className="rounded-xl bg-white p-6 shadow-sm">
-                <p className="font-semibold text-ra-navy">{q}</p>
+              <div key={q} className="rounded-sm border bg-white p-6"
+                style={{ borderColor: "rgba(196,160,80,0.15)" }}>
+                <p className="font-medium text-ra-forest">{q}</p>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{a}</p>
               </div>
             ))}
@@ -212,19 +225,20 @@ export default function FamillesPage() {
         </div>
       </section>
 
-      {/* Bottom CTA */}
-      <section className="bg-ra-navy py-16 text-white sm:py-20">
+      <section className="bg-ra-forest py-16 text-ra-ivory sm:py-20"
+        style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}>
         <div className="mx-auto max-w-2xl px-4 text-center sm:px-6">
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          <h2 className="text-2xl font-medium tracking-tight sm:text-3xl"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}>
             Prêt(e) à protéger ce que vous avez construit ?
           </h2>
-          <p className="mt-4 text-slate-300">
+          <p className="mt-4" style={{ color: "rgba(232,217,176,0.65)" }}>
             Votre coffre est actif en moins de 10 minutes. Votre notaire partenaire
             est associé dès la création.
           </p>
           <a
             href="https://app.restassured.fr"
-            className="mt-8 inline-block rounded-full bg-ra-sky px-8 py-3.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="mt-8 inline-block rounded bg-ra-amber px-8 py-3.5 text-sm font-semibold text-ra-forest transition-opacity hover:opacity-90"
           >
             Créer mon coffre
           </a>

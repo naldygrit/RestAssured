@@ -2,13 +2,13 @@
 
 **Internal working document.** Source of truth for v1 traction MVP build, landing page, and CTO handoff. Not a polished investor deck.
 
-**Authors:** Toyosi Oladapo + Claude. Built iteratively across sessions, grounded in primary French legal/regulatory sources where applicable.
+**Authors:** Oluwatobi Oladapo (Founder & CEO), Larry Omoareghan (Co-Founder & CPO), Oluwabunmi Balogun (Co-Founder & CGO) + Toyosi Oladapo (external CPO/advisor) + Claude. Built iteratively across sessions, grounded in primary French legal/regulatory sources where applicable.
 
 **Status:** Locked architecture (Option B — destination architecture from day one), locked commercial model, open questions flagged explicitly in §10.
 
 **v1.1 changes from v1.0:** Architecture upgraded from "WebCrypto + Shamir only" to full destination stack (ERC-4337 heir access, Arweave document storage, ZK commitments, L2 audit anchoring + Arweave closure archive) shipped from day one. Shamir model corrected to **2-of-3** (User Device A + RA Server B + Notaire C, reconstruction via B+C) matching Image 4 of the architecture diagrams. Notaire case file now explicitly includes pre-filled déclaration de succession formulaire 2705-SD. Notaire commercial model corrected (Plénitude is one bundled price split via Stripe Connect: RA keeps its own service fee, the notaire's advisory honoraire — e.g. €100 of €249 Solo — is routed 100% untouched to the notaire; RA takes 0% of the notaire portion, so no apporteur d'affaires / rétrocession; no Tier 2 because matched notaire is locked-in). Build plan extended from 14 to 26 sessions to reflect added cryptographic depth and all-four-vault-types self-service. Security audit budget added as launch prerequisite.
 
-**Build philosophy: integrators of audited cryptography, not authors of cryptography.** Toyosi + Claude + Claude Code build v1 using mature, audited SDKs (Privy Shamir, ZeroDev/Alchemy ERC-4337, Arweave Storage SDK, Lemonway/Mangopay, snarkjs/circom commitments). We never write new cryptographic primitives. We never deviate from documented usage of audited libraries. A contracted French infosec consultant reviews the cryptographic flow before launch (€5-15K, non-skippable). This is how Option B is buildable without a full-time CTO at v1.
+**Build philosophy: integrators of audited cryptography, not authors of cryptography.** The team + Claude + Claude Code build v1 using mature, audited SDKs (Privy Shamir, ZeroDev/Alchemy ERC-4337, Arweave Storage SDK, Lemonway/Mangopay, snarkjs/circom commitments). We never write new cryptographic primitives. We never deviate from documented usage of audited libraries. A contracted French infosec consultant reviews the cryptographic flow before launch (€5-15K, non-skippable). This is how Option B is buildable without a full-time CTO at v1.
 
 ---
 
@@ -466,7 +466,20 @@ The Phase 0 → Phase 1 transition for Entry B includes the notaire setting up t
 
 **Audit Trail.** Every change to the vault — new document, modified beneficiary, permission update, access by the user — is logged with HMAC chain anchoring in Postgres. The audit log Merkle root is anchored to L2 (Base or Optimism) on a monthly batch basis, providing externally verifiable tamper evidence for operational lifetime. RestAssured covers gas via Pimlico/Alchemy paymaster sponsorship — the user never sees blockchain mechanics. At post-mortem closure (Phase 5 archive step), the full audit log is permanently archived to Arweave with a Blockchain Completion Certificate, ensuring 200-year tamper-evident retention as shown in the architecture diagrams.
 
-**Manual Inventory Updates (v1) → AISP-automated Living Inventory (v1.1).** In v1, the user manually updates their asset inventory (added a bank account, sold a property, changed an insurance beneficiary). DSP2 Open Banking automation is the v1.1 target (3-6 months post-launch) but carries an UNSETTLED regulatory question: whether RestAssured needs its own ACPR AISP registration (not just a commercial partnership with a licensed aggregator) is unresolved per multi-model legal cross-check (May 2026). A business presenting consolidated account information to end users likely needs its own AISP license under PSD2/ACPR — ACPR-facing fintech counsel must confirm the licensing structure before any open banking feature ships. Architecture in v1 prepares the data model and UI for inventory snapshots; the actual AISP connection turns on when both the counsel sign-off and the partnership signing are complete. See §3.7 and the new §10 AISP open question.
+**Living Inventory — scope and delivery model.** The Living Inventory is the core of what Active Monitoring delivers: the family inherits today's reality, not last year's snapshot. It tracks whether asset balances and holdings have changed — increased, decreased, or been depleted — across all asset categories the user declares:
+
+- **Financial accounts:** bank account balances, savings, current accounts
+- **Insurance policies:** life insurance (assurance-vie) beneficiary clauses, policy values, whether policies are still active or have lapsed
+- **Crypto/digital assets:** wallet balances, token holdings — flagged when balances move materially
+- **Physical assets:** property valuations (INSEE/notarial reference points), vehicles, declared valuables — updated manually or via annual review prompt
+- **Pensions and retirement accounts:** declared values, contribution status
+- **Business interests:** declared equity stakes, valuations where available
+
+The purpose is not surveillance but accuracy: at the moment of succession, the notaire and heirs receive an inventory that reflects the estate's actual current state, not its state at vault creation or last manual update.
+
+**Automated from day one.** The original architecture diagrams (Image 4, Phase 2: The Living State) explicitly show Daily Monitoring branching into two automated feeds: **Metadata → Open Banking APIs - DSP2** and **Status Check → INSEE Death Oracle**. Automation is a v1 design requirement, not a future enhancement. Financial accounts, insurance, and crypto exchange-held assets pull automatically via DSP2. Physical assets, crypto self-custody wallets, pension statements without API coverage, and business interests are updated via prompted Annual Review — either user-confirmed or notaire-assisted for Plénitude clients.
+
+**Regulatory gate — AISP licensing (UNSETTLED).** The automated DSP2 connection is the design intent and ships when the regulatory path is clear. The open question is licensing structure: whether RestAssured needs its own ACPR AISP registration or can operate under a confirmed commercial partnership with a licensed aggregator where RA is not the presenting entity. ACPR-facing fintech counsel must confirm before the automated connection goes live. The feature flag `aisp-living-inventory` gates it — the architecture, data model, and UI are built for automation from the first migration; the flag flips when counsel sign-off and aggregator partnership signing are both complete. This is a regulatory sequencing question, not a product design question. See §3.7 and §10 AISP open question.
 
 **Memory Capsule (optional subscription, v2 SKU).** Memory Capsule is a separate subscription tier offering heavy-media storage (videos, photo archives, 500GB+) at additional monthly cost. Note: Arweave is the main vault's encrypted document storage from v1 (see §7.2); Memory Capsule extends Arweave usage to high-volume personal media and is monetized separately. Memory Capsule SKU and billing ship in v2.
 
@@ -544,6 +557,17 @@ All four vault types (Solo, Joint, Family, Guardian) ship as **full self-service
 
 This is feasible because the data model is multi-owner from the first migration (per §3.7 forward-compatibility). A `Vault` has a `VaultOwnership` join table (not a single `owner_id`), so:
 - **Solo** = a vault with one owner, Shamir 2-of-3 (User A / RA Server B / Notaire C)
+
+**Consumer-facing product names (locked as of Session 3 brand pass):**
+
+| Internal/technical name | Consumer product name | Price | Tier label on card |
+|---|---|---|---|
+| Solo | Solo | €149 | Pour vous seul(e) |
+| Joint | Conjoint | €250 | Pour un couple |
+| Family | Proches | €299 | Pour vos proches |
+| Guardian | Protection | €220 | Tutelle · Curatelle · MPF |
+
+The internal/technical names (Solo, Joint, Family, Guardian) are used throughout the spec, codebase, and `Vault.type` enum. The consumer product names are used on the marketing site, in copy, and in onboarding UI. No popularity badge on any card — badge placement is data-driven post-launch.
 - **Joint** = a vault with two co-owners, 2-of-2 material-action split between spouses + the standard 2-of-3 post-mortem reconstruction
 - **Family** = a vault with one primary owner plus N collaborators (role-based read access, no Shamir shares for collaborators)
 - **Guardian** = a vault for a protected adult (ward) under judicial mandate, *operated by their legal representative* — either a family member (habilitation familiale or family tutelle, consumer channel) or a professional MJPM (when no family can serve, B2B channel). Defined by representation authority over an incapacitated person, not by who holds it.
@@ -911,7 +935,7 @@ Per-command-approval Claude Code workflow, matching the Didactik rhythm. Cryptog
 
 **Session 2 — Marketing pages.** Homepage with dual-entry framing. `/familles` emotional register. `/notaires` B2B framing with ROI calculator + Ciclade demo with sample data. `/equipe`. Legal pages (mentions légales, politique de confidentialité). PWA manifest and service worker on apps/app.
 
-**Session 3 — Brand system + shared UI package.** Design tokens, typography, color tokens (navy + cyan + magenta from deck). Mobile-first layout primitives. shadcn components configured in `packages/ui`. iOS Add-to-Home-Screen install instructions component.
+**Session 3 — Brand system pass.** Apply locked visual direction across all Session 2 pages. Add Playfair Display + Cormorant Garamond font imports alongside Geist (already installed). Extract all design tokens to `apps/www/src/styles/tokens.css`. Wire next-intl `[locale]` routing (30-minute structural move deferred from Session 2). Mobile nav hamburger. Correct `/equipe`: no previous company names, credential-only format. Correct `/notaires` architecture: efficiency-first section order, credential strip replaces trust bar. See §11 Brand System for full token specification.
 
 **Web2 core (Sessions 4-13)**
 
@@ -1066,6 +1090,145 @@ v1 is launched and the traction MVP is real when:
 14. **Trust Mapping research completed** with the first 3-5 pilot notaires: documented their actual workflow at FCDDV, the formats they accept and trust, the communication delays in current practice, the integration points where their existing software (Genapi/iNot/Adsn) creates friction. **Includes competitive analysis of Quai des Notaires** — a real existing platform for secure exchange between notaires and clients, hosted on OVHcloud's SecNumCloud-qualified infrastructure. Quai des Notaires is adjacent but not directly competitive (their focus is notaire-client document exchange; RestAssured's focus is end-to-end estate transmission with Smart Will Vault). Position RestAssured against Quai des Notaires explicitly in the notaire pitch. This research feeds product refinements in v1.1.
 
 This is the bar.
+
+---
+
+## 11. Brand System (Locked — Session 3)
+
+Visual direction locked after multi-session Open Design exploration and council review (June 2026). Direction: **D1 Institutional × Qonto Grammar hybrid**. One brand system. Two page architectures.
+
+### 11.1 Design Philosophy
+
+RestAssured is the only direction that reads unambiguously "not a startup" in the French succession market. The forest green base and amber accent read like a notarial institution that has been operating for 200 years — but the Qonto grammar structure (vault cards, mock UI trust element, security section, footer cert chips) ensures the product reads as modern infrastructure, not as a legacy firm. The serif/sans pairing does the same work typographically: Playfair Display and Cormorant Garamond carry institutional authority; Geist handles everything functional without friction.
+
+Validated by council against:
+- Eleken fintech UX research: deep green + gold palette independently recommended for 35-50 mature financial audiences
+- Notaire digital context: "notariat numérique par défaut" since Jan 2025 — notaires are digital-native in their professional tools; the institutional serif register reads as peer-level, not antiquated
+- WCAG accessibility: alternating dark/light section structure ensures no long-form body copy on dark backgrounds; opacity floor enforced at 0.8 on parchment-over-forest text
+
+### 11.2 Color Tokens
+
+```css
+--color-forest:        #0f1a0a   /* hero, nav, footer, couple section, security section */
+--color-forest-mid:    #1a2410   /* mock UI card bg, elevated dark surfaces */
+--color-forest-deep:   #131f0d   /* security feature cards */
+--color-amber:         #c4a050   /* primary accent — CTAs, em spans, labels, icons */
+--color-amber-20:      rgba(196,160,80,0.20)  /* card borders on dark */
+--color-amber-10:      rgba(196,160,80,0.10)  /* subtle fills on dark */
+--color-parchment:     #e8d9b0   /* hero text, logo text */
+--color-parchment-80:  rgba(232,217,176,0.80) /* body text on dark — opacity floor, never below */
+--color-parchment-60:  rgba(232,217,176,0.60) /* subhead on dark */
+--color-warm-bg:       #f9f6f0   /* vault cards section bg, warm surface */
+--color-white:         #ffffff   /* card bg, how-it-works section */
+--color-border-warm:   rgba(196,160,80,0.25)  /* card borders on light sections */
+--color-text-dark:     #0f1a0a   /* body text on light surfaces */
+--color-text-muted:    #6b6460   /* secondary text on light */
+--color-text-amber-muted: #8b6f4e /* tertiary/label text on warm bg */
+```
+
+### 11.3 Typography
+
+Three-font system. Each font has a specific functional domain — do not mix domains.
+
+**Playfair Display** — headlines H1/H2 only. Weight 500-600. Never body copy, never UI labels.
+```css
+--font-display: 'Playfair Display', Georgia, serif;
+/* H1: 32-38px / 500 / lh 1.15 / color #e8d9b0 on dark, #0f1a0a on light */
+/* H2: 20-26px / 500 / lh 1.2 */
+/* em within headline: font-style italic, color #c4a050 */
+```
+
+**Cormorant Garamond** — subheads, long-form body copy, editorial copy. Weight 400-600. Never buttons, never labels, never data.
+```css
+--font-editorial: 'Cormorant Garamond', Georgia, serif;
+/* Subhead: 14-17px / 400-500 / lh 1.65 */
+/* Body long-form: 15px / 400 / lh 1.7 */
+/* Prices on cards: 24-28px / 500 (large number in editorial register) */
+```
+
+**Geist** — all UI: nav links, buttons, labels, tags, data, captions, mobile, forms. Already installed in monorepo. Never headlines.
+```css
+--font-ui: 'Geist', system-ui, sans-serif;
+/* Nav links: 12-14px / 400 */
+/* Labels/eyebrows: 10-11px / 600 / letter-spacing 0.1-0.16em / uppercase */
+/* Buttons: 12-13px / 600 / letter-spacing 0.05-0.07em */
+/* Prices (card unit line): 10-12px / 400 */
+/* Tags: 10px / 600 / letter-spacing 0.05em */
+```
+
+### 11.4 Border Radius
+
+```
+Nav CTA button:   border-radius: 3px  (zero-radius institutional register)
+Primary CTA:      border-radius: 3px
+Vault cards:      border-radius: 4px
+Security cards:   border-radius: 4px
+Mock UI card:     border-radius: 6px
+Footer chips:     border-radius: 2px  (KBIS / FCDDV / SAS)
+Step tags:        border-radius: 2px
+```
+
+### 11.5 Page-Level Section Structure
+
+**Homepage (/)** — protection-first, families as primary audience:
+1. Nav
+2. Hero (dark — forest green)
+3. Trust bar (dark — 4-col grid, amber labels)
+4. How it works — 3 steps (white, amber gap lines between steps)
+5. Vault cards — 4-col (warm parchment bg)
+6. Couple section (dark — Playfair Display, mock UI card)
+7. Security section (dark — 3 feature cards)
+8. Footer (dark — cert chips KBIS/FCDDV/SAS)
+
+**Key copy:** "Protégez *Julien.*" hero. "Une fois pour toujours." Never "succession planning", never "gestion successorale". Always "transmission" and "coffre".
+
+**/notaires** — efficiency-first, notaires as primary audience. Same tokens, different architecture:
+1. Nav (identical)
+2. Hero (dark) — efficiency headline: "4–6 heures de collecte. Moins de 30 minutes." Sub: "RestAssured livre le dossier pré-rempli. Vous effectuez les actes."
+3. Credential strip (replaces trust bar) — single line: `Intégration Genapi · iNot · FCDDV · Audit de sécurité Q3 2026`
+4. ROI Calculator — **first content section** (client component, live sliders)
+5. Comment ça marche pour le notaire — Standard path / Plénitude path / Pre-filled 2705-SD
+6. Ciclade demo — sample data, clearly labelled "Démonstration — données fictives"
+7. Honoraire Plénitude explained
+8. Partner sign-up CTA
+9. Security section (same tokens)
+10. Footer (identical)
+
+**Council decision:** No trust bar on /notaires. Paris&Co and KBIS are family audience trust signals. Notaires trust: Genapi/iNot integration named, FCDDV workflow named, ROI number, and the institutional serif register that reads as peer-level.
+
+### 11.6 Equipe Page Rules
+
+No previous company names. No "ex-" language. No specific roles at named companies.
+
+Display: name, title, one verifiable credential (public, permission-free), focus line.
+
+```
+Oluwatobi Oladapo — Founder & CEO
+ISC2 Certified · Behavioral Architect
+Focus : Vision, architecture zero-knowledge, protocoles de sécurité
+
+Larry Omoareghan — Co-Founder & CPO
+Régulateur · Death Tech · Fintech Afrique
+Focus : Stratégie produit, feuille de route, conformité réglementaire
+
+Oluwabunmi Balogun — Co-Founder & CGO
+Techstars & 500 Global Alumni
+Focus : GTM, partenariats notariaux, relations investisseurs
+
+CTO français — Prénom N.
+Profil en cours de recrutement
+```
+
+### 11.7 Accessibility Floor
+
+- Parchment text on forest green: `rgba(232,217,176,0.80)` minimum — never below. This is the WCAG AA floor on `#0f1a0a`.
+- No long-form body copy on dark backgrounds — only short subheads and labels.
+- How-it-works and vault card sections are white/warm for sustained reading.
+- All interactive elements (ROI calculator sliders, vault card CTAs, partner CTA) in Geist at minimum 12px.
+
+### 11.8 Hero Geometric
+
+D2 hexagonal vault SVG recolored for the hybrid palette. Use amber strokes at low opacity on forest green background — not sky blue (which belongs to the fintech category, not to RestAssured's institutional register). Hex vertices at amber `#c4a050` 70-80% opacity. Inner rings at amber 30-60% opacity. Center lock dot at amber 90% opacity.
 
 ---
 
