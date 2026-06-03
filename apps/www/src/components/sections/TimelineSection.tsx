@@ -40,9 +40,6 @@ export function TimelineSection() {
       style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-ra-amber/40">
-          Après votre décès
-        </p>
         <h2
           className="text-2xl font-medium text-ra-ivory sm:text-3xl"
           style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}

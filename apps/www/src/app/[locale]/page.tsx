@@ -162,13 +162,13 @@ export default async function HomePage({
                 <div className="flex flex-wrap gap-3">
                   <a
                     href="https://app.restassured.fr"
-                    className="rounded bg-ra-amber px-5 py-2.5 text-sm font-bold text-ra-forest tracking-wide transition-opacity hover:opacity-90"
+                    className="rounded bg-ra-amber px-5 py-2.5 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97]"
                   >
                     Commencer mon coffre
                   </a>
                   <a
                     href="#comment-ca-marche"
-                    className="rounded border px-5 py-2.5 text-sm font-semibold transition-colors hover:border-ra-ivory/40 hover:text-ra-ivory"
+                    className="rounded border px-5 py-2.5 text-sm font-semibold transition-[transform,colors] duration-100 hover:border-ra-ivory/40 hover:text-ra-ivory active:scale-[0.97]"
                     style={{ color: "rgba(232,217,176,0.6)", borderColor: "rgba(232,217,176,0.2)" }}
                   >
                     Voir comment ça marche
@@ -233,9 +233,6 @@ export default async function HomePage({
         style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
-            Comment ça marche
-          </p>
           <h2
             className="text-3xl font-medium tracking-tight text-ra-forest sm:text-4xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
@@ -288,7 +285,7 @@ export default async function HomePage({
           <div className="grid gap-10 lg:grid-cols-2 lg:items-center">
             <div>
               <p className="mb-3 text-xs font-bold uppercase tracking-widest text-ra-amber/40">
-                La transmission se prépare à deux
+                La transmission se prépare à plusieurs
               </p>
               <h2
                 className="text-3xl font-medium text-ra-ivory sm:text-4xl"
@@ -304,7 +301,7 @@ export default async function HomePage({
               </p>
               <a
                 href="https://app.restassured.fr"
-                className="mt-6 inline-block rounded bg-ra-amber px-5 py-2.5 text-sm font-bold text-ra-forest tracking-wide transition-opacity hover:opacity-90"
+                className="mt-6 inline-block rounded bg-ra-amber px-5 py-2.5 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97]"
               >
                 Commencer ensemble
               </a>
@@ -360,9 +357,6 @@ export default async function HomePage({
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-12 lg:grid-cols-2 lg:items-start">
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-ra-amber/40">
-                Sécurité et conformité
-              </p>
               <h2
                 className="text-3xl font-medium text-ra-ivory sm:text-4xl"
                 style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
@@ -397,9 +391,6 @@ export default async function HomePage({
         style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}
       >
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
-            Questions fréquentes
-          </p>
           <FaqAccordion items={FAQ} />
         </div>
       </section>

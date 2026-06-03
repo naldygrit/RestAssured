@@ -17,7 +17,7 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
       {vaults.map(({ tier, name, price, extra, desc, urgent }, i) => (
         <motion.div
           key={name}
-          className="rounded-sm bg-ra-dark-1 p-5 flex flex-col"
+          className="group rounded-sm bg-ra-dark-1 p-5 flex flex-col transition-shadow hover:ring-1 hover:ring-ra-amber/60"
           style={{
             border: urgent ? "1.5px solid rgba(196,160,80,0.6)" : "0.5px solid rgba(196,160,80,0.2)",
           }}
@@ -25,10 +25,7 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-60px" }}
           transition={{ type: "spring", stiffness: 60, damping: 20, delay: i * 0.08 }}
-          whileHover={{
-            scale: 1.02,
-            boxShadow: "0 0 0 1px rgba(196,160,80,0.6)",
-          }}
+          whileHover={{ scale: 1.02 }}
         >
           <p className="mb-2 text-xs font-bold uppercase tracking-widest text-ra-amber/65">{tier}</p>
           <p
@@ -49,7 +46,7 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
           <p className="text-xs text-ra-ivory/50">{extra}</p>
           <a
             href="https://app.restassured.fr"
-            className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-colors"
+            className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97]"
             style={
               urgent
                 ? { background: "#c4a050", color: "#0f1a0a" }

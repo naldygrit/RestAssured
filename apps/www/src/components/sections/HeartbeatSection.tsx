@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { motion, animate } from "motion/react";
+import { motion } from "motion/react";
+import { FingerprintIcon } from "@phosphor-icons/react";
 
 export function HeartbeatSection() {
   const [verified, setVerified] = useState(false);
@@ -34,9 +35,6 @@ export function HeartbeatSection() {
       style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
-          Active Heartbeat
-        </p>
         <h2
           className="mb-6 text-2xl font-medium text-ra-forest sm:text-3xl"
           style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
@@ -50,6 +48,7 @@ export function HeartbeatSection() {
             onClick={handleTap}
             aria-label="Toucher pour vérifier"
             className="flex h-24 w-14 flex-shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl sm:h-28 sm:w-16"
+            whileTap={{ scale: 0.97 }}
             style={{
               background: "#0f1a0a",
               border: verified ? "0.5px solid #c4a050" : "0.5px solid rgba(196,160,80,0.25)",
@@ -66,9 +65,7 @@ export function HeartbeatSection() {
                 : { scale: 1 }
             }
           >
-            <span className="text-xl" style={{ color: "#c4a050" }} aria-hidden="true">
-              ⊕
-            </span>
+            <FingerprintIcon size={28} weight="thin" color="#c4a050" aria-hidden="true" />
             <span className="text-center text-xs leading-tight" style={{ color: "rgba(196,160,80,0.55)" }}>
               Toucher
               <br />
