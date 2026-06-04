@@ -44,7 +44,7 @@ export function HowItWorksCards({ steps }: { steps: readonly Step[] }) {
             }
             initial={{ opacity: 0 }}
             whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
+            viewport={{ once: true, margin: "-50px" }}
             transition={{ delay: i * 0.2 + 0.15 }}
           >
             {tag}

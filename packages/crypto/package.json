@@ -9,5 +9,10 @@
   },
   "devDependencies": {
     "typescript": "^5"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^2.2.0",
+    "@noble/hashes": "^2.2.0",
+    "shamir-secret-sharing": "^0.0.4"
   }
 }

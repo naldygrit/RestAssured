@@ -1,5 +1,4 @@
 import { setRequestLocale } from "next-intl/server";
-import { FlagDebug } from "@/components/FlagDebug";
 
 export default async function HomePage({
   params,
@@ -26,7 +25,6 @@ export default async function HomePage({
       >
         Se connecter
       </a>
-      <FlagDebug />
     </main>
   );
 }

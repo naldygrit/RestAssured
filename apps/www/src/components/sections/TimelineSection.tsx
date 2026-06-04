@@ -65,7 +65,7 @@ export function TimelineSection() {
               strokeWidth="0.5"
               initial={{ pathLength: 0 }}
               whileInView={{ pathLength: 1 }}
-              viewport={{ once: true }}
+              viewport={{ once: true, margin: "-50px" }}
               transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
             />
           </svg>
@@ -78,14 +78,14 @@ export function TimelineSection() {
                 className="flex flex-col items-center gap-1.5 px-1 sm:px-3"
                 initial={{ opacity: 0, y: 10 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
+                viewport={{ once: true, margin: "-50px" }}
                 transition={{ delay: i * 0.15, type: "spring", stiffness: 60, damping: 18 }}
               >
                 <motion.span
                   className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold"
                   initial={{ scale: 0 }}
                   whileInView={{ scale: 1 }}
-                  viewport={{ once: true }}
+                  viewport={{ once: true, margin: "-50px" }}
                   transition={{ delay: i * 0.15 + 0.1, type: "spring", stiffness: 200, damping: 18 }}
                   style={
                     active === i

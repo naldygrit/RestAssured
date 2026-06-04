@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { AnimatePresence, motion } from "motion/react";
 
 const NAV_LINKS = [
   { href: "/#comment-ca-marche", label: "Comment ça marche" },
@@ -93,33 +94,39 @@ export function Nav() {
       </div>
 
       {/* Mobile dropdown — pointer-events-auto, floats below pill */}
-      {open && (
-        <div
-          className="pointer-events-auto mx-auto mt-2 w-fit min-w-[200px] rounded-2xl overflow-hidden"
-          style={{ background: "#0f1a0a", border: "0.5px solid rgba(196,160,80,0.2)" }}
-        >
-          <nav className="flex flex-col p-2 gap-1">
-            {NAV_LINKS.map(({ href, label }) => (
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="pointer-events-auto mx-auto mt-2 w-fit min-w-[200px] rounded-2xl"
+            style={{ background: "#0f1a0a", border: "0.5px solid rgba(196,160,80,0.2)", overflow: "hidden" }}
+          >
+            <nav className="flex flex-col p-2 gap-1">
+              {NAV_LINKS.map(({ href, label }) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={() => setOpen(false)}
+                  className="rounded-xl px-4 py-2.5 text-sm transition-colors hover:bg-ra-dark-1"
+                  style={{ color: "rgba(232,217,176,0.75)" }}
+                >
+                  {label}
+                </a>
+              ))}
               <a
-                key={href}
-                href={href}
+                href="https://app.restassured.fr"
                 onClick={() => setOpen(false)}
-                className="rounded-xl px-4 py-2.5 text-sm transition-colors hover:bg-ra-dark-1"
-                style={{ color: "rgba(232,217,176,0.75)" }}
+                className="mt-1 rounded-xl bg-ra-sky px-4 py-2.5 text-center text-sm font-semibold text-white transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97]"
               >
-                {label}
+                Commencer mon coffre
               </a>
-            ))}
-            <a
-              href="https://app.restassured.fr"
-              onClick={() => setOpen(false)}
-              className="mt-1 rounded-xl bg-ra-sky px-4 py-2.5 text-center text-sm font-semibold text-white transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97]"
-            >
-              Commencer mon coffre
-            </a>
-          </nav>
-        </div>
-      )}
+            </nav>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

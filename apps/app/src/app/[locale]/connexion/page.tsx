@@ -61,12 +61,37 @@ export default async function ConnexionPage({
               style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)", color: "#e8d9b0", opacity: 0.6 }} />
           </div>
 
-          <button disabled className="w-full rounded py-3 text-sm font-bold tracking-wide"
-            style={{ background: "#c4a050", color: "#0f1a0a", opacity: 0.7, cursor: "not-allowed" }}>
+          <button
+            disabled
+            title="Disponible Session 6"
+            className="w-full rounded py-3 text-sm font-bold tracking-wide"
+            style={{ background: "#c4a050", color: "#0f1a0a", opacity: 0.7, cursor: "not-allowed" }}
+          >
             Se connecter
           </button>
 
-          <p className="mt-4 text-center text-xs" style={{ color: "rgba(232,217,176,0.35)" }}>
+          <div className="my-5 flex items-center gap-3">
+            <div className="flex-1" style={{ height: "0.5px", background: "rgba(196,160,80,0.2)" }} />
+            <span className="text-xs" style={{ color: "rgba(232,217,176,0.3)" }}>ou</span>
+            <div className="flex-1" style={{ height: "0.5px", background: "rgba(196,160,80,0.2)" }} />
+          </div>
+
+          {/* FranceConnect — deferred to Session 6 (DINUM Datapass approval pending, flag: FRANCE_CONNECT) */}
+          <button
+            disabled
+            title="Disponible Session 6"
+            className="flex w-full items-center justify-center gap-2.5 rounded py-2.5 text-sm font-medium"
+            style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.25)", color: "rgba(232,217,176,0.4)", cursor: "not-allowed" }}
+          >
+            <svg width="20" height="20" viewBox="0 0 60 40" fill="none" aria-hidden="true">
+              <rect width="20" height="40" fill="#002395" />
+              <rect x="20" width="20" height="40" fill="#EDEDED" />
+              <rect x="40" width="20" height="40" fill="#ED2939" />
+            </svg>
+            Se connecter avec FranceConnect
+          </button>
+
+          <p className="mt-5 text-center text-xs" style={{ color: "rgba(232,217,176,0.25)" }}>
             Authentification disponible en Session 6.
           </p>
         </div>
