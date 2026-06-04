@@ -19,7 +19,8 @@ export const metadata: Metadata = {
    Homepage — Session 3 brand pass · Session 4 motion layer.
    Server component: layout + static data only.
    All animated elements are thin 'use client' wrappers.
-   Vault names per SPEC §5: Solo · Conjoint · Proches · Protection.
+   Vault names per SPEC §5: Solo · À deux · Protection · MJPM.
+   MJPM is B2B (Sur devis) — rendered as outlined card, routes to /partenaires/mjpm.
    ------------------------------------------------------------------------- */
 
 const VAULT_TYPES = [
@@ -30,22 +31,16 @@ const VAULT_TYPES = [
     extra:  "+ Plénitude €249",
     desc:   "Vous désignez librement qui reçoit quoi. Votre notaire détient une clé. Sans lui, personne n'ouvre votre coffre.",
     urgent: false,
+    isMjpm: false,
   },
   {
-    tier:   "Pour un couple",
-    name:   "Conjoint",
+    tier:   "Pour vous deux",
+    name:   "À deux",
     price:  "€250",
     extra:  "+ Plénitude €350",
     desc:   "En union libre, votre partenaire n'hérite pas automatiquement. Ce coffre change ça. Co-détenu dès le premier jour.",
     urgent: true,
-  },
-  {
-    tier:   "Pour vos proches",
-    name:   "Proches",
-    price:  "€299",
-    extra:  "+ Plénitude €399",
-    desc:   "Plusieurs bénéficiaires avec droits différenciés. Famille recomposée ou multi-générationnel.",
-    urgent: false,
+    isMjpm: false,
   },
   {
     tier:   "Tutelle · Curatelle · MPF",
@@ -54,6 +49,16 @@ const VAULT_TYPES = [
     extra:  "+ Plénitude €320",
     desc:   "Mandataire familial sous habilitation familiale, tutelle, curatelle ou MPF.",
     urgent: false,
+    isMjpm: false,
+  },
+  {
+    tier:   "Pour les professionnels",
+    name:   "MJPM",
+    price:  "Sur devis",
+    extra:  "Tarif par pupille",
+    desc:   "Mandataires judiciaires gérant plusieurs adultes protégés. Tableau de bord multi-coffres.",
+    urgent: false,
+    isMjpm: true,
   },
 ] as const;
 
@@ -295,7 +300,7 @@ export default async function HomePage({
                 <em style={{ fontStyle: "italic", color: "#c4a050" }}>ensemble.</em>
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-ra-ivory/60 max-w-md">
-                Le Coffre Conjoint est co-détenu dès le premier jour. Selon la loi française,
+                Les deux coffres sont co-détenus dès le premier jour. Selon la loi française,
                 la transmission ne s'ouvre qu'au deuxième décès — vos enfants sont protégés.
                 Urgent si vous vivez en union libre avec un bien commun.
               </p>
@@ -315,11 +320,11 @@ export default async function HomePage({
                   </div>
                   <div>
                     <p className="text-xs font-medium text-ra-ivory">Sophie et Bruno Bertin</p>
-                    <p className="text-xs text-ra-ivory/50">Coffre Conjoint · Actif</p>
+                    <p className="text-xs text-ra-ivory/50">Coffre À deux · Actif</p>
                   </div>
                 </div>
                 {[
-                  { k: "Formule",       v: "Conjoint",   badge: null },
+                  { k: "Formule",       v: "À deux",     badge: null },
                   { k: "Notaire",       v: "Me Chabert", badge: null },
                   { k: "Bénéficiaires", v: "3 désignés", badge: null },
                   { k: "FCDDV",         v: "Enregistré", badge: "amber" as const },

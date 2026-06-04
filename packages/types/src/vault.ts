@@ -5,11 +5,12 @@
  * See SPEC.md §3.7 forward-compatibility audit and §5 vault types.
  */
 
-/** All four vault types ship as full self-service in v1 (SPEC §5). */
+/** Consumer tiers: Solo, À deux (JOINT), Protection (GUARDIAN). FAMILY deprecated. */
 export enum VaultType {
   SOLO = "solo",
   JOINT = "joint",
-  FAMILY = "family",
+  FAMILY = "family", // Deprecated as consumer tier. Merged into SOLO configuration.
+                     // Keep for backward compat with existing Django model.
   GUARDIAN = "guardian",
 }
 

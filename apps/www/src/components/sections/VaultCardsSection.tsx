@@ -9,17 +9,24 @@ interface Vault {
   extra: string;
   desc: string;
   urgent: boolean;
+  /** B2B tier: no checkout, routes to /partenaires/mjpm */
+  isMjpm?: boolean;
 }
 
 export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
   return (
     <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {vaults.map(({ tier, name, price, extra, desc, urgent }, i) => (
+      {vaults.map(({ tier, name, price, extra, desc, urgent, isMjpm }, i) => (
         <motion.div
           key={name}
-          className="group rounded-sm bg-ra-dark-1 p-5 flex flex-col transition-shadow hover:ring-1 hover:ring-ra-amber/60"
+          className="group rounded-sm p-5 flex flex-col transition-shadow hover:ring-1 hover:ring-ra-amber/60"
           style={{
-            border: urgent ? "1.5px solid rgba(196,160,80,0.6)" : "0.5px solid rgba(196,160,80,0.2)",
+            background: isMjpm ? "transparent" : "#1a2410",
+            border: isMjpm
+              ? "0.5px solid rgba(196,160,80,0.25)"
+              : urgent
+              ? "1.5px solid rgba(196,160,80,0.6)"
+              : "0.5px solid rgba(196,160,80,0.2)",
           }}
           initial={{ opacity: 0, y: 40 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -40,20 +47,22 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
           >
             {price}
           </p>
-          <p className="mt-0.5 text-xs text-ra-ivory/50">à vie · transmission incluse</p>
+          {!isMjpm && <p className="mt-0.5 text-xs text-ra-ivory/50">à vie · transmission incluse</p>}
           <div className="my-3 h-px bg-ra-amber/20" />
           <p className="mb-3 text-xs leading-relaxed text-ra-ivory/65 flex-1">{desc}</p>
           <p className="text-xs text-ra-ivory/50">{extra}</p>
           <a
-            href="https://app.restassured.fr"
+            href={isMjpm ? "/partenaires/mjpm" : "https://app.restassured.fr"}
             className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97]"
             style={
-              urgent
+              isMjpm
+                ? { border: "0.5px solid rgba(196,160,80,0.4)", color: "rgba(232,217,176,0.65)" }
+                : urgent
                 ? { background: "#c4a050", color: "#0f1a0a" }
                 : { border: "0.5px solid rgba(196,160,80,0.4)", color: "#e8d9b0" }
             }
           >
-            Commencer {name}
+            {isMjpm ? "Parler à un conseiller →" : `Commencer ${name}`}
           </a>
         </motion.div>
       ))}

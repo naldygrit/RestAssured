@@ -12,13 +12,13 @@ const SITUATIONS = [
     tag: "Famille recomposée",
     headline: "Vos enfants de deux unions méritent chacun une réponse claire.",
     body: "La réserve héréditaire protège vos enfants, mais elle ne règle pas les tensions entre une nouvelle union et la précédente. RestAssured vous permet de configurer qui reçoit quoi, dans quel ordre, avec vos propres mots.",
-    cta: "Coffre Solo ou Conjoint",
+    cta: "Coffre Solo ou À deux",
   },
   {
     tag: "Couple non marié, propriétaire",
     headline: "Votre conjoint(e) n'hérite pas automatiquement. La loi ne vous protège pas.",
     body: "Sans testament, votre concubin ou partenaire pacsé peut se retrouver co-propriétaire avec vos parents ou vos frères et sœurs. RestAssured vous aide à sécuriser juridiquement ce que vous avez construit ensemble.",
-    cta: "Coffre Conjoint",
+    cta: "Coffre À deux",
   },
   {
     tag: "Divorce récent, bénéficiaires périmés",
@@ -30,7 +30,7 @@ const SITUATIONS = [
     tag: "Indépendant, chef d'entreprise",
     headline: "Votre entreprise représente la moitié de votre patrimoine. Qui la reprend ?",
     body: "Sans instructions claires, vos héritiers se retrouveront face à des contrats en cours, des dettes professionnelles et des employés sans réponse. RestAssured permet d'intégrer des instructions opérationnelles à côté du testament.",
-    cta: "Coffre Solo ou Proches",
+    cta: "Coffre Solo",
   },
 ] as const;
 
@@ -58,10 +58,9 @@ const FAQ = [
 ] as const;
 
 const VAULT_PRICING = [
-  { name: "Solo",       standard: "149 €", plenitude: "249 €" },
-  { name: "Conjoint",   standard: "250 €", plenitude: "350 €" },
-  { name: "Proches",    standard: "299 €", plenitude: "399 €" },
-  { name: "Protection", standard: "220 €", plenitude: "320 €" },
+  { name: "Solo",       standard: "149 €", plenitude: "249 €", sublabel: "" },
+  { name: "À deux",     standard: "250 €", plenitude: "350 €", sublabel: "pour vous deux" },
+  { name: "Protection", standard: "220 €", plenitude: "320 €", sublabel: "" },
 ] as const;
 
 export default async function FamillesPage({
@@ -189,10 +188,13 @@ export default async function FamillesPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {VAULT_PRICING.map(({ name, standard, plenitude }) => (
+                {VAULT_PRICING.map(({ name, standard, plenitude, sublabel }) => (
                   <tr key={name} className="bg-white">
                     <td className="px-6 py-4 font-medium text-ra-forest">{name}</td>
-                    <td className="px-6 py-4 font-semibold text-ra-forest">{standard}</td>
+                    <td className="px-6 py-4 text-ra-forest">
+                      <span className="font-semibold">{standard}</span>
+                      {sublabel && <span className="ml-1 text-xs text-slate-400">{sublabel}</span>}
+                    </td>
                     <td className="px-6 py-4 font-semibold text-ra-forest">{plenitude}</td>
                   </tr>
                 ))}

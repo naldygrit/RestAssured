@@ -3,21 +3,19 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 
-type VaultType = "solo" | "conjoint" | "proches" | "protection";
+// "proches" removed: merged into Solo (multiple beneficiaries is a configuration
+// option within Solo, not a separate tier). "conjoint" id unchanged for backend compat.
+type VaultType = "solo" | "conjoint" | "protection" | "mjpm";
 
 interface VaultCard {
   id: VaultType;
-  /** Short tier label */
   tier: string;
-  /** Product name */
   name: string;
   price: string;
-  /** One sentence — outcome language, no jargon */
   desc: string;
-  /** True: show urgent badge */
   urgent: boolean;
-  /** True: replace standard CTA with advisor link */
-  advisorOnly: boolean;
+  /** B2B tier: card click routes directly to /partenaires/mjpm, bypasses onSelect flow */
+  isMjpm: boolean;
 }
 
 const VAULT_TYPES: VaultCard[] = [
@@ -28,34 +26,34 @@ const VAULT_TYPES: VaultCard[] = [
     price: "149 €",
     desc: "Vous désignez librement qui reçoit quoi. Votre notaire détient une clé. Sans lui, personne n'ouvre votre coffre.",
     urgent: false,
-    advisorOnly: false,
+    isMjpm: false,
   },
   {
     id: "conjoint",
-    tier: "Pour un couple",
-    name: "Conjoint",
+    tier: "Pour vous deux",
+    name: "À deux",
     price: "250 €",
     desc: "En union libre, votre partenaire n'hérite pas automatiquement. Ce coffre change ça. Co-détenu dès le premier jour.",
     urgent: true,
-    advisorOnly: false,
-  },
-  {
-    id: "proches",
-    tier: "Pour vos proches",
-    name: "Proches",
-    price: "299 €",
-    desc: "Plusieurs bénéficiaires avec des droits différents — famille recomposée, multi-générationnel, enfants d'unions précédentes.",
-    urgent: false,
-    advisorOnly: false,
+    isMjpm: false,
   },
   {
     id: "protection",
     tier: "Tutelle · Curatelle · MPF",
     name: "Protection",
     price: "220 €",
-    desc: "Conçu pour les mandataires familiaux sous habilitation familiale, tutelle, curatelle ou mandat de protection future.",
+    desc: "Je veux désigner quelqu'un pour gérer mes affaires si je ne peux plus le faire moi-même.",
     urgent: false,
-    advisorOnly: true,
+    isMjpm: false,
+  },
+  {
+    id: "mjpm",
+    tier: "Pour les professionnels",
+    name: "MJPM",
+    price: "Sur devis",
+    desc: "Mandataires judiciaires — tableau de bord multi-coffres, tarif par pupille.",
+    urgent: false,
+    isMjpm: true,
   },
 ];
 
@@ -67,6 +65,35 @@ export function VaultTypeSelector() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {VAULT_TYPES.map((vault) => {
           const isSelected = selected === vault.id;
+
+          // MJPM routes directly — no selection state
+          if (vault.isMjpm) {
+            return (
+              <a
+                key={vault.id}
+                href="/partenaires/mjpm"
+                className="relative rounded-xl p-5 text-left transition-[transform] duration-150 active:scale-[0.97] block"
+                style={{
+                  background: "transparent",
+                  border: "0.5px solid rgba(196,160,80,0.2)",
+                }}
+              >
+                <p className="mb-0.5 text-xs font-semibold uppercase tracking-widest" style={{ color: "rgba(196,160,80,0.4)" }}>
+                  {vault.tier}
+                </p>
+                <p className="mb-1 text-lg font-medium" style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: "rgba(232,217,176,0.7)" }}>
+                  {vault.name}
+                </p>
+                <p className="mb-3 text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.4)" }}>
+                  {vault.desc}
+                </p>
+                <p className="text-sm font-semibold" style={{ color: "rgba(196,160,80,0.55)" }}>
+                  {vault.price} <span className="text-xs font-normal" style={{ color: "rgba(196,160,80,0.35)" }}>· tarif par pupille</span>
+                </p>
+              </a>
+            );
+          }
+
           return (
             <button
               key={vault.id}
@@ -82,7 +109,6 @@ export function VaultTypeSelector() {
               }}
               aria-pressed={isSelected}
             >
-              {/* Urgent badge */}
               {vault.urgent && (
                 <span
                   className="absolute right-3 top-3 rounded px-1.5 py-0.5 text-xs font-bold"
@@ -109,9 +135,9 @@ export function VaultTypeSelector() {
         })}
       </div>
 
-      {/* Continue / advisor CTA — appears on selection */}
+      {/* Continue CTA — appears after a consumer tier is selected */}
       <AnimatePresence>
-        {selected && (
+        {selected && !VAULT_TYPES.find((v) => v.id === selected)?.isMjpm && (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -119,22 +145,12 @@ export function VaultTypeSelector() {
             transition={{ type: "spring", stiffness: 60, damping: 20 }}
             className="mt-6"
           >
-            {VAULT_TYPES.find((v) => v.id === selected)?.advisorOnly ? (
-              <a
-                href="mailto:partenaires@restassured.fr?subject=Coffre%20Protection%20%E2%80%94%20demande%20de%20conseil"
-                className="inline-flex items-center gap-2 rounded border px-5 py-3 text-sm font-medium transition-opacity hover:opacity-80"
-                style={{ color: "#e8d9b0", borderColor: "rgba(232,217,176,0.25)" }}
-              >
-                Parler à un conseiller →
-              </a>
-            ) : (
-              <a
-                href={`/coffre/nouveau?type=${selected}`}
-                className="inline-flex items-center gap-2 rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97]"
-              >
-                Continuer avec le Coffre {VAULT_TYPES.find((v) => v.id === selected)?.name} →
-              </a>
-            )}
+            <a
+              href={`/coffre/nouveau?type=${selected}`}
+              className="inline-flex items-center gap-2 rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97]"
+            >
+              Continuer avec {VAULT_TYPES.find((v) => v.id === selected)?.name} →
+            </a>
           </motion.div>
         )}
       </AnimatePresence>
