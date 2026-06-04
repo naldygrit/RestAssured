@@ -4,6 +4,7 @@ import { setRequestLocale } from "next-intl/server";
 import { HeroHeadline }      from "@/components/sections/HeroHeadline";
 import { HowItWorksCards }   from "@/components/sections/HowItWorksCards";
 import { TimelineSection }   from "@/components/sections/TimelineSection";
+import { TrustStrip }        from "@/components/sections/TrustStrip";
 import { VaultCardsSection } from "@/components/sections/VaultCardsSection";
 import { HeartbeatSection }  from "@/components/sections/HeartbeatSection";
 import { FaqAccordion }      from "@/components/sections/FaqAccordion";
@@ -34,13 +35,14 @@ const VAULT_TYPES = [
     isMjpm: false,
   },
   {
-    tier:   "Pour vous deux",
-    name:   "À deux",
-    price:  "€250",
-    extra:  "+ Plénitude €350",
-    desc:   "En union libre, votre partenaire n'hérite pas automatiquement. Ce coffre change ça. Co-détenu dès le premier jour.",
-    urgent: true,
-    isMjpm: false,
+    tier:     "Pour vous deux",
+    name:     "À deux",
+    price:    "€250",
+    priceSub: "€250 pour vous deux · à vie",
+    extra:    "+ Plénitude +€100 par coffre",
+    desc:     "En union libre, votre partenaire n'hérite pas automatiquement. Deux coffres liés, un notaire.",
+    urgent:   false,
+    isMjpm:   false,
   },
   {
     tier:   "Tutelle · Curatelle · MPF",
@@ -56,7 +58,7 @@ const VAULT_TYPES = [
     name:   "MJPM",
     price:  "Sur devis",
     extra:  "Tarif par pupille",
-    desc:   "Mandataires judiciaires gérant plusieurs adultes protégés. Tableau de bord multi-coffres.",
+    desc:   "Gestion de patrimoine pour mandataires judiciaires. Tableau de bord multi-pupilles. Tarif par pupille.",
     urgent: false,
     isMjpm: true,
   },
@@ -95,8 +97,8 @@ const TRUST_SIGNALS = [
 const SECURITY_POINTS = [
   {
     title: "Chiffrement bout en bout",
-    sub:   "Shamir 2-of-3, clés scindées",
-    body:  "Vos documents sont chiffrés dans votre navigateur. RestAssured ne peut pas lire votre contenu. Sans deux des trois shards, aucun accès.",
+    sub:   "Chiffrement à trois clés — la vôtre, la nôtre, celle de votre notaire",
+    body:  "Vos documents sont chiffrés dans votre navigateur. RestAssured ne peut pas lire votre contenu. Sans deux des trois clés, aucun accès.",
   },
   {
     title: "FCDDV — Fichier central",
@@ -105,8 +107,8 @@ const SECURITY_POINTS = [
   },
   {
     title: "Si RestAssured disparaissait ?",
-    sub:   "Arweave 200 ans · L2 Merkle",
-    body:  "Arweave garantit 200 ans de stockage. L2 ancre chaque modification. Votre notaire détient le Shard C physiquement.",
+    sub:   "Arweave 200 ans · ancrage permanent et vérifiable",
+    body:  "Arweave garantit 200 ans de stockage. Chaque modification est ancrée de façon permanente et vérifiable. Votre notaire détient sa clé dans l'étude.",
   },
 ] as const;
 
@@ -117,7 +119,7 @@ const FAQ = [
   },
   {
     q: "Est-ce que quelqu'un peut lire mes documents ?",
-    a: "Non. Vos documents sont chiffrés dans votre navigateur avant toute transmission. La reconstruction nécessite le Shard C de votre notaire. RestAssured ne peut pas lire votre contenu.",
+    a: "Non. Vos documents sont chiffrés dans votre navigateur avant toute transmission. La reconstruction nécessite la clé conservée par votre notaire dans l'étude. RestAssured ne peut pas lire votre contenu.",
   },
   {
     q: "Qu'est-ce que mes proches reçoivent exactement ?",
@@ -203,6 +205,11 @@ export default async function HomePage({
           </div>
         </div>
       </section>
+
+      {/* ------------------------------------------------------------------ */}
+      {/* TRUST STRIP — CSS marquee, no JS                                    */}
+      {/* ------------------------------------------------------------------ */}
+      <TrustStrip />
 
       {/* ------------------------------------------------------------------ */}
       {/* TRUST BAR — 3 items                                                  */}

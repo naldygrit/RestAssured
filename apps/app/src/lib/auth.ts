@@ -56,7 +56,7 @@ export function decodeToken(token: string): JwtPayload {
 // ---------------------------------------------------------------------------
 
 export async function silentRefresh(): Promise<string | null> {
-  const response = await fetch("/api/v1/auth/refresh/", {
+  const response = await fetch("/api/v1/auth/token/refresh/", {
     method: "POST",
     credentials: "include",
   });

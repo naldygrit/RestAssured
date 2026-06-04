@@ -1,18 +1,33 @@
-import type { Metadata } from "next";
-import { setRequestLocale } from "next-intl/server";
+"use client";
 
-export const metadata: Metadata = {
-  title: "Connexion",
-  description: "Connectez-vous à votre coffre RestAssured.",
-};
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/providers/AuthContext";
+import { postLogin } from "@/lib/auth";
 
-export default async function ConnexionPage({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
-  const { locale } = await params;
-  setRequestLocale(locale);
+export default function ConnexionPage() {
+  const { login } = useAuth();
+  const router = useRouter();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const token = await postLogin(email, password);
+      login(token);
+      router.replace("/fr/dashboard");
+    } catch {
+      setError("Identifiants incorrects. Vérifiez votre adresse e-mail et votre mot de passe.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <main className="flex min-h-screen flex-col">
@@ -29,7 +44,6 @@ export default async function ConnexionPage({
         </span>
       </div>
 
-      {/* Centred form area */}
       <div className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-16">
         <div
           className="w-full max-w-sm rounded-sm p-8"
@@ -42,33 +56,68 @@ export default async function ConnexionPage({
             Connectez-vous à votre coffre
           </h1>
           <p className="mb-8 text-sm" style={{ color: "rgba(232,217,176,0.55)" }}>
-            Interface de connexion — implémentation en Session 6.
+            Entrez vos identifiants pour accéder à votre espace.
           </p>
 
-          <div className="mb-4">
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest" style={{ color: "rgba(196,160,80,0.4)" }}>
-              Adresse e-mail
-            </label>
-            <input type="email" disabled placeholder="vous@example.fr" className="w-full rounded-sm px-4 py-3 text-sm"
-              style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)", color: "#e8d9b0", opacity: 0.6 }} />
-          </div>
+          {error && (
+            <div
+              className="mb-6 rounded-sm px-4 py-3 text-sm"
+              style={{ background: "rgba(239,68,68,0.12)", border: "0.5px solid rgba(239,68,68,0.35)", color: "#f87171" }}
+            >
+              {error}
+            </div>
+          )}
 
-          <div className="mb-6">
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest" style={{ color: "rgba(196,160,80,0.4)" }}>
-              Mot de passe
-            </label>
-            <input type="password" disabled placeholder="••••••••" className="w-full rounded-sm px-4 py-3 text-sm"
-              style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)", color: "#e8d9b0", opacity: 0.6 }} />
-          </div>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label
+                htmlFor="email"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-widest"
+                style={{ color: "rgba(196,160,80,0.4)" }}
+              >
+                Adresse e-mail
+              </label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-sm px-4 py-3 text-sm"
+                style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)", color: "#e8d9b0" }}
+              />
+            </div>
 
-          <button
-            disabled
-            title="Disponible Session 6"
-            className="w-full rounded py-3 text-sm font-bold tracking-wide"
-            style={{ background: "#c4a050", color: "#0f1a0a", opacity: 0.7, cursor: "not-allowed" }}
-          >
-            Se connecter
-          </button>
+            <div>
+              <label
+                htmlFor="password"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-widest"
+                style={{ color: "rgba(196,160,80,0.4)" }}
+              >
+                Mot de passe
+              </label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-sm px-4 py-3 text-sm"
+                style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)", color: "#e8d9b0" }}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded py-3 text-sm font-bold tracking-wide transition-opacity disabled:opacity-60"
+              style={{ background: "#c4a050", color: "#0f1a0a" }}
+            >
+              {submitting ? "Connexion en cours…" : "Se connecter"}
+            </button>
+          </form>
 
           <div className="my-5 flex items-center gap-3">
             <div className="flex-1" style={{ height: "0.5px", background: "rgba(196,160,80,0.2)" }} />
@@ -76,10 +125,10 @@ export default async function ConnexionPage({
             <div className="flex-1" style={{ height: "0.5px", background: "rgba(196,160,80,0.2)" }} />
           </div>
 
-          {/* FranceConnect — deferred to Session 6 (DINUM Datapass approval pending, flag: FRANCE_CONNECT) */}
+          {/* FranceConnect — deferred (flag: FRANCE_CONNECT, DINUM Datapass approval pending) */}
           <button
             disabled
-            title="Disponible Session 6"
+            title="FranceConnect — disponible prochainement"
             className="flex w-full items-center justify-center gap-2.5 rounded py-2.5 text-sm font-medium"
             style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.25)", color: "rgba(232,217,176,0.4)", cursor: "not-allowed" }}
           >
@@ -90,10 +139,6 @@ export default async function ConnexionPage({
             </svg>
             Se connecter avec FranceConnect
           </button>
-
-          <p className="mt-5 text-center text-xs" style={{ color: "rgba(232,217,176,0.25)" }}>
-            Authentification disponible en Session 6.
-          </p>
         </div>
       </div>
     </main>

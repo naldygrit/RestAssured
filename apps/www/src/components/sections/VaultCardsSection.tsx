@@ -1,22 +1,32 @@
 "use client";
 
 import { motion } from "motion/react";
+import { VaultCardsMobile } from "./VaultCardsMobile";
 
 interface Vault {
   tier: string;
   name: string;
   price: string;
+  /** Displayed beneath the price for context (e.g. "pour vous deux") */
+  priceSub?: string;
   extra: string;
   desc: string;
   urgent: boolean;
-  /** B2B tier: no checkout, routes to /partenaires/mjpm */
+  /** B2B tier: no checkout, CTA routes to mailto */
   isMjpm?: boolean;
 }
 
 export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
   return (
-    <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {vaults.map(({ tier, name, price, extra, desc, urgent, isMjpm }, i) => (
+    <>
+      {/* Mobile: swipeable Embla carousel (< sm) */}
+      <div className="sm:hidden">
+        <VaultCardsMobile vaults={vaults} />
+      </div>
+
+      {/* Desktop: 4-column grid (sm+) */}
+      <div className="hidden sm:mt-10 sm:grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {vaults.map(({ tier, name, price, priceSub, extra, desc, urgent, isMjpm }, i) => (
         <motion.div
           key={name}
           className="group rounded-sm p-5 flex flex-col transition-shadow hover:ring-1 hover:ring-ra-amber/60"
@@ -47,12 +57,13 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
           >
             {price}
           </p>
-          {!isMjpm && <p className="mt-0.5 text-xs text-ra-ivory/50">à vie · transmission incluse</p>}
+          {priceSub && <p className="mt-0.5 text-xs text-ra-ivory/60">{priceSub}</p>}
+          {!isMjpm && !priceSub && <p className="mt-0.5 text-xs text-ra-ivory/50">à vie · transmission incluse</p>}
           <div className="my-3 h-px bg-ra-amber/20" />
           <p className="mb-3 text-xs leading-relaxed text-ra-ivory/65 flex-1">{desc}</p>
           <p className="text-xs text-ra-ivory/50">{extra}</p>
           <a
-            href={isMjpm ? "/partenaires/mjpm" : "https://app.restassured.fr"}
+            href={isMjpm ? "mailto:partenaires@restassured.fr" : "https://app.restassured.fr"}
             className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97]"
             style={
               isMjpm
@@ -66,6 +77,7 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
           </a>
         </motion.div>
       ))}
-    </div>
+      </div>
+    </>
   );
 }

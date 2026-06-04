@@ -5,9 +5,13 @@ Full vault schema (Vault, VaultOwnership, Document, Beneficiary,
 ConditionalPermission, ShareEscrow, AuditLog, etc.) built in Session 5.
 """
 
+import uuid
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 class UserProfile(models.Model):
@@ -58,3 +62,27 @@ class UserProfile(models.Model):
     class Meta:
         verbose_name = "User Profile"
         verbose_name_plural = "User Profiles"
+
+
+class AdminInvitation(models.Model):
+    """
+    One-time invite token for provisioning admin users without CLI access.
+    Managed exclusively by superusers via Django admin.
+    Expires after 72 hours.
+    """
+
+    email = models.EmailField(unique=True)
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    used = models.BooleanField(default=False)
+
+    def is_valid(self) -> bool:
+        return not self.used and (timezone.now() - self.created_at) < timedelta(hours=72)
+
+    def __str__(self) -> str:
+        status = "used" if self.used else ("expired" if not self.is_valid() else "pending")
+        return f"{self.email} ({status})"
+
+    class Meta:
+        verbose_name = "Admin Invitation"
+        verbose_name_plural = "Admin Invitations"

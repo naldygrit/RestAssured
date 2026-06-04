@@ -13,6 +13,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "@restassured/types": "workspace:*",
     "@restassured/ui": "workspace:*",
+    "embla-carousel-react": "^8.6.0",
     "motion": "^12.40.0",
     "next": "16.2.6",
     "next-intl": "^4.0.0",

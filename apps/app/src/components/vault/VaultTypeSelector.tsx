@@ -69,10 +69,11 @@ export function VaultTypeSelector() {
           // MJPM routes directly — no selection state
           if (vault.isMjpm) {
             return (
-              <a
+              <button
                 key={vault.id}
-                href="/partenaires/mjpm"
-                className="relative rounded-xl p-5 text-left transition-[transform] duration-150 active:scale-[0.97] block"
+                type="button"
+                onClick={() => window.open("mailto:partenaires@restassured.fr")}
+                className="relative rounded-xl p-5 text-left transition-[transform] duration-150 active:scale-[0.97] block w-full"
                 style={{
                   background: "transparent",
                   border: "0.5px solid rgba(196,160,80,0.2)",
@@ -90,7 +91,7 @@ export function VaultTypeSelector() {
                 <p className="text-sm font-semibold" style={{ color: "rgba(196,160,80,0.55)" }}>
                   {vault.price} <span className="text-xs font-normal" style={{ color: "rgba(196,160,80,0.35)" }}>· tarif par pupille</span>
                 </p>
-              </a>
+              </button>
             );
           }
 
