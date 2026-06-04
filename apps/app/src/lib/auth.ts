@@ -1,5 +1,14 @@
 /**
- * Auth scaffolding — Session 4.
+ * AUTH ARCHITECTURE NOTE (Session 5):
+ * Custom Django SimpleJWT + HttpOnly cookie.
+ * Deliberately NOT using Clerk or Auth.js.
+ * Rationale: RA's core trust claim is EU-hosted,
+ * self-sovereign infrastructure. A US-hosted auth
+ * provider (Clerk) would require a GDPR sub-processor
+ * disclosure and create an infrastructure dependency
+ * that contradicts the product's resilience promise.
+ * FranceConnect (DINUM-gated) plugs into this same
+ * JWT flow in a later session without architectural changes.
  *
  * Wire-up happens in Session 6 alongside the connexion page and Stripe Identity KYC.
  * Do not import this module from UI components before Session 6 — nothing calls the

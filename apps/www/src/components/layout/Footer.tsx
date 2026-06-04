@@ -6,6 +6,7 @@ const PRODUCT_LINKS = [
 
 const LEGAL_LINKS = [
   { href: "/mentions-legales",             label: "Mentions légales" },
+  { href: "/conditions-generales",         label: "CGU" },
   { href: "/politique-de-confidentialite", label: "Politique de confidentialité" },
 ] as const;
 

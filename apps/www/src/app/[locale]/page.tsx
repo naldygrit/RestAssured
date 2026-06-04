@@ -28,7 +28,7 @@ const VAULT_TYPES = [
     name:   "Solo",
     price:  "€149",
     extra:  "+ Plénitude €249",
-    desc:   "Un titulaire, bénéficiaires désignés librement. Shamir 2-of-3, Shard C chez votre notaire.",
+    desc:   "Vous désignez librement qui reçoit quoi. Votre notaire détient une clé. Sans lui, personne n'ouvre votre coffre.",
     urgent: false,
   },
   {
@@ -36,7 +36,7 @@ const VAULT_TYPES = [
     name:   "Conjoint",
     price:  "€250",
     extra:  "+ Plénitude €350",
-    desc:   "Deux co-titulaires avec Sequential Release. Urgent si vous n'êtes pas marié(e).",
+    desc:   "En union libre, votre partenaire n'hérite pas automatiquement. Ce coffre change ça. Co-détenu dès le premier jour.",
     urgent: true,
   },
   {
@@ -68,7 +68,7 @@ const HOW_IT_WORKS = [
   {
     n: "02",
     title: "Votre notaire ancre la transmission",
-    body: "Enregistrement FCDDV, garde du Shard C dans le coffre-fort de l'étude. Sans lui, aucune reconstruction de clé possible.",
+    body: "Votre notaire enregistre vos volontés au Fichier Central des Dispositions de Dernières Volontés (FCDDV) et conserve sa part de la clé dans l'étude. Sans lui, personne ne peut ouvrir votre coffre.",
     tag: "Acte notarié",
     tagType: "amber" as const,
   },
@@ -155,9 +155,9 @@ export default async function HomePage({
                   className="mb-6 text-base leading-relaxed sm:text-lg"
                   style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "rgba(232,217,176,0.75)" }}
                 >
-                  RestAssured orchestre la transmission de votre patrimoine.
+                  Vos proches reçoivent ce que vous leur avez destiné.
                   Votre notaire effectue les actes.{" "}
-                  <strong style={{ color: "#e8d9b0" }}>Transmission incluse à vie.</strong>
+                  <strong style={{ color: "#e8d9b0" }}>Une fois.</strong>
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <a
@@ -361,11 +361,12 @@ export default async function HomePage({
                 className="text-3xl font-medium text-ra-ivory sm:text-4xl"
                 style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
               >
-                Protection de premier rang.
+                Même nous ne pouvons pas lire votre testament.
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-ra-ivory/55 max-w-sm">
-                Deux clés sont nécessaires pour ouvrir votre coffre après votre décès.
-                Ni RestAssured seul ni votre notaire seul ne peuvent accéder à vos documents.
+                Deux clés distinctes sont nécessaires pour ouvrir votre coffre.
+                Votre notaire en détient une. RestAssured détient l'autre.
+                Ni l'un ni l'autre ne peut agir seul.
               </p>
             </div>
             <div className="flex flex-col gap-3">
