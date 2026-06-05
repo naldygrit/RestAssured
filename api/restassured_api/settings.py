@@ -162,7 +162,10 @@ if DEBUG:
         "http://localhost:3001",  # apps/app dev
     ]
 else:
-    CORS_ALLOWED_ORIGINS = os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    CORS_ALLOWED_ORIGINS = os.environ.get(
+        "CORS_ALLOWED_ORIGINS",
+        "https://app.restassured.fr,https://restassured.fr",
+    ).split(",")
 
 CORS_ALLOW_CREDENTIALS = True
 
