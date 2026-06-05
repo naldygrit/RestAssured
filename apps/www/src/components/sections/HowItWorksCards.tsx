@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 
 interface Step {
   n: string;
@@ -11,14 +11,16 @@ interface Step {
 }
 
 export function HowItWorksCards({ steps }: { steps: readonly Step[] }) {
+  const reducedMotion = useReducedMotion();
+
   return (
-    <div className="mt-12 grid gap-px bg-ra-amber/20 sm:grid-cols-3">
+    <div className="mt-12 grid gap-px sm:grid-cols-3" style={{ background: "rgba(196,160,80,0.12)" }}>
       {steps.map(({ n, title, body, tag, tagType }, i) => (
         <motion.div
           key={n}
-          className="bg-ra-parchment p-8 sm:p-10"
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
+          className="relative bg-ra-parchment p-8 sm:p-10"
+          initial={reducedMotion ? false : { opacity: 0, y: 30 }}
+          whileInView={reducedMotion ? undefined : { opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{
             type: "spring",
@@ -27,23 +29,47 @@ export function HowItWorksCards({ steps }: { steps: readonly Step[] }) {
             delay: i * 0.2,
           }}
         >
-          <p className="mb-3 text-xs font-bold uppercase tracking-widest text-ra-amber">{n}</p>
+          {/* number-details: decorative mono marker, aria-hidden */}
+          <span
+            className="absolute top-6 right-6 font-mono text-xs"
+            style={{ color: "rgba(196,160,80,0.28)", letterSpacing: "0.08em" }}
+            aria-hidden="true"
+          >
+            {n}
+          </span>
+
+          {/* Step indicator: smaller, amber dot instead of bold number */}
+          <div className="mb-4 flex items-center gap-2">
+            <span
+              className="h-1.5 w-1.5 rounded-full flex-shrink-0"
+              style={{ background: "#c4a050" }}
+              aria-hidden="true"
+            />
+            <span
+              className="font-mono text-[10px] uppercase tracking-[0.12em]"
+              style={{ color: "rgba(196,160,80,0.55)" }}
+            >
+              Étape {i + 1}
+            </span>
+          </div>
+
           <h3
-            className="mb-2 text-base font-medium leading-snug text-ra-forest sm:text-lg"
+            className="mb-3 text-base font-medium leading-snug text-ra-forest sm:text-lg"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
             {title}
           </h3>
           <p className="text-sm leading-relaxed text-slate-600">{body}</p>
+
           <motion.span
-            className="mt-4 inline-block rounded px-2 py-0.5 text-xs font-semibold"
+            className="mt-5 inline-block rounded px-2 py-0.5 text-xs font-semibold"
             style={
               tagType === "amber"
-                ? { background: "rgba(196,160,80,0.12)", color: "#78350f", border: "0.5px solid rgba(196,160,80,0.3)" }
-                : { background: "rgba(14,165,233,0.1)", color: "#0369a1", border: "0.5px solid rgba(14,165,233,0.25)" }
+                ? { background: "rgba(196,160,80,0.1)", color: "#78350f", border: "0.5px solid rgba(196,160,80,0.28)" }
+                : { background: "rgba(14,165,233,0.08)", color: "#0369a1", border: "0.5px solid rgba(14,165,233,0.2)" }
             }
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
+            initial={reducedMotion ? false : { opacity: 0 }}
+            whileInView={reducedMotion ? undefined : { opacity: 1 }}
             viewport={{ once: true, margin: "-50px" }}
             transition={{ delay: i * 0.2 + 0.15 }}
           >
