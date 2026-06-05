@@ -1,19 +1,20 @@
 from django.urls import path
-from rest_framework_simplejwt.views import TokenRefreshView
 
-from core.api_views import CurrentUserView, FeatureFlagsView, HealthView
-from core.serializers import CustomTokenObtainPairSerializer
-from rest_framework_simplejwt.views import TokenObtainPairView
-
-
-class CustomTokenObtainPairView(TokenObtainPairView):
-    serializer_class = CustomTokenObtainPairSerializer
+from core.api_views import (
+    CookieTokenObtainPairView,
+    CookieTokenRefreshView,
+    CurrentUserView,
+    FeatureFlagsView,
+    HealthView,
+    LogoutView,
+)
 
 
 urlpatterns = [
     path("health/", HealthView.as_view(), name="health"),
-    path("auth/token/", CustomTokenObtainPairView.as_view(), name="token-obtain"),
-    path("auth/token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
+    path("auth/token/", CookieTokenObtainPairView.as_view(), name="token-obtain"),
+    path("auth/token/refresh/", CookieTokenRefreshView.as_view(), name="token-refresh"),
+    path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/me/", CurrentUserView.as_view(), name="auth-me"),
     path("flags/", FeatureFlagsView.as_view(), name="feature-flags"),
 ]

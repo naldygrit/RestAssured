@@ -2,13 +2,17 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { VaultType } from "@restassured/types";
 
 // "proches" removed: merged into Solo (multiple beneficiaries is a configuration
-// option within Solo, not a separate tier). "conjoint" id unchanged for backend compat.
-type VaultType = "solo" | "conjoint" | "protection" | "mjpm";
+// option within Solo, not a separate tier). IDs use the canonical VaultType enum
+// so the /coffre/nouveau?type= URL stays in sync with the Django Vault.type values.
+// MJPM is a Guardian mandate type, not a vault type — it stays a B2B card (isMjpm)
+// that routes via mailto and never emits a VaultType to the URL.
+type VaultSelection = VaultType | "mjpm";
 
 interface VaultCard {
-  id: VaultType;
+  id: VaultSelection;
   tier: string;
   name: string;
   price: string;
@@ -20,7 +24,7 @@ interface VaultCard {
 
 const VAULT_TYPES: VaultCard[] = [
   {
-    id: "solo",
+    id: VaultType.SOLO,
     tier: "Pour vous seul(e)",
     name: "Solo",
     price: "149 €",
@@ -29,7 +33,7 @@ const VAULT_TYPES: VaultCard[] = [
     isMjpm: false,
   },
   {
-    id: "conjoint",
+    id: VaultType.JOINT,
     tier: "Pour vous deux",
     name: "À deux",
     price: "250 €",
@@ -38,7 +42,7 @@ const VAULT_TYPES: VaultCard[] = [
     isMjpm: false,
   },
   {
-    id: "protection",
+    id: VaultType.GUARDIAN,
     tier: "Tutelle · Curatelle · MPF",
     name: "Protection",
     price: "220 €",
@@ -58,7 +62,7 @@ const VAULT_TYPES: VaultCard[] = [
 ];
 
 export function VaultTypeSelector() {
-  const [selected, setSelected] = useState<VaultType | null>(null);
+  const [selected, setSelected] = useState<VaultSelection | null>(null);
 
   return (
     <div>

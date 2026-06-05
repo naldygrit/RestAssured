@@ -9,6 +9,7 @@ import os
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from core.models import AdminInvitation
 
@@ -60,10 +61,13 @@ def create_and_send_invite(email: str, base_url: str | None = None) -> AdminInvi
     If an invite already exists for this email, resets the token and expiry.
     """
     invitation, _ = AdminInvitation.objects.get_or_create(email=email)
-    # Refresh token and expiry on resend
+    # Refresh token and expiry on resend. created_at uses auto_now_add, so it is
+    # only set on INSERT — we must reassign it here or a refreshed invite keeps
+    # the original 72h window and is born expired.
     import uuid
     invitation.token = uuid.uuid4()
     invitation.used = False
-    invitation.save(update_fields=["token", "used"])
+    invitation.created_at = timezone.now()
+    invitation.save(update_fields=["token", "used", "created_at"])
     send_invite_email(invitation, base_url)
     return invitation

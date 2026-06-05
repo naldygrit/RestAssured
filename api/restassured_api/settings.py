@@ -130,6 +130,20 @@ SIMPLE_JWT = {
 }
 
 # ---------------------------------------------------------------------------
+# Auth refresh cookie
+# The refresh token is delivered as an HttpOnly cookie (never in the JSON body
+# or JS-readable storage); the access token is returned in the body and held
+# in-memory by the client. The Next.js middleware reads the cookie's presence
+# as a session proxy. In production, AUTH_COOKIE_DOMAIN must be the parent
+# domain (e.g. ".restassured.fr") so app.* and api.* subdomains share it; in
+# dev it stays host-only (works across localhost ports).
+# ---------------------------------------------------------------------------
+AUTH_COOKIE_NAME = "refresh_token"
+AUTH_COOKIE_SECURE = not DEBUG
+AUTH_COOKIE_SAMESITE = "Lax"
+AUTH_COOKIE_DOMAIN = os.environ.get("AUTH_COOKIE_DOMAIN") or None
+
+# ---------------------------------------------------------------------------
 # drf-spectacular (OpenAPI)
 # ---------------------------------------------------------------------------
 SPECTACULAR_SETTINGS = {

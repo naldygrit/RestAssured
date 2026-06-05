@@ -5,10 +5,9 @@ import { routing } from "@/i18n/routing";
 const intlMiddleware = createIntlMiddleware(routing);
 
 const PUBLIC_PATHS = [
-  /^\/(?:fr\/)?connexion$/,
+  /^\/$/,
+  /^\/connexion$/,
   /^\/api\//,
-  /^\/_next\//,
-  /^\/favicon\.ico$/,
 ];
 
 export function middleware(request: NextRequest) {
@@ -21,11 +20,13 @@ export function middleware(request: NextRequest) {
 
   // Auth check: look for the HttpOnly refresh cookie as a proxy for an active
   // session. The actual access token lives in-memory in the client — we can't
-  // read it here. The cookie name matches Django SimpleJWT's default.
+  // read it here. Django sets this cookie on login (see api/core/api_views.py
+  // CookieTokenObtainPairView); in production it must be scoped to the parent
+  // domain so this subdomain can read it.
   const hasSession = request.cookies.has("refresh_token");
 
   if (!hasSession) {
-    const loginUrl = new URL("/fr/connexion", request.url);
+    const loginUrl = new URL("/connexion", request.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
   }
@@ -35,7 +36,8 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Match all paths except static files and Next.js internals
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    // Run on app routes only — skip Next.js internals and any file with an
+    // extension (sw.js, manifest.webmanifest, icons/*, favicon.ico, etc.).
+    "/((?!_next/|.*\\.).*)",
   ],
 };

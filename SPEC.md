@@ -558,14 +558,16 @@ All four vault types (Solo, Joint, Family, Guardian) ship as **full self-service
 This is feasible because the data model is multi-owner from the first migration (per §3.7 forward-compatibility). A `Vault` has a `VaultOwnership` join table (not a single `owner_id`), so:
 - **Solo** = a vault with one owner, Shamir 2-of-3 (User A / RA Server B / Notaire C)
 
-**Consumer-facing product names (locked as of Session 3 brand pass):**
+**Consumer-facing product names (locked as of Session 6 vault-tier architecture):**
 
 | Internal/technical name | Consumer product name | Price | Tier label on card |
 |---|---|---|---|
 | Solo | Solo | €149 | Pour vous seul(e) |
-| Joint | Conjoint | €250 | Pour un couple |
-| Family | Proches | €299 | Pour vos proches |
+| Joint | À deux | €250 | Pour vous deux |
 | Guardian | Protection | €220 | Tutelle · Curatelle · MPF |
+| Guardian (MJPM mandate) | MJPM | Sur devis | Pour les professionnels (B2B) |
+
+Family/Proches is **not a sold consumer tier** — multiple beneficiaries is a configuration option within Solo. `VaultType.FAMILY` is retained only as a backend enum value for the multi-owner data model (per §3.7 and `packages/types/src/vault.ts`).
 
 The internal/technical names (Solo, Joint, Family, Guardian) are used throughout the spec, codebase, and `Vault.type` enum. The consumer product names are used on the marketing site, in copy, and in onboarding UI. No popularity badge on any card — badge placement is data-driven post-launch.
 - **Joint** = a vault with two co-owners, 2-of-2 material-action split between spouses + the standard 2-of-3 post-mortem reconstruction

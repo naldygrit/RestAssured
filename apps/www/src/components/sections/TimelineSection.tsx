@@ -12,7 +12,7 @@ const STEPS = [
   {
     label: "Notaire confirme",
     title: "Le notaire confirme le décès",
-    desc: "Il télécharge l'acte de décès et confirme le déclenchement. Seul acte humain requis — et amber car c'est un acte notarié.",
+    desc: "Il télécharge l'acte de décès et confirme le déclenchement. Seul acte humain requis.",
   },
   {
     label: "Clé reconstituée",

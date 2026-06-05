@@ -21,7 +21,7 @@ export default function ConnexionPage() {
     try {
       const token = await postLogin(email, password);
       login(token);
-      router.replace("/fr/dashboard");
+      router.replace("/dashboard");
     } catch {
       setError("Identifiants incorrects. Vérifiez votre adresse e-mail et votre mot de passe.");
     } finally {

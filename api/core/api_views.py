@@ -1,11 +1,92 @@
-from django.http import JsonResponse
+from django.conf import settings
+from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.flags import FLAGS, get_flag
-from core.serializers import MeSerializer
+from core.serializers import CustomTokenObtainPairSerializer, MeSerializer
+
+
+def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
+    """Move the refresh token out of the JSON body and into an HttpOnly cookie."""
+    response.set_cookie(
+        settings.AUTH_COOKIE_NAME,
+        refresh_token,
+        max_age=int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
+        httponly=True,
+        secure=settings.AUTH_COOKIE_SECURE,
+        samesite=settings.AUTH_COOKIE_SAMESITE,
+        domain=settings.AUTH_COOKIE_DOMAIN,
+        path="/",
+    )
+
+
+class CookieTokenObtainPairView(TokenObtainPairView):
+    """
+    POST /api/v1/auth/token/
+    Returns the access token in the body and sets the refresh token as an
+    HttpOnly cookie. The refresh token is stripped from the body so it never
+    reaches JS-readable storage.
+    """
+
+    serializer_class = CustomTokenObtainPairSerializer
+
+    def post(self, request: Request, *args, **kwargs) -> Response:
+        response = super().post(request, *args, **kwargs)
+        refresh = response.data.pop("refresh", None)
+        if refresh:
+            _set_refresh_cookie(response, refresh)
+        return response
+
+
+class CookieTokenRefreshView(TokenRefreshView):
+    """
+    POST /api/v1/auth/token/refresh/
+    Reads the refresh token from the HttpOnly cookie (not the body), returns a
+    fresh access token, and re-sets the rotated refresh cookie.
+    """
+
+    def post(self, request: Request, *args, **kwargs) -> Response:
+        refresh = request.COOKIES.get(settings.AUTH_COOKIE_NAME)
+        if not refresh:
+            return Response(
+                {"detail": "Aucun jeton de rafraîchissement."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        serializer = self.get_serializer(data={"refresh": refresh})
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as exc:
+            raise InvalidToken(exc.args[0])
+        response = Response(serializer.validated_data, status=status.HTTP_200_OK)
+        rotated = response.data.pop("refresh", None)
+        if rotated:
+            _set_refresh_cookie(response, rotated)
+        return response
+
+
+class LogoutView(APIView):
+    """
+    POST /api/v1/auth/logout/
+    Clears the refresh cookie so the middleware no longer sees a session.
+    The client discards the in-memory access token separately.
+    """
+
+    permission_classes = []
+    authentication_classes = []
+
+    def post(self, request: Request) -> Response:
+        response = Response(status=status.HTTP_205_RESET_CONTENT)
+        response.delete_cookie(
+            settings.AUTH_COOKIE_NAME,
+            domain=settings.AUTH_COOKIE_DOMAIN,
+            path="/",
+        )
+        return response
 
 
 class HealthView(APIView):

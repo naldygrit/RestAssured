@@ -6,6 +6,7 @@ POST /api/admin/set-password/?token=<uuid>  — set password, mark used, redirec
 """
 
 from django.contrib.auth import get_user_model, login
+from django.db.models import Q
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect
@@ -83,14 +84,22 @@ def set_password_view(request: HttpRequest) -> HttpResponse:
         error = '<p class="err">Les mots de passe ne correspondent pas.</p>'
         return _render_form(request, invitation.email, token, error)
 
-    # Get or create the Django User and set staff flag + password
-    user, created = User.objects.get_or_create(
-        email=invitation.email,
-        defaults={"username": invitation.email, "is_staff": True},
-    )
-    if not created:
-        user.is_staff = True
+    # Refuse to provision over an existing account. Overwriting set_password()
+    # and is_staff on a pre-existing user (e.g. a FAMILY_USER) would hijack it.
+    # Checking both fields also avoids the MultipleObjectsReturned a non-unique
+    # email lookup can raise, and the IntegrityError a unique-username collision
+    # would raise on create().
+    if User.objects.filter(Q(username=invitation.email) | Q(email=invitation.email)).exists():
+        return HttpResponseBadRequest(
+            "Un compte existe déjà pour cette adresse. "
+            "Demandez à un superuser de migrer le compte via le shell."
+        )
 
+    user = User.objects.create(
+        username=invitation.email,
+        email=invitation.email,
+        is_staff=True,
+    )
     user.set_password(password)
     user.save()
 

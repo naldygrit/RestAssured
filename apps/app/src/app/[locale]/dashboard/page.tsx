@@ -17,7 +17,7 @@ export default function DashboardPage() {
 
   async function handleLogout() {
     await postLogout();
-    router.replace("/fr/connexion");
+    router.replace("/connexion");
   }
 
   return (
