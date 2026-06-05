@@ -45,9 +45,9 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
               className="flex-none rounded-sm p-5 flex flex-col"
               style={{
                 width: "85vw",
-                background: isMjpm ? "transparent" : "#1a2410",
+                background: "#1a2410",
                 border: isMjpm
-                  ? "0.5px solid rgba(196,160,80,0.25)"
+                  ? "1px dashed rgba(196,160,80,0.4)"
                   : urgent
                   ? "1.5px solid rgba(196,160,80,0.6)"
                   : "0.5px solid rgba(196,160,80,0.2)",

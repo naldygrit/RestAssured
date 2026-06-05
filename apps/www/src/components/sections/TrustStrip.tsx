@@ -17,7 +17,7 @@ const CHIPS = [
 function Chip({ label }: { label: string }) {
   return (
     <span
-      className="inline-flex flex-none items-center rounded px-3 py-1 text-xs font-semibold tracking-wide whitespace-nowrap"
+      className="mx-2 inline-flex flex-none items-center rounded px-3 py-1 text-xs font-semibold tracking-wide whitespace-nowrap"
       style={{
         color: "rgba(196,160,80,0.65)",
         border: "0.5px solid rgba(196,160,80,0.22)",
@@ -45,13 +45,17 @@ export function TrustStrip() {
         }
         .trust-track {
           animation: trust-marquee 30s linear infinite;
+          will-change: transform;
         }
         .trust-track:hover {
           animation-play-state: paused;
         }
+        @media (prefers-reduced-motion: reduce) {
+          .trust-track { animation: none; }
+        }
       `}</style>
 
-      <div className="trust-track flex gap-4 py-3 w-max">
+      <div className="trust-track inline-flex py-3">
         {all.map((label, i) => (
           <Chip key={i} label={label} />
         ))}
