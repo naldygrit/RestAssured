@@ -2,7 +2,7 @@
 
 import { OpenFeature, InMemoryProvider } from "@openfeature/web-sdk";
 import { FLAGS } from "@restassured/types";
-import { useEffect, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 // All deferred-integration flags default false at v1 launch.
 // Flip to true only when the external dependency is ready per SPEC.md §3.7.

@@ -91,6 +91,8 @@ Le Sous-traitant s'engage à :
 
 8. **Restitution / destruction** / *Return / deletion* — À l'issue du traitement, le Sous-traitant restitue ou détruit les données selon l'instruction de RestAssured et certifie la destruction. / At the end of processing, the Processor returns or destroys data per RestAssured's instruction and certifies deletion.
 
+9. **Assistance AIPD** / *DPIA assistance* — Le Sous-traitant assiste RestAssured dans la réalisation des analyses d'impact relatives à la protection des données (AIPD) et, le cas échéant, dans la consultation préalable de la CNIL (Art. 28(3)(f), 35–36 RGPD). / The Processor assists RestAssured with data protection impact assessments (DPIAs) and any prior consultation of the CNIL (Art. 28(3)(f), 35–36 GDPR).
+
 ---
 
 ## 6. Transferts hors EEE / Transfers outside the EEA
@@ -112,6 +114,9 @@ mechanism (standard contractual clauses, adequacy decision).
 |---|---|---|
 | Backblaze B2 EU Central | Union européenne | Stockage chiffré des documents de coffre |
 | [Autre] | [Pays] | [Finalité] |
+
+*Ce traitement est inscrit au registre des activités de traitement (RoPA) de RestAssured (Art. 30 RGPD).*
+*This processing is recorded in RestAssured's Record of Processing Activities (Art. 30 GDPR).*
 
 ---
 

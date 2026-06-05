@@ -35,8 +35,8 @@ export default async function PolitiqueConfidentialitePage({
             <p><strong>SAS RestAssured</strong> — Paris, France</p>
             <p>
               Contact DPO :{" "}
-              <a href="mailto:privacy@restassured.fr" className="text-ra-sky hover:underline">
-                privacy@restassured.fr
+              <a href="mailto:dpo@restassured.fr" className="text-ra-sky hover:underline">
+                dpo@restassured.fr
               </a>
             </p>
           </div>
@@ -109,7 +109,7 @@ export default async function PolitiqueConfidentialitePage({
           </ul>
           <p className="mt-4">
             Pour exercer vos droits :{" "}
-            <a href="mailto:privacy@restassured.fr" className="text-ra-sky hover:underline">privacy@restassured.fr</a>.
+            <a href="mailto:dpo@restassured.fr" className="text-ra-sky hover:underline">dpo@restassured.fr</a>.
             Réponse sous 30 jours. En cas de litige, vous pouvez saisir la CNIL (cnil.fr).
           </p>
         </section>
@@ -129,7 +129,7 @@ export default async function PolitiqueConfidentialitePage({
               <tbody className="divide-y divide-slate-100">
                 {[
                   { name: "Stripe",      role: "Paiement, KYC (Stripe Identity)",           location: "USA / EU",                   guarantee: "Clauses contractuelles types (SCC)" },
-                  { name: "Backblaze B2", role: "Cache documents chiffrés (lecture rapide)", location: "USA / EU Central",            guarantee: "SCC — vérification DPF en cours" },
+                  { name: "Backblaze B2", role: "Cache documents chiffrés (lecture rapide)", location: "EU Central (Amsterdam)",       guarantee: "Données en UE — DPA Art. 28" },
                   { name: "Railway",     role: "Hébergement API (région EU)",               location: "EU",                          guarantee: "Données en EU — DPA disponible" },
                   { name: "Vercel",      role: "Hébergement site marketing",               location: "USA / EU edge",               guarantee: "SCC — DPA disponible" },
                   { name: "Arweave",     role: "Stockage permanent documents chiffrés",    location: "Réseau décentralisé mondial", guarantee: "Texte chiffré uniquement — aucune donnée à caractère personnel en clair" },
@@ -162,6 +162,20 @@ export default async function PolitiqueConfidentialitePage({
             Nous nous réservons le droit de mettre à jour cette politique à tout moment.
             Les changements substantiels vous seront notifiés par e-mail avec un délai
             de préavis de 30 jours.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-base font-semibold text-ra-forest">9. Décisions automatisées</h2>
+          <p className="mt-3">
+            Le déclenchement de la transmission de votre coffre peut être initié par la
+            détection automatisée de votre décès (consultation de sources officielles).
+            Cette détection ne produit toutefois aucun effet juridique sans la confirmation
+            de votre notaire partenaire&nbsp;: une intervention humaine valide systématiquement
+            l&apos;ouverture avant toute transmission, conformément à l&apos;article 22 du RGPD.
+            Vous pouvez obtenir des informations sur cette logique et contester une décision
+            en écrivant à{" "}
+            <a href="mailto:dpo@restassured.fr" className="text-ra-sky hover:underline">dpo@restassured.fr</a>.
           </p>
         </section>
 

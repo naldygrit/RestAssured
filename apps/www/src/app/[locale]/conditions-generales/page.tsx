@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { setRequestLocale } from "next-intl/server";
 
 export const metadata: Metadata = {
@@ -140,6 +141,18 @@ export default async function ConditionsGeneralesPage({
               La part de clé détenue par le notaire partenaire demeure sous la responsabilité
               de ce dernier, conformément à la convention de sous-traitance RGPD conclue
               entre RestAssured et le notaire.
+            </p>
+            <p className="mt-3 text-slate-700">
+              Le détail des traitements de données à caractère personnel, leurs bases légales
+              et l&apos;exercice de vos droits sont décrits dans notre{" "}
+              <Link
+                href="/politique-de-confidentialite"
+                className="underline"
+                style={{ color: "#0f1a0a" }}
+              >
+                Politique de confidentialité
+              </Link>{" "}
+              (articles 13 et 14 du RGPD).
             </p>
           </section>
 

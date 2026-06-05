@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { setRequestLocale } from "next-intl/server";
 
 export default async function HomePage({
@@ -19,12 +20,12 @@ export default async function HomePage({
       <p className="text-lg text-slate-600">
         Espace coffre-fort — interface construite à partir de la Session 5.
       </p>
-      <a
+      <Link
         href="/connexion"
         className="mt-4 rounded bg-ra-forest px-6 py-3 text-sm font-medium text-ra-ivory transition-opacity hover:opacity-80"
       >
         Se connecter
-      </a>
+      </Link>
     </main>
   );
 }

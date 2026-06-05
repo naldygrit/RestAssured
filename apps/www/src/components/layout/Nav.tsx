@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 
 const NAV_LINKS = [
@@ -44,21 +45,21 @@ export function Nav() {
         style={{ background: "rgba(15,26,10,0.85)", border: "0.5px solid rgba(196,160,80,0.15)" }}>
 
         {/* Wordmark */}
-        <a
+        <Link
           href="/"
           className="text-sm font-semibold tracking-wide transition-opacity hover:opacity-80"
           style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "#e8d9b0", letterSpacing: "0.04em" }}
         >
           Rest<span style={{ color: "#c4a050" }}>Assured</span>
-        </a>
+        </Link>
 
         {/* Desktop nav links */}
         <nav className="hidden gap-5 text-xs font-medium md:flex"
           style={{ color: "rgba(232,217,176,0.5)" }}>
           {NAV_LINKS.map(({ href, label }) => (
-            <a key={href} href={href} className="transition-colors hover:text-ra-ivory">
+            <Link key={href} href={href} className="transition-colors hover:text-ra-ivory">
               {label}
-            </a>
+            </Link>
           ))}
         </nav>
 
@@ -106,7 +107,7 @@ export function Nav() {
           >
             <nav className="flex flex-col p-2 gap-1">
               {NAV_LINKS.map(({ href, label }) => (
-                <a
+                <Link
                   key={href}
                   href={href}
                   onClick={() => setOpen(false)}
@@ -114,7 +115,7 @@ export function Nav() {
                   style={{ color: "rgba(232,217,176,0.75)" }}
                 >
                   {label}
-                </a>
+                </Link>
               ))}
               <a
                 href="https://app.restassured.fr"

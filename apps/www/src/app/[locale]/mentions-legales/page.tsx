@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { setRequestLocale } from "next-intl/server";
 
 export const metadata: Metadata = {
@@ -92,9 +93,9 @@ export default async function MentionsLegalesPage({
             Ce site utilise des cookies techniques strictement nécessaires au fonctionnement
             du service. Aucun cookie publicitaire ou de pistage tiers n'est déposé sans
             consentement explicite. Voir notre{" "}
-            <a href="/politique-de-confidentialite" className="text-ra-sky hover:underline">
+            <Link href="/politique-de-confidentialite" className="text-ra-sky hover:underline">
               Politique de confidentialité
-            </a>{" "}
+            </Link>{" "}
             pour le détail.
           </p>
         </section>

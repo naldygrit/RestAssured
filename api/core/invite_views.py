@@ -7,6 +7,7 @@ POST /api/admin/set-password/?token=<uuid>  — set password, mark used, redirec
 
 from django.contrib.auth import get_user_model, login
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_http_methods
 
@@ -32,6 +33,7 @@ _FORM_HTML = """<!doctype html>
 <p>Vous configurez votre accès administrateur RestAssured pour {email}.</p>
 {error}
 <form method="post">
+  <input type="hidden" name="csrfmiddlewaretoken" value="{csrf}">
   <input type="hidden" name="token" value="{token}">
   <label for="pw" style="font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Mot de passe</label>
   <input id="pw" type="password" name="password" minlength="12" required autocomplete="new-password">
@@ -40,6 +42,19 @@ _FORM_HTML = """<!doctype html>
   <button type="submit">Confirmer et accéder</button>
 </form>
 </body></html>"""
+
+
+def _render_form(request: HttpRequest, email: str, token: str, error: str = "") -> HttpResponse:
+    """Render the set-password form with a CSRF token embedded.
+
+    get_token(request) both returns the token value and ensures the CSRF
+    cookie is set on the response, so the subsequent POST passes
+    CsrfViewMiddleware. This view is never @csrf_exempt — it is an auth
+    endpoint.
+    """
+    return HttpResponse(
+        _FORM_HTML.format(email=email, token=token, error=error, csrf=get_token(request))
+    )
 
 
 @require_http_methods(["GET", "POST"])
@@ -54,8 +69,7 @@ def set_password_view(request: HttpRequest) -> HttpResponse:
         )
 
     if request.method == "GET":
-        html = _FORM_HTML.format(email=invitation.email, token=token, error="")
-        return HttpResponse(html)
+        return _render_form(request, invitation.email, token)
 
     # POST — validate and set password
     password = request.POST.get("password", "")
@@ -63,11 +77,11 @@ def set_password_view(request: HttpRequest) -> HttpResponse:
 
     if len(password) < 12:
         error = '<p class="err">Le mot de passe doit contenir au moins 12 caractères.</p>'
-        return HttpResponse(_FORM_HTML.format(email=invitation.email, token=token, error=error))
+        return _render_form(request, invitation.email, token, error)
 
     if password != password2:
         error = '<p class="err">Les mots de passe ne correspondent pas.</p>'
-        return HttpResponse(_FORM_HTML.format(email=invitation.email, token=token, error=error))
+        return _render_form(request, invitation.email, token, error)
 
     # Get or create the Django User and set staff flag + password
     user, created = User.objects.get_or_create(

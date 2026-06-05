@@ -17,6 +17,9 @@ export function IosInstallBanner() {
       !("standalone" in window && (window as unknown as { standalone?: boolean }).standalone);
     const dismissed = sessionStorage.getItem("ios-install-dismissed");
 
+    // Client-only platform detection must run in an effect (navigator/sessionStorage
+    // are unavailable during SSR), so this one-time setState is intentional.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (isIos && !dismissed) setVisible(true);
   }, []);
 

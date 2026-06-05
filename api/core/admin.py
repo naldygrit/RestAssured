@@ -26,6 +26,12 @@ def send_admin_invite_action(modeladmin: admin.ModelAdmin, request: HttpRequest,
         messages.success(request, f"Invitation envoyée à {user.email}.")
 
 
+# django.contrib.auth.admin auto-registers User with the default UserAdmin during
+# admin autodiscovery; unregister it before installing ours (which adds the invite
+# action + UserProfile inline). Without this, autodiscovery raises AlreadyRegistered.
+admin.site.unregister(User)
+
+
 @admin.register(User)
 class CustomUserAdmin(BaseUserAdmin):
     inlines = (UserProfileInline,)

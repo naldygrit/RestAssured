@@ -49,7 +49,7 @@ const VAULT_TYPES = [
     name:   "Protection",
     price:  "€220",
     extra:  "+ Plénitude €320",
-    desc:   "Mandataire familial sous habilitation familiale, tutelle, curatelle ou MPF.",
+    desc:   "Gérez les affaires d'un proche qui ne peut plus le faire seul, sereinement et en règle.",
     urgent: false,
     isMjpm: false,
   },
@@ -68,7 +68,7 @@ const HOW_IT_WORKS = [
   {
     n: "01",
     title: "Créez votre coffre",
-    body: "15 minutes, entièrement en ligne. Le wizard vous guide : qui est concerné, quels documents, qui reçoit quoi. Votre notaire est sélectionné par proximité.",
+    body: "15 minutes, entièrement en ligne. Nous vous guidons pas à pas : qui est concerné, quels documents, qui reçoit quoi. Votre notaire est sélectionné par proximité.",
     tag: "15 minutes",
     tagType: "sky" as const,
   },
@@ -81,8 +81,8 @@ const HOW_IT_WORKS = [
   },
   {
     n: "03",
-    title: "La transmission s'exécute",
-    body: "À votre décès, votre notaire confirme. Les clés se reconstituent. Chaque bénéficiaire reçoit uniquement son dossier.",
+    title: "Vos proches reçoivent leur part",
+    body: "À votre décès, votre notaire confirme. Chaque bénéficiaire reçoit uniquement le dossier qui lui est destiné.",
     tag: "Automatique",
     tagType: "sky" as const,
   },
@@ -96,7 +96,7 @@ const TRUST_SIGNALS = [
 
 const SECURITY_POINTS = [
   {
-    title: "Chiffrement bout en bout",
+    title: "Chiffré sur votre appareil",
     sub:   "Chiffrement à trois clés — la vôtre, la nôtre, celle de votre notaire",
     body:  "Vos documents sont chiffrés dans votre navigateur. RestAssured ne peut pas lire votre contenu. Sans deux des trois clés, aucun accès.",
   },
@@ -150,7 +150,7 @@ export default async function HomePage({
             <div>
               <FadeUp>
                 <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-ra-amber">
-                  Coffre-fort numérique · Authentifié par notaire
+                  Coffre-fort numérique · Ancré chez votre notaire
                 </p>
               </FadeUp>
 

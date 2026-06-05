@@ -22,13 +22,17 @@ contact : dpo@restassured.fr
 **Finalité :** Vous contacter au moment du déclenchement du coffre, conformément
 aux volontés de la personne qui vous a désigné(e).
 
-**Base légale :** Intérêt légitime du titulaire du coffre (Art. 6(1)(f) RGPD).
+**Destinataires :** Vos données peuvent être communiquées au notaire partenaire
+chargé d'exécuter la transmission du coffre.
+
+**Base légale :** Intérêt légitime du titulaire du coffre à organiser la transmission
+de son patrimoine et à informer les personnes qu'il a désignées (Art. 6(1)(f) RGPD).
 
 **Durée de conservation :** Jusqu'à la clôture du coffre ou jusqu'à ce que
 vous exerciez votre droit d'opposition.
 
 **Vos droits :** Vous pouvez exercer vos droits d'accès, de rectification,
-d'effacement et d'opposition en écrivant à dpo@restassured.fr.
+d'effacement, de limitation et d'opposition en écrivant à dpo@restassured.fr.
 Vous disposez également du droit d'introduire une réclamation auprès de la
 CNIL (cnil.fr).
 
