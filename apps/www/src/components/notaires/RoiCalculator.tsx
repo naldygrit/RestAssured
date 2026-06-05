@@ -44,7 +44,7 @@ export function RoiCalculator() {
             type="range" min={1} max={30} step={1}
             value={dossiers}
             onChange={(e) => setDossiers(Number(e.target.value))}
-            className="mt-2 w-full accent-ra-sky"
+            className="mt-2 w-full accent-ra-sky focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-forest focus-visible:ring-offset-2 rounded"
           />
           <div className="flex justify-between text-xs text-slate-400">
             <span>1</span><span>30</span>
@@ -63,7 +63,7 @@ export function RoiCalculator() {
             type="range" min={1} max={8} step={0.5}
             value={hoursBefore}
             onChange={(e) => setHours(Number(e.target.value))}
-            className="mt-2 w-full accent-ra-sky"
+            className="mt-2 w-full accent-ra-sky focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-forest focus-visible:ring-offset-2 rounded"
           />
           <div className="flex justify-between text-xs text-slate-400">
             <span>1 h</span><span>8 h</span>
@@ -82,7 +82,7 @@ export function RoiCalculator() {
             type="range" min={100} max={400} step={10}
             value={rate}
             onChange={(e) => setRate(Number(e.target.value))}
-            className="mt-2 w-full accent-ra-sky"
+            className="mt-2 w-full accent-ra-sky focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-forest focus-visible:ring-offset-2 rounded"
           />
           <div className="flex justify-between text-xs text-slate-400">
             <span>100 €</span><span>400 €</span>

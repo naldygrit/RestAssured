@@ -48,7 +48,7 @@ export function HeartbeatSection() {
           <motion.button
             onClick={handleTap}
             aria-label="Toucher pour vérifier"
-            className="flex h-24 w-14 flex-shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl sm:h-28 sm:w-16 focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2"
+            className="flex h-36 w-24 flex-shrink-0 flex-col items-center justify-center gap-2 rounded-2xl sm:h-44 sm:w-28 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-forest focus-visible:ring-offset-2"
             whileTap={{ scale: 0.97 }}
             style={{
               background: "#0f1a0a",
@@ -65,10 +65,14 @@ export function HeartbeatSection() {
                   }
                 : verified
                 ? { scale: [1, 1.06, 1], transition: { duration: 0.4 } }
-                : { scale: 1 }
+                : {
+                    // Idle: gentle continuous heartbeat (~2.4s). Off under reduced-motion.
+                    scale: [1, 1.04, 1],
+                    transition: { duration: 2.4, ease: "easeInOut", repeat: Infinity },
+                  }
             }
           >
-            <FingerprintIcon size={28} weight="thin" color="#c4a050" aria-hidden="true" />
+            <FingerprintIcon size={44} weight="thin" color="#c4a050" aria-hidden="true" />
             <span className="text-center text-xs leading-tight" style={{ color: "rgba(196,160,80,0.55)" }}>
               Toucher
               <br />

@@ -31,9 +31,9 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
           key={name}
           className="group rounded-sm p-5 flex flex-col transition-shadow hover:ring-1 hover:ring-ra-amber/60"
           style={{
-            background: isMjpm ? "transparent" : "#1a2410",
+            background: "#1a2410",
             border: isMjpm
-              ? "0.5px solid rgba(196,160,80,0.25)"
+              ? "1px dashed rgba(196,160,80,0.4)"
               : urgent
               ? "1.5px solid rgba(196,160,80,0.6)"
               : "0.5px solid rgba(196,160,80,0.2)",
@@ -64,7 +64,7 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
           <p className="text-xs text-ra-ivory/50">{extra}</p>
           <a
             href={isMjpm ? "mailto:partenaires@restassured.fr" : "https://app.restassured.fr"}
-            className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97]"
+            className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a2410]"
             style={
               isMjpm
                 ? { border: "0.5px solid rgba(196,160,80,0.4)", color: "rgba(232,217,176,0.65)" }

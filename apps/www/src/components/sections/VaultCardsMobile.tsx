@@ -76,7 +76,7 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
               <p className="text-xs text-ra-ivory/50">{extra}</p>
               <a
                 href={isMjpm ? "mailto:partenaires@restassured.fr" : "https://app.restassured.fr"}
-                className="mt-4 block rounded text-center py-2.5 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97]"
+                className="mt-4 block rounded text-center py-2.5 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a2410]"
                 style={
                   isMjpm
                     ? { border: "0.5px solid rgba(196,160,80,0.4)", color: "rgba(232,217,176,0.65)" }
@@ -100,7 +100,7 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
             type="button"
             onClick={() => emblaApi?.scrollTo(i)}
             aria-label={`Aller à la carte ${i + 1}`}
-            className="h-1.5 rounded-full transition-all duration-200"
+            className="h-1.5 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-forest focus-visible:ring-offset-2"
             style={{
               width: i === selectedIndex ? "20px" : "6px",
               background: i === selectedIndex ? "#c4a050" : "rgba(196,160,80,0.3)",
