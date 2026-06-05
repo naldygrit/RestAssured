@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { FingerprintIcon } from "@phosphor-icons/react";
 
 export function HeartbeatSection() {
   const [verified, setVerified] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   function handleTap() {
     if (verified || verifying) return;
@@ -47,7 +48,7 @@ export function HeartbeatSection() {
           <motion.button
             onClick={handleTap}
             aria-label="Toucher pour vérifier"
-            className="flex h-24 w-14 flex-shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl sm:h-28 sm:w-16"
+            className="flex h-24 w-14 flex-shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl sm:h-28 sm:w-16 focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2"
             whileTap={{ scale: 0.97 }}
             style={{
               background: "#0f1a0a",
@@ -55,7 +56,9 @@ export function HeartbeatSection() {
               transition: "border-color 0.4s ease",
             }}
             animate={
-              verifying
+              reducedMotion
+                ? { scale: 1 }
+                : verifying
                 ? {
                     scale: [1, 1.08, 1, 1.08, 1, 1.08, 1],
                     transition: { duration: 1.2, ease: "easeInOut" },
@@ -78,7 +81,7 @@ export function HeartbeatSection() {
             <motion.p
               key={statusText}
               className="text-base font-medium text-slate-700 sm:text-lg"
-              initial={{ opacity: 0, y: 6 }}
+              initial={reducedMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3 }}
             >
@@ -87,7 +90,7 @@ export function HeartbeatSection() {
             <motion.p
               key={statusMsg}
               className="mt-1 text-sm leading-relaxed text-slate-500"
-              initial={{ opacity: 0 }}
+              initial={reducedMotion ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.4, delay: 0.1 }}
             >

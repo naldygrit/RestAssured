@@ -47,7 +47,7 @@ export function Nav() {
         {/* Wordmark */}
         <Link
           href="/"
-          className="text-sm font-semibold tracking-wide transition-opacity hover:opacity-80"
+          className="text-sm font-semibold tracking-wide transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm"
           style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "#e8d9b0", letterSpacing: "0.04em" }}
         >
           Rest<span style={{ color: "#c4a050" }}>Assured</span>
@@ -57,7 +57,7 @@ export function Nav() {
         <nav className="hidden gap-5 text-xs font-medium md:flex"
           style={{ color: "rgba(232,217,176,0.5)" }}>
           {NAV_LINKS.map(({ href, label }) => (
-            <Link key={href} href={href} className="transition-colors hover:text-ra-ivory">
+            <Link key={href} href={href} className="transition-colors hover:text-ra-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm">
               {label}
             </Link>
           ))}
@@ -66,7 +66,7 @@ export function Nav() {
         {/* Desktop CTA */}
         <a
           href="https://app.restassured.fr"
-          className="hidden rounded-full bg-ra-sky px-3 py-1.5 text-xs font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] md:block"
+          className="hidden rounded-full bg-ra-sky px-3 py-1.5 text-xs font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] md:block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
           style={{ letterSpacing: "0.04em" }}
         >
           Commencer mon coffre
@@ -77,7 +77,7 @@ export function Nav() {
           onClick={() => setOpen((v) => !v)}
           aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
           aria-expanded={open}
-          className="flex h-8 w-8 flex-col items-center justify-center gap-1.5 rounded md:hidden"
+          className="flex h-8 w-8 flex-col items-center justify-center gap-1.5 rounded md:hidden focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
         >
           <span
             className="block h-0.5 w-5 transition-[transform,opacity] duration-200"
@@ -111,7 +111,7 @@ export function Nav() {
                   key={href}
                   href={href}
                   onClick={() => setOpen(false)}
-                  className="rounded-xl px-4 py-2.5 text-sm transition-colors hover:bg-ra-dark-1"
+                  className="rounded-xl px-4 py-2.5 text-sm transition-colors hover:bg-ra-dark-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
                   style={{ color: "rgba(232,217,176,0.75)" }}
                 >
                   {label}
@@ -120,7 +120,7 @@ export function Nav() {
               <a
                 href="https://app.restassured.fr"
                 onClick={() => setOpen(false)}
-                className="mt-1 rounded-xl bg-ra-sky px-4 py-2.5 text-center text-sm font-semibold text-white transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97]"
+                className="mt-1 rounded-xl bg-ra-sky px-4 py-2.5 text-center text-sm font-semibold text-white transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
               >
                 Commencer mon coffre
               </a>

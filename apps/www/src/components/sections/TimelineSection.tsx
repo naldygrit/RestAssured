@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 
 const STEPS = [
   {
@@ -33,6 +33,7 @@ const STEPS = [
 
 export function TimelineSection() {
   const [active, setActive] = useState(0);
+  const reducedMotion = useReducedMotion();
 
   return (
     <section
@@ -63,8 +64,8 @@ export function TimelineSection() {
               y2="1"
               stroke="rgba(196,160,80,0.3)"
               strokeWidth="0.5"
-              initial={{ pathLength: 0 }}
-              whileInView={{ pathLength: 1 }}
+              initial={reducedMotion ? false : { pathLength: 0 }}
+              whileInView={reducedMotion ? undefined : { pathLength: 1 }}
               viewport={{ once: true, margin: "-50px" }}
               transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
             />
@@ -75,16 +76,16 @@ export function TimelineSection() {
               <motion.button
                 key={label}
                 onClick={() => setActive(i)}
-                className="flex flex-col items-center gap-1.5 px-1 sm:px-3"
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
+                className="flex flex-col items-center gap-1.5 px-1 sm:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest rounded"
+                initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                whileInView={reducedMotion ? undefined : { opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-50px" }}
                 transition={{ delay: i * 0.15, type: "spring", stiffness: 60, damping: 18 }}
               >
                 <motion.span
                   className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold"
-                  initial={{ scale: 0 }}
-                  whileInView={{ scale: 1 }}
+                  initial={reducedMotion ? false : { scale: 0 }}
+                  whileInView={reducedMotion ? undefined : { scale: 1 }}
                   viewport={{ once: true, margin: "-50px" }}
                   transition={{ delay: i * 0.15 + 0.1, type: "spring", stiffness: 200, damping: 18 }}
                   style={
@@ -111,7 +112,7 @@ export function TimelineSection() {
           key={active}
           className="mt-6 rounded-sm p-5 sm:p-6"
           style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.2)" }}
-          initial={{ opacity: 0, y: 8 }}
+          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ type: "spring", stiffness: 80, damping: 18 }}
         >

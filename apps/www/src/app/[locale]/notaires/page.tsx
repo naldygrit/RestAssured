@@ -283,7 +283,7 @@ export default async function NotairesPage({
                 </label>
                 <input
                   type="text" name="nom"
-                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus:outline-none focus:ring-1 focus:ring-ra-amber"
+                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
                   style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
                   placeholder="Maître Marie Dupont"
                 />
@@ -294,7 +294,7 @@ export default async function NotairesPage({
                 </label>
                 <input
                   type="text" name="etude"
-                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus:outline-none focus:ring-1 focus:ring-ra-amber"
+                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
                   style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
                   placeholder="SCP Dupont &amp; Associés"
                 />
@@ -307,7 +307,7 @@ export default async function NotairesPage({
                 </label>
                 <input
                   type="email" name="email"
-                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus:outline-none focus:ring-1 focus:ring-ra-amber"
+                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
                   style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
                   placeholder="contact@etude-dupont.fr"
                 />
@@ -318,7 +318,7 @@ export default async function NotairesPage({
                 </label>
                 <input
                   type="text" name="ville"
-                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus:outline-none focus:ring-1 focus:ring-ra-amber"
+                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
                   style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
                   placeholder="Paris, Lyon, Bordeaux…"
                 />
@@ -326,7 +326,7 @@ export default async function NotairesPage({
             </div>
             <button
               type="submit"
-              className="w-full rounded bg-ra-sky py-3.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              className="w-full rounded bg-ra-sky py-3.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2"
             >
               Envoyer ma candidature
             </button>

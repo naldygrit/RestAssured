@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 
 /** Parent container that staggers its direct children. */
 export function StaggerIn({
@@ -12,6 +12,10 @@ export function StaggerIn({
   className?: string;
   staggerDelay?: number;
 }) {
+  const reducedMotion = useReducedMotion();
+  if (reducedMotion) {
+    return <div className={className}>{children}</div>;
+  }
   return (
     <motion.div
       initial="hidden"
@@ -37,6 +41,10 @@ export function StaggerItem({
   className?: string;
   duration?: number;
 }) {
+  const reducedMotion = useReducedMotion();
+  if (reducedMotion) {
+    return <div className={className}>{children}</div>;
+  }
   return (
     <motion.div
       variants={{
