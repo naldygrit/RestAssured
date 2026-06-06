@@ -108,7 +108,7 @@ const SECURITY_POINTS = [
   {
     title: "Si RestAssured disparaissait ?",
     sub:   "Arweave 200 ans · ancrage permanent et vérifiable",
-    body:  "Arweave garantit 200 ans de stockage. Chaque modification est ancrée de façon permanente et vérifiable. Votre notaire détient sa clé dans l'étude.",
+    body:  "Votre notaire détient sa clé. Votre coffre vous survit.",
   },
 ] as const;
 
@@ -164,7 +164,7 @@ export default async function HomePage({
                 >
                   Vos proches reçoivent ce que vous leur avez destiné.
                   Votre notaire effectue les actes.{" "}
-                  <strong style={{ color: "#e8d9b0" }}>Une fois.</strong>
+                  Transmission incluse à vie.
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <a

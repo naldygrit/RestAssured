@@ -30,7 +30,7 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
           // border-gradients: gradient-border shell (1px) wraps the card (SourceFuse Archival technique)
           <motion.div
             key={name}
-            className="p-px rounded-sm"
+            className="p-px rounded-xl"
             style={{
               background: isMjpm
                 ? "linear-gradient(135deg, rgba(196,160,80,0.25) 0%, rgba(196,160,80,0.06) 60%, transparent 100%)"
@@ -46,7 +46,7 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
           >
             {/* Inner card surface */}
             <div
-              className="rounded-sm p-5 flex flex-col h-full"
+              className="rounded-xl p-5 flex flex-col h-full"
               style={{
                 background: "#1a2410",
                 border: isMjpm
@@ -73,7 +73,7 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
               <p className="mb-3 text-xs leading-relaxed text-ra-ivory/65 flex-1">{desc}</p>
               <p className="text-xs text-ra-ivory/50">{extra}</p>
               <a
-                href={isMjpm ? "mailto:partenaires@restassured.fr" : "https://app.restassured.fr"}
+                href={isMjpm ? "/partenaires/mjpm" : "https://app.restassured.fr"}
                 className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a2410]"
                 style={
                   isMjpm

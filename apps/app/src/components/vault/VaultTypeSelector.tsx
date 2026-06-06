@@ -76,7 +76,7 @@ export function VaultTypeSelector() {
               <button
                 key={vault.id}
                 type="button"
-                onClick={() => window.open("mailto:partenaires@restassured.fr")}
+                onClick={() => window.open("https://restassured.fr/partenaires/mjpm", "_blank", "noopener,noreferrer")}
                 className="relative rounded-xl p-5 text-left transition-[transform] duration-150 active:scale-[0.97] block w-full"
                 style={{
                   background: "transparent",

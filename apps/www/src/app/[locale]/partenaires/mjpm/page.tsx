@@ -85,7 +85,7 @@ export default async function MjpmPage({
                 Tarif par personne protégée.
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-slate-600">
-                Le Coffre Protection est facturé <strong className="text-ra-forest">49 € par personne protégée et par an</strong>.
+                Le Coffre Protection est facturé <strong className="text-ra-forest">29 € par personne protégée et par an</strong>.
                 Le mandataire gère l'ensemble des coffres depuis un tableau de bord unique.
                 Aucun frais d'installation. Résiliable à tout moment.
               </p>

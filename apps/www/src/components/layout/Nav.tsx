@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 const NAV_LINKS = [
   { href: "/#comment-ca-marche", label: "Comment ça marche" },
   { href: "/notaires",           label: "Notaires" },
+  { href: "/partenaires/mjpm",   label: "MJPM" },
   { href: "/equipe",             label: "Équipe" },
 ] as const;
 
@@ -33,10 +34,10 @@ export function Nav() {
   return (
     <header
       ref={headerRef}
-      className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 py-4 pointer-events-none"
+      className="fixed top-0 left-0 right-0 z-50 h-14 flex items-center px-6 pointer-events-none"
       style={{ transition: "background 0.3s, backdrop-filter 0.3s, border-bottom 0.3s, box-shadow 0.3s" }}
     >
-      {/* Wordmark — far left, standalone, never inside the pill */}
+      {/* Wordmark — far left */}
       <Link
         href="/"
         className="pointer-events-auto text-sm font-semibold tracking-wide transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm"
@@ -45,9 +46,9 @@ export function Nav() {
         Rest<span style={{ color: "#c4a050" }}>Assured</span>
       </Link>
 
-      {/* Desktop nav pill — links + CTA only */}
+      {/* Desktop nav links — absolute center */}
       <div
-        className="pointer-events-auto hidden md:flex items-center gap-5 rounded-full px-5 py-2.5"
+        className="pointer-events-auto absolute left-1/2 -translate-x-1/2 hidden md:flex items-center rounded-full px-5 py-2"
         style={{ background: "rgba(15,26,10,0.85)", border: "0.5px solid rgba(196,160,80,0.15)" }}
       >
         <nav
@@ -64,21 +65,23 @@ export function Nav() {
             </Link>
           ))}
         </nav>
-        <a
-          href="https://app.restassured.fr"
-          className="rounded-full bg-ra-sky px-3 py-1.5 text-xs font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
-          style={{ letterSpacing: "0.04em" }}
-        >
-          Commencer mon coffre
-        </a>
       </div>
+
+      {/* Desktop CTA — far right, standalone */}
+      <a
+        href="https://app.restassured.fr"
+        className="ml-auto pointer-events-auto hidden md:block rounded-full bg-ra-sky px-3 py-1.5 text-xs font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
+        style={{ letterSpacing: "0.04em" }}
+      >
+        Commencer mon coffre
+      </a>
 
       {/* Mobile: hamburger far right */}
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
         aria-expanded={open}
-        className="pointer-events-auto flex h-8 w-8 flex-col items-center justify-center gap-1.5 rounded md:hidden focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
+        className="pointer-events-auto ml-auto flex h-8 w-8 flex-col items-center justify-center gap-1.5 rounded md:hidden focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
       >
         <span
           className="block h-0.5 w-5 transition-[transform,opacity] duration-200"

@@ -42,7 +42,7 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
           {vaults.map(({ tier, name, price, priceSub, extra, desc, urgent, isMjpm }) => (
             <motion.div
               key={name}
-              className="flex-none rounded-sm p-5 flex flex-col"
+              className="flex-none rounded-xl p-5 flex flex-col"
               style={{
                 width: "85vw",
                 background: "#1a2410",
@@ -75,7 +75,7 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
               <p className="mb-3 text-xs leading-relaxed text-ra-ivory/65 flex-1">{desc}</p>
               <p className="text-xs text-ra-ivory/50">{extra}</p>
               <a
-                href={isMjpm ? "mailto:partenaires@restassured.fr" : "https://app.restassured.fr"}
+                href={isMjpm ? "/partenaires/mjpm" : "https://app.restassured.fr"}
                 className="mt-4 block rounded text-center py-2.5 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a2410]"
                 style={
                   isMjpm
