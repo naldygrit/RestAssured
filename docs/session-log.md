@@ -293,3 +293,53 @@ Nav layout:
 - Aura design reference files (Cedar Lodges + SourceFuse Archival) — user to re-share
   attachments; store in `docs/design/`
 - Session 7: Vault onboarding wizard (`apps/app`)
+
+---
+
+## Session 4b — Design Synthesis + MJPM Scoping (2026-06-06)
+
+**Commits:** `12f344e`, `6c7cba7`
+**Branch:** `session/4-crypto-vault-selector`
+
+**Completed:**
+
+Nav + vault card polish (commit `12f344e`):
+- Three-zone nav: wordmark far-left, links pill `absolute left-1/2 -translate-x-1/2`
+  (perfectly centred), CTA `ml-auto` standalone far-right; `h-14` height
+- Vault cards: `rounded-xl` (12px) on both desktop grid and mobile carousel
+- MJPM routing: `mailto:` → `/partenaires/mjpm` in `VaultCardsSection`,
+  `VaultCardsMobile`, and `VaultTypeSelector` (app)
+- MJPM in nav as fourth link; `/partenaires/mjpm` page created with €29/ward pricing
+- Hero subhead: `"Une fois."` → `"Transmission incluse à vie."` (plain text)
+- Security card 3 body: shortened to "Votre notaire détient sa clé. Votre coffre vous survit."
+
+Design synthesis from 14 reference sites (Mercury, Stripe, Pitch, Ledger, Framer,
+Clerk, Doctolib, Monocle, Patek, Cartier, Linear, Liveblocks, Resend, Qonto):
+- Mercury: product mock floats on dark bg with radial glow — applied to couple section
+- Pitch: featured tier gets warmer background (not a badge) — applied to À deux
+- Liveblocks/Ledger: ≤2-line card bodies — applied to all 3 security cards
+- Qonto: full site scraped (homepage, pricing, security, invoicing, open-an-account);
+  key patterns: trust scores above fold, add-ons below tier cards, feature list
+  in expandable rows
+
+Design changes (commit `6c7cba7`):
+- Couple section mock vault card: `#1a2410` container box removed; data floats on
+  ra-forest with `radial-gradient(ellipse 320px 240px, rgba(196,160,80,0.07))` glow
+- À deux tier: `urgent: true` → warmer `#1f2d14` bg on desktop + mobile (vs `#1a2410`)
+- Security card bodies trimmed to ≤2 lines each
+
+MJPM product scoping decision:
+- **Should RA offer Proxima-style case management? → Later.**
+  Proxima (case scheduling, court reports, admin tracking) and RA (cryptographic vault,
+  FCDDV transmission, notaire key ceremony) solve different problems. Position as
+  complementary: MJPMs use Proxima to run their practice + RA for the transmission vault.
+  Adding case management before the vault is proven would be premature scope expansion.
+  Revisit after strong MJPM pilot traction.
+
+**Known open items:**
+- Playwright blocked: missing `libnspr4`/`libnss3`/`libasound2` — user to
+  `sudo apt-get install libnss3 libnspr4 libasound2`
+- MJPM pricing (€29/ward/year): set without a valid comparable benchmark —
+  transmission vault is a distinct value from case management; revisit once
+  pilot data available
+- Session 7: Vault onboarding wizard (`/coffre/nouveau` in `apps/app`)
