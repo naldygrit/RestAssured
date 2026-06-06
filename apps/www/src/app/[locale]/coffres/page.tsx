@@ -109,9 +109,9 @@ export default async function CoffresPage({
               style={{ borderColor: "rgba(196,160,80,0.1)", background: "#fafaf9" }}
             >
               <div className="flex-1 min-w-0">
-                <span className="text-sm font-semibold text-ra-forest">Maintenance annuelle</span>
+                <span className="text-sm font-semibold text-ra-forest">Surveillance active</span>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Accès continu au coffre · Mises à jour réglementaires · Support notarial · Synchronisation bancaire active
+                  Heartbeat mensuel · Alertes notaire en cas d'inactivité · Mises à jour bénéficiaires
                 </p>
               </div>
               <div className="flex-shrink-0 text-right">

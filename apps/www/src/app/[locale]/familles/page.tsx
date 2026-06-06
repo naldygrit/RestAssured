@@ -170,7 +170,7 @@ export default async function FamillesPage({
             Tarifs
           </h2>
           <p className="mt-3 text-center text-slate-500">
-            Achat unique · La transmission est incluse · Maintenance à partir de 39 €/an
+            Achat unique · La transmission est incluse · Surveillance active à partir de 39 €/an
           </p>
           <div className="mt-10 overflow-x-auto rounded-sm border"
             style={{ borderColor: "rgba(196,160,80,0.2)" }}>

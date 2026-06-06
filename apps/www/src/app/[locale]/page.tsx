@@ -248,8 +248,8 @@ export default async function HomePage({
             </div>
             <div className="flex items-start gap-4 rounded-sm border px-5 py-3" style={{ borderColor: "rgba(196,160,80,0.1)", background: "#fafaf9" }}>
               <div className="flex-1 min-w-0">
-                <span className="text-sm font-semibold text-ra-forest">Maintenance annuelle</span>
-                <p className="mt-0.5 text-xs text-slate-500">Accès continu au coffre · Mises à jour réglementaires · Support notarial · Synchronisation bancaire active</p>
+                <span className="text-sm font-semibold text-ra-forest">Surveillance active</span>
+                <p className="mt-0.5 text-xs text-slate-500">Heartbeat mensuel · Alertes notaire en cas d'inactivité · Mises à jour bénéficiaires</p>
               </div>
               <div className="flex-shrink-0 text-right">
                 <span className="text-sm font-bold text-ra-forest">€39 <span className="text-xs font-normal text-slate-400">/an</span></span>
