@@ -88,11 +88,6 @@ const HOW_IT_WORKS = [
   },
 ] as const;
 
-const TRUST_SIGNALS = [
-  { label: "Entité",     value: "SAS RestAssured, Paris",     dim: false },
-  { label: "Programme",  value: "Paris & Co incubateur 2026", dim: false },
-  { label: "Sécurité",   value: "Audit en cours, Q3 2026",    dim: true  },
-] as const;
 
 const SECURITY_POINTS = [
   {
@@ -181,6 +176,9 @@ export default async function HomePage({
                     Voir comment ça marche
                   </a>
                 </div>
+                <p className="mt-5 text-xs" style={{ color: "rgba(232,217,176,0.32)", letterSpacing: "0.02em" }}>
+                  Acte notarié · FCDDV&ensp;·&ensp;Chiffrement zéro accès&ensp;·&ensp;Paris&nbsp;&amp;&nbsp;Co&nbsp;2026&ensp;·&ensp;15&nbsp;minutes
+                </p>
               </FadeUp>
             </div>
 
@@ -211,30 +209,6 @@ export default async function HomePage({
       {/* ------------------------------------------------------------------ */}
       <TrustStrip />
 
-      {/* ------------------------------------------------------------------ */}
-      {/* TRUST BAR — 3 items                                                  */}
-      {/* ------------------------------------------------------------------ */}
-      <section className="bg-ra-forest" style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}>
-        <div className="mx-auto max-w-6xl">
-          <div className="grid grid-cols-3 divide-x" style={{ borderColor: "rgba(196,160,80,0.15)" }}>
-            {TRUST_SIGNALS.map(({ label, value, dim }) => (
-              <div key={label} className="px-4 py-4 sm:px-8 sm:py-5" style={{ borderColor: "rgba(196,160,80,0.15)" }}>
-                <p className="text-xs font-semibold uppercase tracking-widest text-ra-amber mb-0.5">{label}</p>
-                <p
-                  className="text-xs sm:text-sm"
-                  style={{
-                    fontFamily: "var(--font-cormorant), Georgia, serif",
-                    color: dim ? "rgba(232,217,176,0.35)" : "rgba(232,217,176,0.8)",
-                    fontStyle: dim ? "italic" : "normal",
-                  }}
-                >
-                  {value}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* ------------------------------------------------------------------ */}
       {/* HOW IT WORKS — parchment, animated cards                             */}
