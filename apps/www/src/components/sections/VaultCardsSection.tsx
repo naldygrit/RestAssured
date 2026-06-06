@@ -6,6 +6,7 @@ import { VaultCardsMobile } from "./VaultCardsMobile";
 interface Vault {
   tier: string;
   name: string;
+  tagline?: string;
   price: string;
   priceSub?: string;
   extra: string;
@@ -26,7 +27,7 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
 
       {/* Desktop: 4-column grid (sm+) */}
       <div className="hidden sm:mt-10 sm:grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {vaults.map(({ tier, name, price, priceSub, extra, desc, urgent, isMjpm }, i) => (
+        {vaults.map(({ tier, name, tagline, price, priceSub, extra, desc, urgent, isMjpm }, i) => (
           // border-gradients: gradient-border shell (1px) wraps the card (SourceFuse Archival technique)
           <motion.div
             key={name}
@@ -61,6 +62,9 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
               >
                 {name}
               </p>
+              {tagline && (
+                <p className="mb-2 text-xs italic text-ra-ivory/55">{tagline}</p>
+              )}
               <p
                 className="text-3xl font-semibold text-ra-ivory"
                 style={{ fontFamily: "var(--font-cormorant), Georgia, serif", fontVariantNumeric: "tabular-nums" }}

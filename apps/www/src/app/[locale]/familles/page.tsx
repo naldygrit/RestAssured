@@ -45,7 +45,7 @@ const FAQ = [
   },
   {
     q: "Que se passe-t-il si RestAssured ferme dans 20 ans ?",
-    a: "Vos documents sont stockés chiffrés sur Arweave, un réseau de stockage permanent décentralisé conçu pour une durée de 200 ans. La clé de déchiffrement est partagée entre vous, votre notaire et RestAssured. La fermeture de RestAssured ne rend pas vos documents inaccessibles si votre notaire détient toujours sa part de clé.",
+    a: "Votre notaire détient sa clé indépendamment de RestAssured. Votre coffre lui survit.",
   },
   {
     q: "Quel est le rôle du notaire dans RestAssured ?",
@@ -202,8 +202,7 @@ export default async function FamillesPage({
             </table>
           </div>
           <p className="mt-4 text-center text-xs text-slate-400">
-            Plénitude inclut un rendez-vous notaire en présentiel ou visio, un binder certifié
-            physique, et la génération du Shard C dans l'étude.
+            Plénitude inclut un rendez-vous notaire en présentiel ou visio et un binder certifié physique.
           </p>
         </div>
       </section>
@@ -235,7 +234,7 @@ export default async function FamillesPage({
             Prêt(e) à protéger ce que vous avez construit ?
           </h2>
           <p className="mt-4" style={{ color: "rgba(232,217,176,0.65)" }}>
-            Votre coffre est actif en moins de 10 minutes. Votre notaire partenaire
+            Votre coffre est actif en 15 minutes. Votre notaire partenaire
             est associé dès la création.
           </p>
           <a

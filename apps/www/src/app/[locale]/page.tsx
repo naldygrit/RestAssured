@@ -30,13 +30,14 @@ const VAULT_TYPES = [
     name:   "Solo",
     price:  "€149",
     extra:  "+ Plénitude €249",
-    desc:   "Vous désignez librement qui reçoit quoi. Votre notaire détient une clé. Sans lui, personne n'ouvre votre coffre.",
+    desc:   "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.",
     urgent: false,
     isMjpm: false,
   },
   {
     tier:     "Pour vous deux",
     name:     "À deux",
+    tagline:  "Votre patrimoine, transmis ensemble.",
     price:    "€250",
     priceSub: "€250 pour vous deux · à vie",
     extra:    "+ Plénitude +€100 par coffre",
@@ -91,19 +92,16 @@ const HOW_IT_WORKS = [
 
 const SECURITY_POINTS = [
   {
-    title: "Chiffré sur votre appareil",
-    sub:   "Chiffrement à trois clés — la vôtre, la nôtre, celle de votre notaire",
-    body:  "Chiffrement local. Sans deux des trois clés, aucun accès.",
+    title: "Chiffrement local.",
+    sub:   "Chiffrement à trois clés · WebCrypto AES-GCM",
   },
   {
-    title: "FCDDV — Fichier central",
-    sub:   "Enregistrement notarial officiel",
-    body:  "Consulté à chaque succession. Opposable à tous les héritiers.",
+    title: "Clé notariale.",
+    sub:   "FCDDV · Consulté à chaque succession",
   },
   {
-    title: "Si RestAssured disparaissait ?",
-    sub:   "Arweave 200 ans · ancrage permanent et vérifiable",
-    body:  "Votre notaire détient sa clé. Votre coffre vous survit.",
+    title: "Zéro accès.",
+    sub:   "Arweave 200 ans · ancrage vérifiable",
   },
 ] as const;
 
@@ -252,11 +250,33 @@ export default async function HomePage({
             Achat unique. Transmission incluse à vie.
           </h2>
           <VaultCardsSection vaults={VAULT_TYPES} />
-          <p className="mt-6 text-sm text-slate-500">
-            Maintenance annuelle à partir de{" "}
-            <span className="font-medium text-ra-forest">39 €/an</span>.{" "}
-            Plénitude +€100 inclut un rendez-vous notaire en étude et un binder certifié physique.
-          </p>
+          <div className="mt-8">
+            <p className="mb-4 text-xs text-slate-400">
+              Maintenance annuelle à partir de <span className="font-medium">39 €/an</span>.
+            </p>
+            <div className="space-y-2">
+              <div className="flex items-center gap-4 rounded-sm border px-5 py-3" style={{ borderColor: "rgba(196,160,80,0.2)", background: "#f9f6f0" }}>
+                <div className="flex-1 min-w-0">
+                  <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
+                  <span className="ml-2 text-xs text-slate-500">Rendez-vous notaire · binder certifié physique</span>
+                </div>
+                <div className="flex-shrink-0 text-right">
+                  <span className="text-sm font-bold text-ra-forest">+€100</span>
+                  <span className="ml-1 text-xs text-slate-400">versé à votre notaire</span>
+                </div>
+              </div>
+              <div className="flex items-start gap-4 rounded-sm border px-5 py-3" style={{ borderColor: "rgba(196,160,80,0.1)", background: "#fafaf9" }}>
+                <div className="flex-1 min-w-0">
+                  <span className="text-sm font-medium text-ra-forest">MJPM · Mandataires judiciaires</span>
+                  <p className="mt-0.5 text-xs text-slate-500">Transmission notariale à la clôture de la mesure. Là où Proxima s'arrête.</p>
+                </div>
+                <div className="flex-shrink-0 text-right">
+                  <p className="text-sm font-bold text-ra-forest">€29 <span className="text-xs font-normal text-slate-400">/mesure/an</span></p>
+                  <a href="/partenaires/mjpm" className="text-xs text-ra-amber hover:underline">En savoir plus →</a>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -281,9 +301,7 @@ export default async function HomePage({
                 <em style={{ fontStyle: "italic", color: "#c4a050" }}>ensemble.</em>
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-ra-ivory/60 max-w-md">
-                Les deux coffres sont co-détenus dès le premier jour. Selon la loi française,
-                la transmission ne s'ouvre qu'au deuxième décès — vos enfants sont protégés.
-                Urgent si vous vivez en union libre avec un bien commun.
+                Co-détenus dès le premier jour. La transmission ne s'ouvre qu'au deuxième décès.
               </p>
               <a
                 href="https://app.restassured.fr"
@@ -348,26 +366,55 @@ export default async function HomePage({
                 className="text-3xl font-medium text-ra-ivory sm:text-4xl"
                 style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
               >
-                Même nous ne pouvons pas lire votre testament.
+                Votre coffre vous survive.
               </h2>
-              <p className="mt-4 text-sm leading-relaxed text-ra-ivory/55 max-w-sm">
-                Deux clés distinctes sont nécessaires pour ouvrir votre coffre.
-                Votre notaire en détient une. RestAssured détient l'autre.
+              <p
+                className="mt-2 text-lg font-medium"
+                style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: "rgba(232,217,176,0.7)" }}
+              >
+                C'est notre engagement, pas une promesse.
+              </p>
+              <p className="mt-5 text-sm leading-relaxed text-ra-ivory/55 max-w-sm">
+                Même nous ne pouvons pas lire votre testament.
+                Deux clés. Votre notaire en détient une.
                 Ni l'un ni l'autre ne peut agir seul.
               </p>
             </div>
             <div className="flex flex-col gap-3">
-              {SECURITY_POINTS.map(({ title, sub, body }) => (
+              {SECURITY_POINTS.map(({ title, sub }) => (
                 <div key={title} className="rounded-sm p-4 flex items-start gap-3" style={{ background: "#131f0d", border: "0.5px solid rgba(196,160,80,0.18)" }}>
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-ra-ivory">{title}</p>
-                    <p className="text-xs text-ra-ivory/55">{sub}</p>
-                    <p className="mt-2 text-xs leading-relaxed text-ra-ivory/60">{body}</p>
+                    <p className="text-sm font-semibold text-ra-ivory">{title}</p>
+                    <p className="mt-0.5 text-xs text-ra-ivory/55">{sub}</p>
                   </div>
                 </div>
               ))}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------------ */}
+      {/* CONVERSION CLOSE — forest green strip above FAQ                      */}
+      {/* ------------------------------------------------------------------ */}
+      <section
+        className="bg-ra-forest py-14 sm:py-16"
+        style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}
+      >
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 text-center">
+          <p
+            className="text-2xl font-medium text-ra-ivory sm:text-3xl"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+          >
+            Transmettez ce que vous avez construit.{" "}
+            <span style={{ color: "#c4a050" }}>15 minutes. Une fois.</span>
+          </p>
+          <a
+            href="https://app.restassured.fr"
+            className="mt-6 inline-block rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
+          >
+            Commencer mon coffre
+          </a>
         </div>
       </section>
 

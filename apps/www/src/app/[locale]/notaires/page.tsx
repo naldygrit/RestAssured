@@ -165,7 +165,6 @@ export default async function NotairesPage({
           </div>
           <p className="mt-3 text-slate-600">
             Exemple de résultat pour un dossier fictif : Durand Jean, décédé le 15 mars 2026.
-            L'intégration CDC live est en cours de partenariat.
           </p>
           <div className="mt-8 overflow-x-auto rounded-sm border bg-white"
             style={{ borderColor: "rgba(196,160,80,0.2)" }}>
