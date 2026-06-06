@@ -41,7 +41,7 @@ const VAULT_TYPES = [
     priceSub: "€250 pour vous deux · à vie",
     extra:    "+ Plénitude +€100 par coffre",
     desc:     "En union libre, votre partenaire n'hérite pas automatiquement. Deux coffres liés, un notaire.",
-    urgent:   false,
+    urgent:   true,
     isMjpm:   false,
   },
   {
@@ -98,12 +98,12 @@ const SECURITY_POINTS = [
   {
     title: "Chiffré sur votre appareil",
     sub:   "Chiffrement à trois clés — la vôtre, la nôtre, celle de votre notaire",
-    body:  "Vos documents sont chiffrés dans votre navigateur. RestAssured ne peut pas lire votre contenu. Sans deux des trois clés, aucun accès.",
+    body:  "Chiffrement local. Sans deux des trois clés, aucun accès.",
   },
   {
     title: "FCDDV — Fichier central",
     sub:   "Enregistrement notarial officiel",
-    body:  "Votre testament est enregistré au Fichier Central des Dispositions de Dernières Volontés. Consulté à chaque succession.",
+    body:  "Consulté à chaque succession. Opposable à tous les héritiers.",
   },
   {
     title: "Si RestAssured disparaissait ?",
@@ -318,9 +318,10 @@ export default async function HomePage({
                 Commencer ensemble
               </a>
             </div>
-            {/* Mock vault card */}
-            <div className="hidden lg:block">
-              <div className="rounded p-5 max-w-xs" style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.25)" }}>
+            {/* Mock vault card — Mercury style: data floats on forest green with radial glow, no container box */}
+            <div className="hidden lg:block relative">
+              <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse 320px 240px at 40% 50%, rgba(196,160,80,0.07) 0%, transparent 68%)" }} aria-hidden="true" />
+              <div className="relative max-w-xs p-5">
                 <div className="mb-4 flex items-center gap-3">
                   <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold text-ra-forest" style={{ background: "#c4a050" }}>
                     SB
