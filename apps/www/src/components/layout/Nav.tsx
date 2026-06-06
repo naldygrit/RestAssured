@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 
 const NAV_LINKS = [
   { href: "/#comment-ca-marche", label: "Comment ça marche" },
+  { href: "/coffres",            label: "Coffres" },
   { href: "/notaires",           label: "Notaires" },
   { href: "/partenaires/mjpm",   label: "MJPM" },
   { href: "/equipe",             label: "Équipe" },

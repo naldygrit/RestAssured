@@ -8,6 +8,7 @@ interface Vault {
   tier: string;
   name: string;
   tagline?: string;
+  pricePrefix?: string;
   price: string;
   priceSub?: string;
   extra: string;
@@ -40,7 +41,7 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
       {/* Carousel viewport */}
       <div ref={emblaRef} className="overflow-hidden">
         <div className="flex gap-4">
-          {vaults.map(({ tier, name, tagline, price, priceSub, extra, desc, urgent, isMjpm }) => (
+          {vaults.map(({ tier, name, tagline, pricePrefix, price, priceSub, extra, desc, urgent, isMjpm }) => (
             <motion.div
               key={name}
               className="flex-none rounded-xl p-5 flex flex-col"
@@ -66,6 +67,9 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
               </p>
               {tagline && (
                 <p className="mb-2 text-xs italic text-ra-ivory/55">{tagline}</p>
+              )}
+              {pricePrefix && (
+                <p className="mb-0.5 text-xs text-ra-ivory/45">{pricePrefix}</p>
               )}
               <p
                 className="text-3xl font-semibold text-ra-ivory"

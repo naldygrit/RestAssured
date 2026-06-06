@@ -7,6 +7,7 @@ interface Vault {
   tier: string;
   name: string;
   tagline?: string;
+  pricePrefix?: string;
   price: string;
   priceSub?: string;
   extra: string;
@@ -15,8 +16,12 @@ interface Vault {
   isMjpm?: boolean;
 }
 
-export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
+export function VaultCardsSection({ vaults, cols = 4 }: { vaults: readonly Vault[]; cols?: 2 | 3 | 4 }) {
   const reducedMotion = useReducedMotion();
+  const gridCols =
+    cols === 2 ? "sm:grid-cols-2" :
+    cols === 3 ? "sm:grid-cols-3" :
+                 "sm:grid-cols-2 lg:grid-cols-4";
 
   return (
     <>
@@ -25,9 +30,9 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
         <VaultCardsMobile vaults={vaults} />
       </div>
 
-      {/* Desktop: 4-column grid (sm+) */}
-      <div className="hidden sm:mt-10 sm:grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {vaults.map(({ tier, name, tagline, price, priceSub, extra, desc, urgent, isMjpm }, i) => (
+      {/* Desktop: responsive grid (sm+) */}
+      <div className={`hidden sm:mt-10 sm:grid gap-4 ${gridCols}`}>
+        {vaults.map(({ tier, name, tagline, pricePrefix, price, priceSub, extra, desc, urgent, isMjpm }, i) => (
           // border-gradients: gradient-border shell (1px) wraps the card (SourceFuse Archival technique)
           <motion.div
             key={name}
@@ -64,6 +69,9 @@ export function VaultCardsSection({ vaults }: { vaults: readonly Vault[] }) {
               </p>
               {tagline && (
                 <p className="mb-2 text-xs italic text-ra-ivory/55">{tagline}</p>
+              )}
+              {pricePrefix && (
+                <p className="mb-0.5 text-xs text-ra-ivory/45">{pricePrefix}</p>
               )}
               <p
                 className="text-3xl font-semibold text-ra-ivory"

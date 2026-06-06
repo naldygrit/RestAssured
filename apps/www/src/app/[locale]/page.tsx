@@ -26,40 +26,21 @@ export const metadata: Metadata = {
 
 const VAULT_TYPES = [
   {
-    tier:   "Pour vous seul(e)",
-    name:   "Solo",
-    price:  "€149",
-    extra:  "+ Plénitude €249",
-    desc:   "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.",
-    urgent: false,
-    isMjpm: false,
-  },
-  {
-    tier:     "Pour vous deux",
-    name:     "À deux",
-    tagline:  "Votre patrimoine, transmis ensemble.",
-    price:    "€250",
-    priceSub: "€250 pour vous deux · à vie",
-    extra:    "+ Plénitude +€100 par coffre",
-    desc:     "En union libre, votre partenaire n'hérite pas automatiquement. Deux coffres liés, un notaire.",
-    urgent:   true,
-    isMjpm:   false,
-  },
-  {
-    tier:   "Tutelle · Curatelle · MPF",
-    name:   "Protection",
-    price:  "€220",
-    extra:  "+ Plénitude €320",
-    desc:   "Gérez les affaires d'un proche qui ne peut plus le faire seul, sereinement et en règle.",
-    urgent: false,
-    isMjpm: false,
+    tier:        "Pour vous seul(e)",
+    name:        "Solo",
+    pricePrefix: "à partir de",
+    price:       "€149",
+    extra:       "+ Plénitude €249",
+    desc:        "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.",
+    urgent:      false,
+    isMjpm:      false,
   },
   {
     tier:   "Pour les professionnels",
     name:   "MJPM",
     price:  "Sur devis",
     extra:  "Tarif par pupille",
-    desc:   "Gestion de patrimoine pour mandataires judiciaires. Tableau de bord multi-pupilles. Tarif par pupille.",
+    desc:   "Transmission notariale à la clôture de la mesure. Là où Proxima s'arrête. Tableau de bord multi-pupilles.",
     urgent: false,
     isMjpm: true,
   },
@@ -241,7 +222,7 @@ export default async function HomePage({
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
-            Choisissez votre coffre
+            Tarifs
           </p>
           <h2
             className="text-3xl font-medium tracking-tight text-ra-forest sm:text-4xl"
@@ -249,31 +230,29 @@ export default async function HomePage({
           >
             Achat unique. Transmission incluse à vie.
           </h2>
-          <VaultCardsSection vaults={VAULT_TYPES} />
-          <div className="mt-8">
-            <p className="mb-4 text-xs text-slate-400">
-              Maintenance annuelle à partir de <span className="font-medium">39 €/an</span>.
-            </p>
-            <div className="space-y-2">
-              <div className="flex items-center gap-4 rounded-sm border px-5 py-3" style={{ borderColor: "rgba(196,160,80,0.2)", background: "#f9f6f0" }}>
-                <div className="flex-1 min-w-0">
-                  <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
-                  <span className="ml-2 text-xs text-slate-500">Rendez-vous notaire · binder certifié physique</span>
-                </div>
-                <div className="flex-shrink-0 text-right">
-                  <span className="text-sm font-bold text-ra-forest">+€100</span>
-                  <span className="ml-1 text-xs text-slate-400">versé à votre notaire</span>
-                </div>
+          <p className="mt-2 text-sm text-slate-500">
+            À deux ou Protection ?{" "}
+            <a href="/coffres" className="font-medium text-ra-forest hover:underline">Voir tous les coffres →</a>
+          </p>
+          <VaultCardsSection vaults={VAULT_TYPES} cols={2} />
+          <div className="mt-8 space-y-2">
+            <div className="flex items-center gap-4 rounded-sm border px-5 py-3" style={{ borderColor: "rgba(196,160,80,0.2)", background: "#f9f6f0" }}>
+              <div className="flex-1 min-w-0">
+                <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
+                <span className="ml-2 text-xs text-slate-500">Rendez-vous notaire · binder certifié physique</span>
               </div>
-              <div className="flex items-start gap-4 rounded-sm border px-5 py-3" style={{ borderColor: "rgba(196,160,80,0.1)", background: "#fafaf9" }}>
-                <div className="flex-1 min-w-0">
-                  <span className="text-sm font-medium text-ra-forest">MJPM · Mandataires judiciaires</span>
-                  <p className="mt-0.5 text-xs text-slate-500">Transmission notariale à la clôture de la mesure. Là où Proxima s'arrête.</p>
-                </div>
-                <div className="flex-shrink-0 text-right">
-                  <p className="text-sm font-bold text-ra-forest">€29 <span className="text-xs font-normal text-slate-400">/mesure/an</span></p>
-                  <a href="/partenaires/mjpm" className="text-xs text-ra-amber hover:underline">En savoir plus →</a>
-                </div>
+              <div className="flex-shrink-0 text-right">
+                <span className="text-sm font-bold text-ra-forest">+€100</span>
+                <span className="ml-1 text-xs text-slate-400">versé à votre notaire</span>
+              </div>
+            </div>
+            <div className="flex items-start gap-4 rounded-sm border px-5 py-3" style={{ borderColor: "rgba(196,160,80,0.1)", background: "#fafaf9" }}>
+              <div className="flex-1 min-w-0">
+                <span className="text-sm font-semibold text-ra-forest">Maintenance annuelle</span>
+                <p className="mt-0.5 text-xs text-slate-500">Accès continu au coffre · Mises à jour réglementaires · Support notarial · Synchronisation bancaire active</p>
+              </div>
+              <div className="flex-shrink-0 text-right">
+                <span className="text-sm font-bold text-ra-forest">€39 <span className="text-xs font-normal text-slate-400">/an</span></span>
               </div>
             </div>
           </div>
