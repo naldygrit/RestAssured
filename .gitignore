@@ -40,6 +40,7 @@ db.sqlite3
 # OS
 .DS_Store
 Thumbs.db
+*.Zone.Identifier
 
 # Logs
 *.log

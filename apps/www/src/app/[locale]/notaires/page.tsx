@@ -118,18 +118,11 @@ export default async function NotairesPage({
 
           {/* Pricing — shown after calculator so the ROI is already computed */}
           <div
-            className="mt-10 flex items-center gap-4 rounded-sm border px-5 py-3"
+            className="mt-10 rounded-sm border px-5 py-3"
             style={{ borderColor: "rgba(196,160,80,0.2)", background: "#ffffff" }}
           >
-            <div className="flex-1 min-w-0">
-              <span className="text-sm font-semibold text-ra-forest">Tableau de bord partenaire</span>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Gratuit jusqu'à 5 coffres actifs · €10/coffre/an au-delà
-              </p>
-            </div>
-            <div className="flex-shrink-0 text-right">
-              <span className="text-xs font-semibold text-ra-forest">Inclus dans le partenariat</span>
-            </div>
+            <span className="text-sm font-semibold text-ra-forest">Tableau de bord</span>
+            <span className="ml-2 text-xs text-slate-500">inclus dans le partenariat · gratuit jusqu'à 5 coffres actifs · €10/coffre/an au-delà</span>
           </div>
         </div>
       </section>

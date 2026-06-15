@@ -10,27 +10,27 @@ export const metadata: Metadata = {
 const SITUATIONS = [
   {
     tag: "Famille recomposée",
-    headline: "Vos enfants de deux unions méritent chacun une réponse claire.",
-    body: "La réserve héréditaire protège vos enfants, mais elle ne règle pas les tensions entre une nouvelle union et la précédente. RestAssured vous permet de configurer qui reçoit quoi, dans quel ordre, avec vos propres mots.",
-    cta: "Coffre Solo ou À deux",
+    headline: "Vous avez des enfants de deux unions. Ou votre conjoint(e) en a.",
+    body: "C'est la situation la plus complexe en droit successoral français — et la plus souvent laissée sans réponse claire. RestAssured vous permet de configurer qui reçoit quoi, dans quel ordre, avec vos propres mots, avant que les tensions ne surviennent.",
+    cta: "coffre Solo ou À deux",
   },
   {
     tag: "Couple non marié, propriétaire",
-    headline: "Votre conjoint(e) n'hérite pas automatiquement. La loi ne vous protège pas.",
-    body: "Sans testament, votre concubin ou partenaire pacsé peut se retrouver co-propriétaire avec vos parents ou vos frères et sœurs. RestAssured vous aide à sécuriser juridiquement ce que vous avez construit ensemble.",
-    cta: "Coffre À deux",
+    headline: "Vous venez d'acheter ensemble — ou vous êtes déjà propriétaires.",
+    body: "Sans testament, votre concubin ou partenaire pacsé peut se retrouver co-propriétaire avec vos parents ou vos frères et sœurs. RestAssured sécurise ce que vous avez construit ensemble, juridiquement, dès aujourd'hui.",
+    cta: "coffre À deux",
   },
   {
     tag: "Divorce récent, bénéficiaires périmés",
-    headline: "Votre ex-conjoint(e) est peut-être encore bénéficiaire de votre assurance-vie.",
-    body: "C'est l'un des points les plus fréquemment oubliés après un divorce. RestAssured vous aide à identifier et mettre à jour tous vos bénéficiaires en un seul endroit, avec votre notaire pour valider.",
-    cta: "Coffre Solo",
+    headline: "Votre situation a changé. Votre testament, lui, n'a peut-être pas suivi.",
+    body: "Après un divorce, votre ex-conjoint(e) reste souvent bénéficiaire de vos assurances-vie — un point parmi les plus fréquemment oubliés. RestAssured vous aide à identifier et mettre à jour tous vos bénéficiaires en un seul endroit, avec votre notaire pour valider.",
+    cta: "coffre Solo",
   },
   {
     tag: "Indépendant, chef d'entreprise",
-    headline: "Votre entreprise représente la moitié de votre patrimoine. Qui la reprend ?",
-    body: "Sans instructions claires, vos héritiers se retrouveront face à des contrats en cours, des dettes professionnelles et des employés sans réponse. RestAssured permet d'intégrer des instructions opérationnelles à côté du testament.",
-    cta: "Coffre Solo",
+    headline: "Votre activité, c'est aussi votre patrimoine. Qui prend le relais ?",
+    body: "Sans instructions claires, vos héritiers se retrouveront face à des contrats en cours, des dettes professionnelles et des employés sans réponse. RestAssured permet d'intégrer des instructions opérationnelles à côté du testament — pour que votre travail continue de valoir quelque chose.",
+    cta: "coffre Solo",
   },
 ] as const;
 
@@ -45,7 +45,7 @@ const FAQ = [
   },
   {
     q: "Que se passe-t-il si RestAssured ferme dans 20 ans ?",
-    a: "Votre notaire détient sa clé indépendamment de RestAssured. Votre coffre lui survit.",
+    a: "Vos documents sont stockés sur Arweave, un réseau décentralisé conçu pour 200 ans de conservation — indépendant de RestAssured. Votre notaire conserve physiquement sa clé dans son coffre d'étude, protégé par le droit notarial français. Si RestAssured fermait, votre notaire et votre clé personnelle suffisent à reconstruire votre coffre. Nous publions les outils de reconstruction en open source sur GitHub. Nous nous engageons à constituer un fonds de dotation avant d'atteindre €1M de revenus annuels.",
   },
   {
     q: "Quel est le rôle du notaire dans RestAssured ?",
@@ -98,7 +98,7 @@ export default async function FamillesPage({
               href="https://app.restassured.fr"
               className="rounded bg-ra-amber px-8 py-3.5 text-sm font-semibold text-ra-forest transition-opacity hover:opacity-90"
             >
-              Créer mon coffre
+              Préparer ma transmission
             </a>
             <a
               href="#situations"
@@ -117,7 +117,7 @@ export default async function FamillesPage({
             className="text-center text-3xl font-medium tracking-tight text-ra-forest sm:text-4xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            Votre situation, votre coffre
+            Votre situation, votre coffre-fort
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-center text-lg text-slate-600">
             Ces quatre situations représentent la majorité des dossiers en attente
@@ -170,7 +170,7 @@ export default async function FamillesPage({
             Tarifs
           </h2>
           <p className="mt-3 text-center text-slate-500">
-            Achat unique · La transmission est incluse · Surveillance active à partir de 39 €/an
+            Achat unique · La transmission est incluse · Veille Testamentaire à partir de 49 €/an
           </p>
           <div className="mt-10 overflow-x-auto rounded-sm border"
             style={{ borderColor: "rgba(196,160,80,0.2)" }}>
@@ -241,7 +241,7 @@ export default async function FamillesPage({
             href="https://app.restassured.fr"
             className="mt-8 inline-block rounded bg-ra-amber px-8 py-3.5 text-sm font-semibold text-ra-forest transition-opacity hover:opacity-90"
           >
-            Créer mon coffre
+            Préparer ma transmission
           </a>
         </div>
       </section>

@@ -10,20 +10,20 @@ export const metadata: Metadata = {
 
 const WHAT_IS_INCLUDED = [
   {
-    title: "Un coffre par personne protégée",
-    body: "Chaque majeur protégé dispose de son propre coffre, distinct de celui du mandataire. Les droits d'accès sont définis par type de mandat.",
+    title: "Un coffre par pupille, actif pendant toute la mesure",
+    body: "Chaque majeur protégé dispose de son propre coffre chiffré, distinct de celui du mandataire. Les droits d'accès sont définis par type de mandat et restent actifs tant que la mesure est en cours.",
   },
   {
     title: "Tableau de bord mandataire",
-    body: "Vue consolidée de l'ensemble des coffres confiés. Statut de chaque dossier, alertes d'expiration de mandat, historique des accès.",
+    body: "Vue consolidée de l'ensemble des coffres confiés. Statut de chaque dossier, alertes d'expiration de mandat, historique des accès — tout au même endroit.",
   },
   {
-    title: "Transmission conforme au type de mandat",
-    body: "Habilitation familiale, tutelle, curatelle, MPF, MJPM — les règles de libération et de contre-signature sont configurées pour chaque régime.",
+    title: "Veille Testamentaire incluse",
+    body: "Inventaire des actifs de chaque pupille tenu à jour — comptes bancaires, assurances-vie, patrimoine déclaré. Disponible pour les rapports de gestion et les renouvellements de mandat, sans saisie manuelle.",
   },
   {
-    title: "Intégration notaire incluse",
-    body: "Votre étude reçoit le Shard C à la création. La transmission s'exécute avec la confirmation du notaire désigné, sans démarche supplémentaire.",
+    title: "Transmission à la clôture de la mesure",
+    body: "Habilitation familiale, tutelle, curatelle, MPF, MJPM — les règles de libération et de contre-signature sont configurées pour chaque régime. Le notaire désigné reçoit automatiquement le dossier à la clôture.",
   },
 ];
 
@@ -64,9 +64,9 @@ export default async function MjpmPage({
           </FadeUp>
           <FadeUp delay={0.2}>
             <p className="mt-4 max-w-xl text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.6)" }}>
-              Le Coffre Protection permet aux mandataires familiaux et aux MJPM de
-              centraliser les documents des personnes protégées, de gérer les accès
-              par type de mandat et de préparer la transmission en lien avec le notaire désigné.
+              Le Coffre Protection centralise les documents de chaque personne protégée,
+              surveille activement leur patrimoine pendant toute la durée de la mesure,
+              et orchestre la transmission en lien avec le notaire désigné — sans démarche supplémentaire de votre part.
             </p>
           </FadeUp>
         </div>
@@ -82,16 +82,14 @@ export default async function MjpmPage({
                 className="text-2xl font-medium text-ra-forest sm:text-3xl"
                 style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
               >
-                Tarif par personne protégée.
+                Un tarif simple. La Veille Testamentaire incluse.
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-slate-600">
-                Le Coffre Protection est facturé <strong className="text-ra-forest">29 € par personne protégée et par an</strong>.
-                Le mandataire gère l'ensemble des coffres depuis un tableau de bord unique.
-                Aucun frais d'installation. Résiliable à tout moment.
+                <strong className="text-ra-forest">€2,50 par pupille et par mois</strong> — actif pendant toute la durée de la mesure. Cesse automatiquement à la clôture ou au retrait du pupille du tableau de bord. Sans frais d&apos;installation.
               </p>
-              <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                Pour les études notariales associées, la première année est offerte
-                dans le cadre du programme partenaire RestAssured.
+
+              <p className="mt-4 text-xs leading-relaxed text-slate-400">
+                Pour les associations gérant 500+ mesures, convention tarifaire sur devis.
               </p>
 
               <div className="mt-6">
@@ -136,7 +134,7 @@ export default async function MjpmPage({
             Devenir partenaire.
           </h2>
           <p className="mt-3 max-w-lg text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.6)" }}>
-            Nous travaillons avec un nombre limité de mandataires et d'études partenaires
+            Nous travaillons avec un nombre limité de mandataires et d&apos;études partenaires
             pour la phase pilote. Écrivez-nous pour présenter votre situation.
           </p>
           <a

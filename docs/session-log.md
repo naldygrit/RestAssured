@@ -343,3 +343,226 @@ MJPM product scoping decision:
   transmission vault is a distinct value from case management; revisit once
   pilot data available
 - Session 7: Vault onboarding wizard (`/coffre/nouveau` in `apps/app`)
+
+---
+
+## Session 4c — Homepage Design Refinements + Couple Section Redesign (2026-06-06)
+
+**Commits:** `cdb1a07`, `babdcda`, `3b8ecac` + current uncommitted
+**Branch:** `session/4-crypto-vault-selector`
+
+### P1-P11 Homepage Design Pass (commit `cdb1a07`)
+
+**Homepage (`apps/www/src/app/[locale]/page.tsx`):**
+- P3/P5: Security cards — Ledger-pattern one-sentence titles (`Chiffrement local.` / `Clé notariale.` / `Zéro accès.`) with single credential sub-line each; no body copy
+- P4: Security section intro — H2 `"Votre coffre vous survive."` as primary pledge; current H2 demoted to supporting italic text
+- P7: Conversion close strip added above FAQ — `"Transmettez ce que vous avez construit. 15 minutes. Une fois."` + amber CTA; bg-ra-forest full-width
+- P8: Plénitude + MJPM add-on rows below tier cards (later replaced by inline format — see below)
+- P9: Couple section body cut from 3 sentences to 2 institutional lines
+- P11: À deux tagline `"Votre patrimoine, transmis ensemble."` added to `VaultCardsSection` + `VaultCardsMobile` interfaces/renders
+
+**Cross-page duplicate audit:**
+- `familles/page.tsx`: `"10 minutes"` → `"15 minutes"` (consistency with homepage)
+- `familles/page.tsx`: `"Shard C"` removed from consumer Plénitude footnote (technical jargon)
+- `familles/page.tsx`: closure FAQ answer shortened to one sentence
+- `notaires/page.tsx`: Ciclade duplicate disclaimer removed from section body (kept in footnote only)
+
+### P8 Architecture Restructure (commits `babdcda`, `3b8ecac`)
+
+**Architecture decision:** Homepage vault section = conversion (2-col: Solo + MJPM). `/coffres` page = differentiation (3-col: Solo · À deux · Protection). The homepage's job is conversion; the Coffres page's job is self-identification and education.
+
+**New `/coffres` page:**
+- 3-column `VaultCardsSection` (Solo · À deux · Protection)
+- À deux desc broadened to cover married/pacsés/union libre
+- Protection desc extended with regime specificity (tutelle/curatelle/MPF)
+- Add-on section: Plénitude + Surveillance active (€39/an)
+- À deux legal note: Article 968 Code civil — testaments conjonctifs prohibited; two separate coffres linked at notaire level; applies to all couple statuses
+- CTA strip
+
+**Homepage vault section:**
+- 2-col: Solo (`"Individuel(s)"`) + MJPM (`"Pour les professionnels"`)
+- MJPM now full tier column (P8c copy: `"Là où Proxima s'arrête."`, dashboard multi-pupilles)
+
+**Nav:** `Coffres` link added between `Comment ça marche` and `Notaires`
+
+**Maintenance label fix (commit `3b8ecac`):**
+- `"Maintenance annuelle"` → `"Surveillance active"` across homepage, `/coffres`, `/familles`
+- Description corrected: `"Heartbeat mensuel · Alertes notaire en cas d'inactivité · Mises à jour bénéficiaires"`
+- Context: AISP/banking sync (v1.1 feature, legally unsettled) was incorrectly listed; product at €39/an is the live monitoring heartbeat, not open banking
+
+**Notaire dashboard pricing row:**
+- Format: `"Tableau de bord · inclus dans le partenariat · gratuit jusqu'à 5 coffres actifs · €10/coffre/an au-delà"` (single line, no card)
+
+### This context window — Vault Card + Couple Section Refinements
+
+**VaultCardsSection + VaultCardsMobile interface additions:**
+- `addOns?: readonly string[]` — renders as stacked lines after desc, bypasses `extra` field
+- `hideName?: boolean` — suppresses the product name `<p>` (tier label alone is enough for homepage 2-col)
+
+**Homepage vault cards:**
+- Solo tier label: `"Pour vous seul(e)"` → `"Individuel(s)"` (contrast with MJPM `"Pour les professionnels"`)
+- Solo name hidden (`hideName: true`) — `"Individuel(s)"` is the primary label on homepage
+- Solo pricePrefix: `"à partir de"` restored (dropped previously, restored per user intent)
+- Solo inline add-ons: `["+ Plénitude €100 · versé à votre notaire", "+ Maintenance €39/an"]`
+  (replaces the now-deleted separate add-on section below the vault cards)
+- MJPM price: `"Sur devis"` → `"€29"` with `priceSub: "/mesure/an"` (concrete pricing converts better)
+- MJPM extra: `"Facturation annuelle · tableau de bord inclus"`
+
+**Architecture rationale (inline vs separate add-on section):**
+The separate P8b add-on section (Clerk/Resend pattern) was removed. On the homepage 2-col layout, every Solo buyer is a candidate for both add-ons — there's no segmentation. Inline keeps the full cost picture on the card. The three lines (`€149` → `à vie · transmission incluse` → `+ Plénitude €100` → `+ Maintenance €39/an`) read as a sequential financial commitment story: permanent base → notarial anchoring event → ongoing monitoring. The Coffres page retains the separate add-on section because it serves three tiers with different Plénitude pricing.
+
+**Couple section redesign (Qonto split-panel pattern):**
+Previous design: full-forest-green section, 2-col grid, Mercury mock card floating on right (hidden at desktop < lg).
+Problem: section was effectively invisible below the fold at desktop (~2800px scroll depth); the previous design only showed content at < lg viewport.
+
+New design (`q-photo-sec` pattern from Qonto analysis):
+- **Section**: `overflow-hidden grid grid-cols-1 lg:grid-cols-2` (no outer padding; panels fill the section)
+- **Left dark panel** (`background: #0f1a0a`): content `justify-end`
+  - Kicker: `"9 personnes sur 10 ne font pas ça seules"` (`rgba(196,160,80,0.55)`)
+  - H2: `"Et votre conjoint(e) ?"` (3xl/4xl, Playfair, tracking-tight, lh 1.1)
+  - Body: `"Un coffre À deux, c'est deux co-titulaires qui configurent ensemble. La transmission est une décision de couple — pas un document qu'on signe seul un dimanche soir."` (`rgba(232,217,176,0.5)`)
+  - CTA: `"Inviter mon conjoint(e)"` — ivory button (`bg-ra-ivory text-ra-forest`), `width: fit-content`
+- **Right panel** (`background: #1a2410`): `relative flex items-center justify-center min-h-72`
+  - Photo placeholder: `absolute inset-0`, `pointer-events-none`, amber/20 copy (awaiting real photo)
+  - Mock vault card: white (`bg-white`), `w-52 rounded-lg p-5`, `box-shadow: 0 8px 40px rgba(0,0,0,0.35)`
+    - Avatar: dark forest green (#0f1a0a) circle, "SB" initials
+    - Header: `"Sophie & Bruno Bertin"` + `"Coffre À deux · Actif"`
+    - 4 data rows: Formule/Notaire/Bénéficiaires/FCDDV; FCDDV gets dark badge (`background: #0f1a0a`)
+    - Last row: no bottom border (conditional `borderBottom`)
+
+**Design principles applied:**
+- Section is now visible at ALL viewport widths (left panel always renders, right panel stacks below at mobile)
+- White card on dark right panel creates maximum focal-point contrast
+- Content `justify-end` on left panel: copy is gravity-anchored to bottom, creates premium whitespace above
+- Kicker delivers the social proof / urgency hook before the headline
+- CTA label `"Inviter mon conjoint(e)"` is product-specific (invites co-owner flow), not generic
+
+### Key product/copy decisions
+- **À deux ≠ joint testament**: Section no longer says "co-détenus" (implies one instrument); says "deux co-titulaires qui configurent ensemble" — two separate coffres, one decision, both notarially anchored
+- **"Inviter mon conjoint(e)"**: CTA implies the product supports inviting a co-owner from inside the app — this must be wired in Session 7 vault onboarding wizard
+- **MJPM €29/mesure/an**: Confirmed pricing now shown on homepage card (replaces "Sur devis"); links to `/partenaires/mjpm` for detail
+
+### Open items going into Session 7
+- Real couple photo needed for the right panel placeholder (`/coffres` and homepage couple section both use the same placeholder copy)
+- `"Inviter mon conjoint(e)"` CTA routes to `app.restassured.fr` — Session 7 must wire the co-owner invite flow inside the vault onboarding wizard
+- Session 7: Vault onboarding wizard (`/coffre/nouveau` in `apps/app`): composable across Solo / À deux / Protection / MJPM with the co-owner invite step for À deux
+
+---
+
+## Session 4d — Pricing Council Verdict (2026-06-06)
+
+**Method:** Full /council protocol — 5 advisors (GPT-5.2 Contrarian, DeepSeek R1 First-Principles, Gemini 2.5 Pro Expansionist, o3 Regulator-Researcher, GPT-5.2 + Claude Executor), one round of anonymous peer review (GPT-5.2 + Gemini), Dignity Veto passed, Claude committed call.
+
+**Research gate findings:**
+- Wishbook France current pricing: **€90/an subscription or ~€580 lifetime** — NOT the previously cited €74. The competitive ceiling is materially higher than assumed.
+- Notaire 1h advisory honoraire (market rate, clotere.fr confirmed): **€100–300 HT** (€120–360 TTC). €100 is the floor.
+- Testament authentique tariff: **€135.83 TTC** confirmed 2025.
+- INSEE 2024 patrimoine brut médian: €205,100 all households. Age-specific net medians: 40–49 ~€127,200; 50–59 ~€178,500.
+- Farewill: £100/£160 UK only, no France. Trust & Will: $49/yr + $199–299 one-time (US, no notarial anchor).
+
+**Committed pricing schedule (confirmed or set):**
+
+| SKU | Price | Verdict |
+|---|---|---|
+| Solo | €149 à vie | CONFIRMED — at ceiling for cost-sensitive segment; land-grab entry price for France v1 |
+| À deux | €250 à vie | CONFIRMED — 1.67× Solo, within first-principles range |
+| Famille | €299 à vie | CONFIRMED — add explicit entitlement statement (jusqu'à 6 co-titulaires) |
+| Gardien consumer | €189 à vie | SET — 27% premium over Solo for mandate/liability complexity; not in v1 wizard |
+| MJPM B2B | €29/mesure/an | CONFIRMED — correct B2B volume pricing; verify vs professional LegalTech benchmarks at launch |
+| Plénitude | €100 HT = €120 TTC | SET — floor of notaire advisory market; **legal structure required** (mandat d'encaissement) before money moves |
+| Surveillance Active Standard | €39/an | CONFIRMED — correct; Farewill comparison is apples-to-oranges |
+| Surveillance Active Plus | €69/an | SET — 1.77× Standard; catalog placeholder, not in v1 |
+| Concierge pre-paid | €149 | SET — protective pricing, locked-in, auto-dispatch |
+| Concierge pay-at-need | €249 | SET — 40% premium for on-demand execution |
+| Notaire Pro solo notaire | €49/an | SET — channel retention tool, not revenue line |
+| Notaire Pro cabinet (≤10) | €149/an | SET |
+| Memory Capsule (v2) | €9.99/mo or €99/yr | SET — roadmap only, revisit with Arweave cost data at v2 |
+
+**European price index (directional, not locked):**
+Belgium +10% | Spain −15% | Italy −10% | Germany +20% vs France base.
+
+**Blended ARR model:**
+- Blended one-time per vault: ~€240 (mix + Plénitude 20% attach + Concierge 15% attach)
+- Surveillance Active ARR: €13.65/vault/yr at 35% attach
+- Blended 10-year LTV: ~€329 per vault
+- ARR target (€360–590M) requires European scale + asset recovery commission (2% of recovered estate assets — the primary revenue engine, not vault subscriptions)
+
+**WTP alignment:**
+- Camille (34, €100–150 WTP): Solo at €149 is at her ceiling — do NOT raise Solo
+- Mathieu (43, €300–400): Solo + Plénitude + Surveillance Active = ~€308 TTC Year 1 ✓
+- Thierry (51, €500–700): Famille + Plénitude + Surveillance Active + Concierge = ~€607 TTC ✓
+
+**Billing type decision (unblocks Session 5):**
+**One-time fees for all base vault plans (Solo/À deux/Famille).** Recurring only for Surveillance Active (annual subscription). Plénitude is a one-time add-on. This must be locked before Session 5 Django models — it determines whether the model is `Purchase` or `Subscription`, and which Stripe Checkout mode (`payment` vs `subscription`) is used.
+
+**Critical legal actions required before Session 10 (HARD STOPS):**
+
+1. **French avocat — Plénitude structure:** Validate that RA's Plénitude checkout does not violate Ord. 1945 art. 4/5/8 (partage d'honoraires prohibition). Draft mandat d'encaissement + auto-facturation template. Get CSN informal view.
+
+2. **TVA counsel — Plénitude €100:** Is RA the principal or agent? If RA is deemed principal, 20% TVA applies at RA level AND notaire level (double-TVA). The mandat structure avoids this — but needs formal French tax advice before checkout goes live.
+
+3. **eIDAS / NF Z42-013 qualified archivage:** Before marketing as "legally valid succession vault," determine whether a partnership with a certified PEA (prestataire d'archivage électronique) is needed, or whether RA must pursue its own NF Z42-013 certification. Documents stored without qualified archiving may lack probative force in French courts after 30+ years.
+
+4. **ACPR guidance:** Informal guidance on describing the Surveillance Active v1.1 AISP roadmap without triggering premature registration requirements. Current copy ("connexion bancaire automatisée, fonctionnalité future") is adequate stop-gap.
+
+**Peer review consensus:**
+- Strongest advisor: Regulator-Researcher (legal compliance = gatekeeper — the price of a legally impotent product is zero)
+- Weakest advisor: First-Principles (brittle value-component math, underweights trust signaling)
+- Unanimous omission: notaire channel economics — the pricing schedule must also make sense from the notaire's perspective as distribution channel
+
+**MVPS for Sessions 5–7 (minimum viable price schedule to unblock architecture):**
+5 SKUs: Solo (€149 one-time), À deux (€250 one-time), Famille (€299 one-time), Plénitude (€120 TTC one-time, held pending legal structure), Surveillance Active Standard (€39/yr recurring). Everything else is catalog placeholder (inactive in Stripe).
+
+---
+
+## Session 5 — Django Models (2026-06-06)
+
+**Branch:** `session/4-crypto-vault-selector`
+
+**Completed:**
+
+### MJPM page pricing fix (`apps/www/src/app/[locale]/partenaires/mjpm/page.tsx`)
+- Replaced incorrect "29 € par personne protégée et par an" with the correct pricing model
+- New h2: "Facturé à la clôture, pas à l'ouverture."
+- Pricing copy now correctly states: €29/mesure — uniquement à la clôture par décès. Aucun abonnement. Aucun frais sur les dossiers actifs.
+- Added comparison box: 30-ward example (3-5 deaths/year = €87-145/year) vs subscription tools (~€85/month). "Moins de 10 % du coût d'abonnement, pour une fonction que ces outils ne couvrent pas."
+- Added at-scale note for associations (500+ measures → convention tarifaire)
+
+### Session 5 Django models (`api/core/models.py` + `api/core/admin.py`)
+
+**New models (Session 5):**
+
+| Model | Purpose |
+|---|---|
+| `UserProfile.Role` | Added `MJPM_PRACTITIONER` role |
+| `Identity` | Stripe Identity KYC record |
+| `NotairePartner` | Partner notaire profile (Stripe Connect wired Session 10) |
+| `MJPMOrganisation` | B2B MJPM org (association or individual practitioner) |
+| `Vault` | Primary vault entity — UUID PK, vault_type, owner, notaire FK, ward_name |
+| `VaultOwnership` | Multi-role through table (primary_owner, co_owner, collaborator, guardian, protected_person) |
+| `VaultPurchase` | One-time vault payment — Stripe checkout mode: "payment" |
+| `PlenitudePurchase` | Plénitude add-on (€100 HT) — payout_status=HELD pending Session 10 legal structure |
+| `MaintenanceSubscription` | Surveillance Active annual — Stripe checkout mode: "subscription" |
+| `Document` | Encrypted document (encryption_key_id + encrypted_storage_ref; arweave_txid deferred to Session 14) |
+| `Beneficiary` | Designated heir with share fraction (numerator/denominator) |
+| `ConditionalPermission` | Access condition rules (immediate, after_second_death, delay, incapacity) |
+| `ShareEscrow` | Shamir shard delivery tracking — shard_hash only, NEVER shard content |
+| `AuditLog` | Append-only event log — save/delete overridden to enforce immutability; L2 fields deferred Session 15 |
+| `MJPMMeasure` | Individual ward measure — billing trigger: closure_invoice_sent flips true on CLOSED_DEATH |
+
+**Key design decisions:**
+- `Vault.owner` = billing owner (for Gardien = mandataire, not ward). Ward captured via `ward_name` or VaultOwnership(role=protected_person)
+- `PlenitudePurchase.payout_status` starts `HELD` — no Stripe Connect transfers until Session 10 mandat d'encaissement structure is live
+- `ShareEscrow` stores SHA-256 hash of shard only — actual shard content never touches the DB (CLAUDE.md security non-negotiable)
+- `MJPMMeasure.closure_amount_cents = 2900` (€29) — B2B invoice generated on CLOSED_DEATH only, not on active measures
+
+**Migration:** `core/0003_alter_userprofile_role_beneficiary_and_more.py` — generated, `manage.py check` passes 0 issues.
+
+**Pending:** `manage.py migrate` — run from a shell where the real `.env` is sourced:
+```bash
+cd /home/grit/code/restassured-s2/api
+set -a && source /home/grit/code/restassured/api/.env && set +a
+/home/grit/code/restassured/api/.venv/bin/python3.12 manage.py migrate
+```
+
+**Next:** Session 6 — Auth flow (JWT, registration, login, Resend email, Stripe Identity KYC, Stripe Connect notaire onboarding)

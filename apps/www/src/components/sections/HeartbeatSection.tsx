@@ -28,12 +28,12 @@ export function HeartbeatSection() {
     ? "Inventaire à jour. Bénéficiaires joignables. À dans 30 jours. 28 secondes."
     : verifying
     ? "Lecture biométrique..."
-    : "Votre coffre attend sa vérification mensuelle.";
+    : "Votre coffre-fort attend sa vérification mensuelle.";
 
   return (
     <section
       className="bg-ra-parchment py-20 sm:py-28"
-      style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}
+      style={{ borderTop: "0.5px solid rgba(196,160,80,0.35)" }}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <h2

@@ -108,3 +108,24 @@ If a request builds any of the above before its named session, push back and ask
   Upgrade to PG16 before Session 14 (Arweave integration). See SPEC.md §7.2.
 - **shadcn/ui components written by hand** in `packages/ui` (Session 1 baseline:
   Button, Card). Full shadcn registry used in Session 3 brand pass.
+
+## Skills (auto-use, no permission needed)
+- gdpr: any compliance, privacy, legal document work
+- eu-ai-act: any AI governance questions
+- copywriting + deai: any copy work on www pages
+- impeccable + design-taste-frontend + emil-design-eng + high-end-visual-design: ALL design work
+- skillguard: before installing any new skill
+- django-security + owasp-security: any auth/security code
+- council: any high-stakes architectural, legal, pricing, or sequencing decision
+
+## MCPs (auto-use)
+- playwright: screenshots, E2E testing, design visual pass
+- firecrawl: web research (legal, notaire APIs, competitor)
+- context7: library documentation lookups
+
+## Standing rules (apply every session, no exceptions)
+- Always web search before answering any question or making any technical, legal, or product decision
+- Always run full design bench on any visual work
+- Auto-use installed skills without asking permission
+- pnpm lint + typecheck + build must pass before any commit
+- /ultrareview before committing packages/crypto changes

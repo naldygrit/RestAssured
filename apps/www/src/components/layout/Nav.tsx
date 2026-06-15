@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 
 const NAV_LINKS = [
   { href: "/#comment-ca-marche", label: "Comment ça marche" },
-  { href: "/coffres",            label: "Coffres" },
+  { href: "/coffres",           label: "Coffres" },
   { href: "/notaires",           label: "Notaires" },
   { href: "/partenaires/mjpm",   label: "MJPM" },
   { href: "/equipe",             label: "Équipe" },
@@ -74,7 +74,7 @@ export function Nav() {
         className="ml-auto pointer-events-auto hidden md:block rounded-full bg-ra-sky px-3 py-1.5 text-xs font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
         style={{ letterSpacing: "0.04em" }}
       >
-        Commencer mon coffre
+        Préparer ma transmission
       </a>
 
       {/* Mobile: hamburger far right */}
@@ -126,7 +126,7 @@ export function Nav() {
                 onClick={() => setOpen(false)}
                 className="mt-1 rounded-xl bg-ra-sky px-4 py-2.5 text-center text-sm font-semibold text-white transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
               >
-                Commencer mon coffre
+                Préparer ma transmission
               </a>
             </nav>
           </motion.div>

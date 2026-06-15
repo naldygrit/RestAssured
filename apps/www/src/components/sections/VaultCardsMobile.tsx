@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { motion } from "motion/react";
 
-interface Vault {
+interface coffre {
   tier: string;
   name: string;
   tagline?: string;
@@ -12,12 +12,15 @@ interface Vault {
   price: string;
   priceSub?: string;
   extra: string;
+  addOns?: readonly string[];
+  hideName?: boolean;
+  cta?: string;
   desc: string;
   urgent: boolean;
   isMjpm?: boolean;
 }
 
-export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
+export function VaultCardsMobile({ vaults }: { vaults: readonly coffre[] }) {
   const [emblaRef, emblaApi] = useEmblaCarousel({
     align: "start",
     loop: false,
@@ -41,7 +44,7 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
       {/* Carousel viewport */}
       <div ref={emblaRef} className="overflow-hidden">
         <div className="flex gap-4">
-          {vaults.map(({ tier, name, tagline, pricePrefix, price, priceSub, extra, desc, urgent, isMjpm }) => (
+          {vaults.map(({ tier, name, tagline, pricePrefix, price, priceSub, extra, addOns, hideName, cta, desc, urgent, isMjpm }) => (
             <motion.div
               key={name}
               className="flex-none rounded-xl p-5 flex flex-col"
@@ -59,12 +62,14 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
               transition={{ type: "spring", stiffness: 60, damping: 20 }}
             >
               <p className="mb-2 text-xs font-bold uppercase tracking-widest text-ra-amber/65">{tier}</p>
-              <p
-                className="mb-1 text-base font-semibold text-ra-ivory"
-                style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
-              >
-                {name}
-              </p>
+              {!hideName && (
+                <p
+                  className="mb-1 text-base font-semibold text-ra-ivory"
+                  style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+                >
+                  {name}
+                </p>
+              )}
               {tagline && (
                 <p className="mb-2 text-xs italic text-ra-ivory/55">{tagline}</p>
               )}
@@ -81,7 +86,10 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
               {!isMjpm && !priceSub && <p className="mt-0.5 text-xs text-ra-ivory/50">à vie · transmission incluse</p>}
               <div className="my-3 h-px bg-ra-amber/20" />
               <p className="mb-3 text-xs leading-relaxed text-ra-ivory/65 flex-1">{desc}</p>
-              <p className="text-xs text-ra-ivory/50">{extra}</p>
+              {addOns
+                ? <div className="space-y-1">{addOns.map((line) => <p key={line} className="text-xs text-ra-ivory/50">{line}</p>)}</div>
+                : extra && <p className="text-xs text-ra-ivory/50">{extra}</p>
+              }
               <a
                 href={isMjpm ? "/partenaires/mjpm" : "https://app.restassured.fr"}
                 className="mt-4 block rounded text-center py-2.5 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a2410]"
@@ -93,7 +101,7 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly Vault[] }) {
                     : { border: "0.5px solid rgba(196,160,80,0.4)", color: "#e8d9b0" }
                 }
               >
-                {isMjpm ? "Parler à un conseiller →" : `Commencer ${name}`}
+                {isMjpm ? "Parler à un conseiller →" : (cta ?? `Ouvrir mon coffre ${name}`)}
               </a>
             </motion.div>
           ))}

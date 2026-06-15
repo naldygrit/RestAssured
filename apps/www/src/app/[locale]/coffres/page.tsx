@@ -4,7 +4,7 @@ import { FadeUp } from "@/components/motion/FadeUp";
 import { VaultCardsSection } from "@/components/sections/VaultCardsSection";
 
 export const metadata: Metadata = {
-  title: "RestAssured — Choisissez votre coffre",
+  title: "RestAssured — Choisissez votre coffre-fort",
   description:
     "Solo, À deux, Protection — trois formules ancrées dans le notariat français. Chiffrement local, transmission certifiée, à vie.",
 };
@@ -57,7 +57,7 @@ export default async function CoffresPage({
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
           <FadeUp>
             <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-ra-amber">
-              Coffres RestAssured
+              Coffres-forts RestAssured
             </p>
           </FadeUp>
           <FadeUp delay={0.08}>
@@ -81,7 +81,7 @@ export default async function CoffresPage({
         </div>
       </section>
 
-      {/* Vault cards */}
+      {/* Coffres */}
       <section
         className="bg-white py-16 sm:py-24"
         style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}
@@ -109,13 +109,13 @@ export default async function CoffresPage({
               style={{ borderColor: "rgba(196,160,80,0.1)", background: "#fafaf9" }}
             >
               <div className="flex-1 min-w-0">
-                <span className="text-sm font-semibold text-ra-forest">Surveillance active</span>
+                <span className="text-sm font-semibold text-ra-forest">Veille Testamentaire</span>
                 <p className="mt-0.5 text-xs text-slate-500">
                   Heartbeat mensuel · Alertes notaire en cas d'inactivité · Mises à jour bénéficiaires
                 </p>
               </div>
               <div className="flex-shrink-0 text-right">
-                <span className="text-sm font-bold text-ra-forest">€39 <span className="text-xs font-normal text-slate-400">/an</span></span>
+                <span className="text-sm font-bold text-ra-forest">€49 <span className="text-xs font-normal text-slate-400">/an</span></span>
               </div>
             </div>
           </div>
@@ -134,7 +134,7 @@ export default async function CoffresPage({
             </p>
             <p className="text-sm leading-relaxed text-slate-600">
               L'article 968 du Code civil interdit les testaments conjonctifs : chaque testament doit être un acte unilatéral séparé, signé par une seule personne.
-              Le Coffre À deux crée deux coffres distincts, chacun portant l'acte de volonté de l'un des partenaires.
+              Le coffre À deux crée deux coffres distincts, chacun portant l'acte de volonté de l'un des partenaires.
               Les deux coffres sont liés au même notaire et à la même règle de transmission, mais ils ne forment pas un instrument commun.
               Cette structure s'applique identiquement aux couples mariés, pacsés, et en union libre.
             </p>
@@ -159,7 +159,7 @@ export default async function CoffresPage({
             href="https://app.restassured.fr"
             className="mt-6 inline-block rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
           >
-            Commencer mon coffre
+            Préparer ma transmission
           </a>
         </div>
       </section>
