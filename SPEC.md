@@ -20,7 +20,7 @@ The vault is the legal anchor — a notaire-authenticated, FCDDV-facilitated, cr
 
 The notaire performs the legal acts of succession under French law. RestAssured coordinates everything else that needs to move around those legal acts.
 
-Transmission is included in the lifetime vault purchase. Three optional enhancers — Active Monitoring, Memory Capsule, and Asset Recovery — make the transmission more accurate, richer, and more financially valuable.
+Transmission is included in the lifetime vault purchase. Three optional enhancers — Veille Testamentaire, Memory Capsule, and Asset Recovery — make the transmission more accurate, richer, and more financially valuable.
 
 **Identity:**
 - Technically: a cryptographic protocol with WebCrypto envelope encryption + Shamir 2-of-3 Secret Sharing + ERC-4337 account abstraction for heir access + Arweave encrypted document storage + ZK commitments for inventory and beneficiary integrity + L2 hash anchoring for audit trail + Arweave permanent archive at closure. All v1.
@@ -290,7 +290,7 @@ Architecturally designed but deferred:
 - FranceConnect proper integration — Datapass habilitation process is ~5 working days, qualification 6-14 days (per DINUM official figures). Total ~3-4 weeks if eligibility holds. **The real constraint is eligibility**: private entities can integrate FranceConnect only when their service deals with change-of-address or "requires per regulatory text the verification of user identity." RestAssured's KYC need is regulatorily clear only for Phase 4c (Asset Recovery via PSP partnership). Datapass juridique review of the core-vault eligibility is uncertain. Stripe Identity is the v1 substitute. Application initiated at Session 1 prep; FranceConnect arrives in v1.1 if eligibility approved, otherwise stays on the v2 roadmap as an enhancement once Phase 4c is live and provides the regulatory hook.
 - DSP2 Open Banking / Living Inventory automation — **v1.1 target (3-6 months post-launch), not v2.** **CRITICAL LEGAL FINDING (May 2026, multi-model regulatory cross-check):** Whether RestAssured needs its own ACPR AISP registration is UNSETTLED and likely requires one. A business presenting consolidated account information to end users as part of its core value proposition generally needs its own AISP license under PSD2/ACPR rules — relying solely on a licensed aggregator partner's registration is not an automatic shield per French regulatory practice. ACPR-facing fintech counsel is required before shipping any open banking feature. Until resolved: (1) architecture prepares the data model and UI for inventory snapshots; (2) the AISP connection is flag-gated and turns on only after counsel confirms the licensing structure; (3) the commercial partnership conversation with Bridge/Powens/Tink/Linxo starts in Session 1 prep to start the clock. The constraints that prevent v1 launch with DSP2 active:
   - Commercial partnership signing: 4-8 weeks of conversations with Bridge/Powens/Tink, including volume forecasts and MRR commitments. Initiated at Session 1 prep, runs in parallel with the build.
-  - Per-call cost economics: AISP calls run €0.50-2.50 each; 12 monthly snapshots × €0.50-2.50 = €6-30 per vault per year. Must be absorbed by maintenance pricing (€39 baseline / €99 Plus) or offered as an explicit add-on.
+  - Per-call cost economics: AISP calls run €0.50-2.50 each; 12 monthly snapshots × €0.50-2.50 = €6-30 per vault per year. Must be absorbed by maintenance pricing (€49 baseline / €99 Plus) or offered as an explicit add-on.
   - SCA (Strong Customer Authentication) UX: users must re-authenticate with their bank every 180 days, ~4 minutes per bank. For 4-6 banks per user, that's 16-24 minutes of bi-annual friction. Needs UX testing.
   - Bank coverage gaps: not every French bank, neobank, or crypto platform has full PSD2 API parity. Inventory will be partial for some users — needs clear "covered / not covered" UX.
   
@@ -460,13 +460,13 @@ The Phase 0 → Phase 1 transition for Entry B includes the notaire setting up t
 
 ### Phase 2 — Active Trust Layer (lifetime monitoring)
 
-**Active Heartbeat (user engagement).** Monthly biometric tap in the app confirms the user is engaged and the vault is up to date. This is **explicitly not a death-detection mechanism** — it's a freshness check and an engagement loop. The €20/year maintenance fee includes this service.
+**Active Heartbeat (user engagement).** Monthly biometric tap in the app confirms the user is engaged and the vault is up to date. This is **explicitly not a death-detection mechanism** — it's a freshness check and an engagement loop. The Veille Testamentaire subscription (€49/year at launch) includes this service.
 
 **Silent Pings on heirs.** Quarterly verification that designated heir contact metadata (email, SMS) remains functional. User is prompted privately if a heir's contact has degraded. Heirs are not notified.
 
 **Audit Trail.** Every change to the vault — new document, modified beneficiary, permission update, access by the user — is logged with HMAC chain anchoring in Postgres. The audit log Merkle root is anchored to L2 (Base or Optimism) on a monthly batch basis, providing externally verifiable tamper evidence for operational lifetime. RestAssured covers gas via Pimlico/Alchemy paymaster sponsorship — the user never sees blockchain mechanics. At post-mortem closure (Phase 5 archive step), the full audit log is permanently archived to Arweave with a Blockchain Completion Certificate, ensuring 200-year tamper-evident retention as shown in the architecture diagrams.
 
-**Living Inventory — scope and delivery model.** The Living Inventory is the core of what Active Monitoring delivers: the family inherits today's reality, not last year's snapshot. It tracks whether asset balances and holdings have changed — increased, decreased, or been depleted — across all asset categories the user declares:
+**Living Inventory — scope and delivery model.** The Living Inventory is the core of what Veille Testamentaire delivers: the family inherits today's reality, not last year's snapshot. It tracks whether asset balances and holdings have changed — increased, decreased, or been depleted — across all asset categories the user declares:
 
 - **Financial accounts:** bank account balances, savings, current accounts
 - **Insurance policies:** life insurance (assurance-vie) beneficiary clauses, policy values, whether policies are still active or have lapsed
@@ -567,7 +567,7 @@ This is feasible because the data model is multi-owner from the first migration 
 | Solo | Solo | €149 | Pour vous seul(e) |
 | Joint | À deux | €250 | Pour vous deux |
 | Guardian | Protection | €220 | Tutelle · Curatelle · MPF |
-| Guardian (MJPM mandate) | MJPM | Sur devis | Pour les professionnels (B2B) |
+| Guardian (MJPM mandate) | MJPM | €25/mois + €2,50/pupille/mois | Pour les professionnels (B2B) |
 
 Family/Proches is **not a sold consumer tier** — multiple beneficiaries is a configuration option within Solo. `VaultType.FAMILY` is retained only as a backend enum value for the multi-owner data model (per §3.7 and `packages/types/src/vault.ts`).
 
@@ -602,7 +602,7 @@ This mirrors French succession law for spouses in community-property regimes (co
 Guardian Vault has **two operator variants distinguished by who holds the mandate, not by what the mandate is** — because the underlying legal structure is identical:
 
 - **Family operator (consumer channel).** A family member holds habilitation familiale (Code civil 494-1 to 494-12) or is the court-appointed family tuteur/curateur. They self-serve a Guardian Vault the same day — a daughter with habilitation familiale over her mother does not wait for any partnership. This is the larger segment, since French judges prioritize family appointments.
-- **Professional operator (B2B / MJPM channel).** When no family member can serve (or family conflict makes it inappropriate), the judge appoints a professional MJPM. MJPMs manage many wards and buy through volume contracts (€50-100/ward/year). This is the higher-value B2B channel layered on top — but it is not the definition of Guardian Vault, just one channel into it.
+- **Professional operator (B2B / MJPM channel).** When no family member can serve (or family conflict makes it inappropriate), the judge appoints a professional MJPM. MJPMs manage many wards and subscribe via the professional channel: €25/mois per guardian organisation (flat, ongoing, continues even when wards are removed) + €2,50/pupille/mois per active ward (stops when ward is removed from dashboard). For associations tutélaires managing 500+ mesures: convention tarifaire sur devis. This is the higher-value B2B channel layered on top — but it is not the definition of Guardian Vault, just one channel into it.
 
 The ward's self-operation level is keyed to the protection measure, surfaced in the operation model:
 - **Mandat de protection future (MPF)** — a currently-capable person designates a future representative in advance. Fully self-service by the person themselves; the future-representative is recorded but dormant until a medical certificate activates the mandate. Squarely in the 35-50 core demographic (planning ahead for self or a still-capable parent).
@@ -634,13 +634,32 @@ A couple landing on the homepage chooses Joint Vault, completes the self-service
 |---|-------|--------|----------------|-----|
 | 1a | Vault Purchase (RA share) | One-time, lifetime | €149-€250 to RA (Standard: Solo €149, Protection €220, À deux €250; Plénitude adds €100 to each for notaire honoraire routed to notaire — RA revenue stays at Standard price) | Yes (three consumer tiers) |
 | 1b | Plénitude tier (RA premium service + notaire honoraire, bundled) | One-time, lifetime | Bundled price (e.g. Solo €249 = €149 RA service + €100 notaire honoraire routed 100% via Stripe Connect). RA keeps its service fee, takes 0% of the notaire's €100. Notaire honoraire backed by a convention d'honoraires with the client. | Yes |
-| 2 | Maintenance (Standard) | Lifetime recurring | €39/year per active vault | Yes |
+| 2 | Veille Testamentaire | Lifetime recurring | €49/year at launch (rises to €79/year when DSP2/AISP activates). Internal code key: VEILLE_TESTAMENTAIRE (stable enum, decoupled from display label) | Yes |
 | 2+ | Maintenance Plus (optional) | Lifetime recurring | €99/year for guided checklists, frequent Annual Review reminders, dedicated support, deeper notaire integration | Yes (optional uptake) |
-| 3 | Notaire Pro Subscription (optional) | Lifetime recurring | €99-149/mo solo / €299-499/mo cabinet — analytics, batch ops, custom branding (optional, not default) | Yes (optional uptake) |
+| 3 | Notaire Pro Subscription (optional) | Monthly SaaS | Free up to 5 active vaults (no time limit). Pro Solo €99/month (€990/year annual). Pro Cabinet €299/month (€2,990/year annual). Founding partner pricing: €49/€149 per month for first 6 months, first 20 études. Analytics, batch ops, custom branding. | Yes (optional uptake) |
 | 4 | Pre-paid Closure Letters | One-time | €49-99 add-on at vault setup for La Poste auto-dispatch of subscription/utility closure letters at death | Yes |
 | 5 | Asset Recovery Commission | Post-mortem | Tiered % on recovered dormant assets via Atomic Payout Escrow (Lemonway/Mangopay) | Architecture v1, full ops v2 pending legal review |
 | 6 | Institutional API | Lifetime recurring (B2B) | Per-call fees from banks/insurers/Loi Eckert services | v3 |
 | 7 | Memory Capsule | Lifetime recurring | Monthly subscription for heavy-media Arweave storage | v2 |
+
+### Pricing schedule (locked)
+
+| Product | Price | Model | Notes |
+|---|---|---|---|
+| Solo Standard | €149 | One-time | RA revenue: €149 |
+| Solo Plénitude | €249 | One-time | €149 RA + €100 notaire honoraire (Stripe Connect) |
+| À deux Standard | €250 | One-time, for the pair | RA revenue: €250 |
+| À deux Plénitude | €350 | One-time, for the pair | €250 RA + €100 notaire honoraire (flat for the pair) |
+| Protection Standard | €220 | One-time | RA revenue: €220 |
+| Protection Plénitude | €320 | One-time | €220 RA + €100 notaire honoraire (Stripe Connect) |
+| Veille Testamentaire | €49/year at launch | Annual recurring | Rises to €79/year when DSP2/AISP activates. Code key: VEILLE_TESTAMENTAIRE |
+| MJPM — accès mandataire | €25/month | Monthly flat per organisation | Continues even when wards removed |
+| MJPM — par pupille | €2,50/month per active ward | Monthly per ward | Stops when ward removed from dashboard |
+| MJPM — associations tutélaires (500+ mesures) | Convention tarifaire sur devis | — | Negotiated |
+| Notaire free tier | €0 | Free, up to 5 active vaults, no time limit | Entry state |
+| Notaire Pro Solo | €99/month (€990/year annual) | Monthly SaaS | Per étude |
+| Notaire Pro Cabinet | €299/month (€2,990/year annual) | Monthly SaaS | Multi-notaire cabinet |
+| Notaire founding partner | €49/€149 per month | First 6 months | First 20 études only |
 
 ### Notaire commercial relationship (corrected)
 
@@ -651,7 +670,7 @@ The notaire relationship has **two states, not four tiers**. Tier 2 (per-dossier
 **State 2 — Active partnership (any client, D2C-matched or B2B2C-introduced).** Notaire gains:
 - Full active dashboard for managing their client portfolio (included)
 - The Plénitude advisory honoraire for the appointment they conduct — billed to the client under their own convention d'honoraires and routed to them 100% via the bundled Stripe Connect split (RA takes none of it)
-- Optional Pro subscription for analytics, batch operations, custom branding (€99-149/mo solo / €299-499/mo cabinet)
+- Optional Pro subscription for analytics, batch operations, custom branding (free up to 5 active vaults; Pro Solo €99/month; Pro Cabinet €299/month; founding partner €49/€149 first 6 months, first 20 études)
 
 **Critical structure — two components in one bundled checkout, neither party taking a cut of the other.** Plénitude is presented to the client as one price, but it legally comprises two distinct payments collected together via Stripe Connect:
 
@@ -986,7 +1005,7 @@ Per-command-approval Claude Code workflow, matching the Didactik rhythm. Cryptog
 
 **Hardening (Sessions 21-24)**
 
-**Session 21 — Notaire Pro subscription tier.** Analytics dashboard, batch operations across multiple dossiers, custom branding for heir-facing emails. Stripe subscription billing for €99-149/mo solo / €299-499/mo cabinet.
+**Session 21 — Notaire Pro subscription tier.** Analytics dashboard, batch operations across multiple dossiers, custom branding for heir-facing emails. Stripe subscription billing: free tier (up to 5 active vaults, no time limit), Pro Solo €99/month (€990/year annual), Pro Cabinet €299/month (€2,990/year annual). Founding partner pricing (€49/€149 per month) applied automatically for the first 20 études during their first 6 months.
 
 **Session 22 — Integration testing of full cryptographic flow.** End-to-end test: vault creation → document upload to Arweave → Shamir share generation → beneficiary designation with commitments → simulated death trigger → Sorting Hat key release → heir ERC-4337 account provisioning → browser-side decryption → Phase 4 closure letters + escrow split. Test data generation, deterministic test runs, integration test suite.
 
@@ -1057,6 +1076,8 @@ These do NOT block v1 build. They block v1 *launch with full commercial activati
 
 6. **Guardian Vault authority verification (both operator variants).** Guardian Vault ships self-service in v1 for the family-operator variant (habilitation familiale, family tutelle) and via B2B contract for the professional-MJPM variant. The verification question: how does RestAssured confirm a claimed representative genuinely holds authority over a ward, without becoming a verification authority itself? Inputs differ by mandate: habilitation familiale and tutelle produce a judge's decree (ordonnance) the representative uploads; MPF produces a registered contract that only activates on a medical certificate of incapacity; MJPM appointment produces a judicial nomination. Note the Loi « bien-vieillir » (Loi 2024-317 of 8 April 2024, Code civil art. 427-1) establishes a **national registry of protection measures** (habilitations familiales, tutelles, curatelles, sauvegardes, MPFs) with implementing decree due by 31 December 2026 — once live, this registry is the authoritative verification source and RestAssured should integrate with it. Until then, the evidentiary-copy approach applies (RestAssured stores the uploaded decree; the notaire or relevant authority validates at the operative moment). Needs French protection-law counsel review. Lowest-risk soft-launch path: MPF (forward-planning by currently-capable users) first; active-measure onboarding (habilitation familiale, tutelle, curatelle) after counsel sign-off and ideally after the art. 427-1 registry is queryable.
 
+   **Pending legal confirmation (CASF Art. L471-5):** A tuteur or curateur purchasing a vault subscription on behalf of a ward may require prior authorisation from the juge des tutelles under CASF Art. L471-5, which governs expenditure commitments on behalf of a protected person. Proceed provisionally; confirm with droit des majeurs protégés counsel before scaling the family-operator variant.
+
 7. **Arweave permanence vs GDPR right to erasure.** Arweave's permanence is incompatible with GDPR's right to be forgotten. Cryptographic shredding (key destruction → ciphertext unreadable) is the workaround. Mechanism is mature in EU GDPR practice (HSM key destruction is widely accepted) but CNIL's interpretation specifically for Arweave-anchored ciphertext needs formal confirmation before launch.
 
 8. **Lemonway/Mangopay partnership terms.** Phase 4c Atomic Payout Escrow requires a signed payment-agent agreement with a licensed PSP. Architecture ships in v1; real money flows gated on partnership signature. Partnership conversation initiated at Session 19.
@@ -1075,6 +1096,8 @@ These do NOT block v1 build. They block v1 *launch with full commercial activati
 
 14. **Native French copy reviewer identified.** Per-session French copy review by a native speaker (Paris&Co network is the obvious source). Non-skippable for notaire credibility.
 
+15. **Fonds de pérennité — deferred until €1M ARR.** To underwrite the product's continuity promise ("votre coffre vous survive"), RestAssured commits to constituting a fonds de dotation (preferred vehicle over fonds de pérennité given simpler governance) before reaching €1M annual recurring revenue. The fonds de dotation holds sufficient capital to fund vault access and key-ceremony reconstruction services for all active vaults for a minimum of 10 years in a wind-down scenario. A **Continuity & Trust Charter** (Charte de continuité et de confiance) documenting this commitment, the open-source reconstruction tools on GitHub, and the notaire physical-key custody fallback path is to be published on restassured.fr before public launch — not a legal obligation but a product trust commitment that strengthens the notaire pitch and answers the "what if you close in 20 years" objection directly.
+
 ---
 
 ## 11. v1 Launch Definition
@@ -1085,7 +1108,7 @@ v1 is launched and the traction MVP is real when:
 2. A user can sign up via D2C, choose any of the three consumer tiers (Solo / À deux / Protection), complete the composable Smart Will Wizard, upload an encrypted document to Arweave via the Node sidecar, configure beneficiary designations with the Conditional Permission Logic matrix and Pedersen commitments, and complete the Shamir 2-of-3 key ceremony (Shard A to device, Shard B encrypted on RA server, Shard C transmitted to matched notaire).
 3. A notaire can sign up via Stripe Connect onboarding, see their client list, declare a client deceased, and receive a downloadable case file including pre-filled déclaration de succession 2705-SD and Genapi/iNot-compatible export format.
 4. An heir can receive a post-mortem notaire-branded link, create a passkey via WebAuthn, have a smart account provisioned via ERC-4337, KYC via Stripe Identity, and access their authorized folders (General Section + their per-beneficiary folder) via browser-side decryption.
-5. The €20/year maintenance, notaire Pro subscription (optional), and Stripe payment flows (including Plénitude pass-through to notaire's Stripe Connect account) are operational.
+5. The Veille Testamentaire subscription (€49/year), notaire Pro subscription (optional, free tier up to 5 active vaults), and Stripe payment flows (including Plénitude pass-through to notaire's Stripe Connect account) are operational.
 6. The INSEE monthly bulk file ingestion runs as a scheduled job.
 7. The audit log Merkle root is anchored to L2 (Base or Optimism) on a monthly batch via the Node sidecar.
 8. La Poste API integration dispatches closure letters when configured.
