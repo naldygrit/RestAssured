@@ -14,7 +14,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from core.admin_invite import create_and_send_invite
-from core.models import AdminInvitation, AuditLog, Beneficiary, UserProfile, Vault, VaultOwnership
+from core.models import AdminInvitation, AuditLog, Beneficiary, ConditionalPermission, UserProfile, Vault, VaultOwnership
 
 User = get_user_model()
 
@@ -258,3 +258,189 @@ class VaultCreateTest(TestCase):
             self.URL, {"vault_type": "solo"}, format="json"
         )
         self.assertEqual(resp.status_code, 403)
+
+    def test_conditional_permission_created_with_default_for_solo(self):
+        user = self._make_family_user("solo_cp@restassured.fr")
+        payload = {
+            "vault_type": "solo",
+            "beneficiaries": [{"name": "Alice", "beneficiary_type": "heir"}],
+        }
+        self._auth_client(user).post(self.URL, payload, format="json")
+        vault = Vault.objects.get(owner=user)
+        b = vault.beneficiaries.first()
+        cp = ConditionalPermission.objects.get(beneficiary=b)
+        self.assertEqual(cp.condition_type, ConditionalPermission.ConditionType.IMMEDIATE)
+
+    def test_conditional_permission_default_for_a_deux(self):
+        user = self._make_family_user("adeux_cp@restassured.fr")
+        payload = {
+            "vault_type": "a_deux",
+            "beneficiaries": [{"name": "Bob", "beneficiary_type": "heir"}],
+        }
+        self._auth_client(user).post(self.URL, payload, format="json")
+        vault = Vault.objects.get(owner=user)
+        b = vault.beneficiaries.first()
+        cp = ConditionalPermission.objects.get(beneficiary=b)
+        self.assertEqual(cp.condition_type, ConditionalPermission.ConditionType.AFTER_SECOND_DEATH)
+
+    def test_conditional_permission_default_for_gardien_family(self):
+        user = self._make_family_user("gardien_cp@restassured.fr")
+        payload = {
+            "vault_type": "gardien_family",
+            "beneficiaries": [{"name": "Charlie", "beneficiary_type": "heir"}],
+        }
+        self._auth_client(user).post(self.URL, payload, format="json")
+        vault = Vault.objects.get(owner=user)
+        b = vault.beneficiaries.first()
+        cp = ConditionalPermission.objects.get(beneficiary=b)
+        self.assertEqual(cp.condition_type, ConditionalPermission.ConditionType.ON_INCAPACITY)
+
+    def test_explicit_condition_type_overrides_default(self):
+        user = self._make_family_user("override_cp@restassured.fr")
+        payload = {
+            "vault_type": "a_deux",
+            "beneficiaries": [
+                {
+                    "name": "Dana",
+                    "beneficiary_type": "heir",
+                    "condition_type": "immediate",
+                }
+            ],
+        }
+        self._auth_client(user).post(self.URL, payload, format="json")
+        vault = Vault.objects.get(owner=user)
+        b = vault.beneficiaries.first()
+        cp = ConditionalPermission.objects.get(beneficiary=b)
+        self.assertEqual(cp.condition_type, ConditionalPermission.ConditionType.IMMEDIATE)
+
+
+class BeneficiaryEndpointTest(TestCase):
+    """
+    Session 8 — GET/POST /api/v1/vaults/{vault_id}/beneficiaries/
+
+    Covers: listing beneficiaries with nested permissions, creating a beneficiary,
+    condition_type defaults, audit log, ownership isolation.
+    """
+
+    VAULT_URL = "/api/v1/vaults/"
+
+    def _make_family_user(self, email: str, password: str = "pass1234!"):
+        user = User.objects.create_user(username=email, email=email, password=password)
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        return user
+
+    def _auth_client(self, user) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    def _create_vault(self, user, vault_type: str = "solo") -> Vault:
+        client = self._auth_client(user)
+        resp = client.post(self.VAULT_URL, {"vault_type": vault_type}, format="json")
+        self.assertEqual(resp.status_code, 201)
+        return Vault.objects.get(id=resp.data["id"])
+
+    def _beneficiaries_url(self, vault: Vault) -> str:
+        return f"/api/v1/vaults/{vault.id}/beneficiaries/"
+
+    # ── GET tests ──────────────────────────────────────────────────
+
+    def test_get_returns_200_with_empty_list(self):
+        user = self._make_family_user("get_empty@restassured.fr")
+        vault = self._create_vault(user)
+        resp = self._auth_client(user).get(self._beneficiaries_url(vault))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data, [])
+
+    def test_get_returns_beneficiaries_with_nested_permissions(self):
+        user = self._make_family_user("get_nested@restassured.fr")
+        vault = self._create_vault(user)
+        b = Beneficiary.objects.create(vault=vault, name="Marie", beneficiary_type="heir")
+        ConditionalPermission.objects.create(beneficiary=b, condition_type="immediate")
+
+        resp = self._auth_client(user).get(self._beneficiaries_url(vault))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.data), 1)
+        self.assertEqual(resp.data[0]["name"], "Marie")
+        self.assertEqual(len(resp.data[0]["permissions"]), 1)
+        self.assertEqual(resp.data[0]["permissions"][0]["condition_type"], "immediate")
+
+    def test_get_404_for_other_users_vault(self):
+        owner = self._make_family_user("owner2@restassured.fr")
+        intruder = self._make_family_user("intruder2@restassured.fr")
+        vault = self._create_vault(owner)
+        resp = self._auth_client(intruder).get(self._beneficiaries_url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_get_404_for_nonexistent_vault(self):
+        user = self._make_family_user("get_404@restassured.fr")
+        import uuid
+        resp = self._auth_client(user).get(f"/api/v1/vaults/{uuid.uuid4()}/beneficiaries/")
+        self.assertEqual(resp.status_code, 404)
+
+    def test_get_requires_authentication(self):
+        user = self._make_family_user("unauth_get@restassured.fr")
+        vault = self._create_vault(user)
+        resp = APIClient().get(self._beneficiaries_url(vault))
+        self.assertEqual(resp.status_code, 401)
+
+    # ── POST tests ─────────────────────────────────────────────────
+
+    def test_post_creates_beneficiary_and_returns_201(self):
+        user = self._make_family_user("post_b@restassured.fr")
+        vault = self._create_vault(user)
+        payload = {"name": "Jean Dupont", "beneficiary_type": "heir"}
+        resp = self._auth_client(user).post(self._beneficiaries_url(vault), payload, format="json")
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["name"], "Jean Dupont")
+        self.assertTrue(vault.beneficiaries.filter(name="Jean Dupont").exists())
+
+    def test_post_creates_conditional_permission_with_default(self):
+        user = self._make_family_user("post_cp_default@restassured.fr")
+        vault = self._create_vault(user, vault_type="a_deux")
+        payload = {"name": "Léa Martin", "beneficiary_type": "heir"}
+        self._auth_client(user).post(self._beneficiaries_url(vault), payload, format="json")
+        b = vault.beneficiaries.get(name="Léa Martin")
+        cp = ConditionalPermission.objects.get(beneficiary=b)
+        self.assertEqual(cp.condition_type, ConditionalPermission.ConditionType.AFTER_SECOND_DEATH)
+
+    def test_post_creates_audit_log(self):
+        user = self._make_family_user("post_audit@restassured.fr")
+        vault = self._create_vault(user)
+        payload = {"name": "Paul Simon", "beneficiary_type": "universal_legatee"}
+        self._auth_client(user).post(self._beneficiaries_url(vault), payload, format="json")
+        self.assertTrue(
+            AuditLog.objects.filter(
+                vault=vault,
+                actor=user,
+                action=AuditLog.Action.BENEFICIARY_ADDED,
+            ).exists()
+        )
+
+    def test_post_explicit_condition_type(self):
+        user = self._make_family_user("post_explicit_ct@restassured.fr")
+        vault = self._create_vault(user)
+        payload = {
+            "name": "Sophie Blanc",
+            "beneficiary_type": "heir",
+            "condition_type": "after_delay_days",
+            "parameters": {"delay_days": 90},
+        }
+        self._auth_client(user).post(self._beneficiaries_url(vault), payload, format="json")
+        b = vault.beneficiaries.get(name="Sophie Blanc")
+        cp = ConditionalPermission.objects.get(beneficiary=b)
+        self.assertEqual(cp.condition_type, ConditionalPermission.ConditionType.AFTER_DELAY_DAYS)
+
+    def test_post_404_for_other_users_vault(self):
+        owner = self._make_family_user("owner3@restassured.fr")
+        intruder = self._make_family_user("intruder3@restassured.fr")
+        vault = self._create_vault(owner)
+        payload = {"name": "Hacker", "beneficiary_type": "heir"}
+        resp = self._auth_client(intruder).post(self._beneficiaries_url(vault), payload, format="json")
+        self.assertEqual(resp.status_code, 404)
+
+    def test_post_requires_authentication(self):
+        user = self._make_family_user("unauth_post@restassured.fr")
+        vault = self._create_vault(user)
+        resp = APIClient().post(self._beneficiaries_url(vault), {"name": "X", "beneficiary_type": "heir"}, format="json")
+        self.assertEqual(resp.status_code, 401)

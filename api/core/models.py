@@ -386,13 +386,12 @@ class PlenitudePurchase(models.Model):
 
 class MaintenanceSubscription(models.Model):
     """
-    Surveillance Active annual subscription. Stripe checkout mode: "subscription".
-    Standard = €3900/year. Plus = €6900/year.
+    Veille Testamentaire annual subscription. Stripe checkout mode: "subscription".
+    Standard = €4900/year.
     """
 
     class Plan(models.TextChoices):
-        STANDARD = "standard", "Surveillance Active Standard (€39/an)"
-        PLUS = "plus", "Surveillance Active Plus (€69/an)"
+        STANDARD = "standard", "Veille Testamentaire (€49/an)"
 
     class Status(models.TextChoices):
         ACTIVE = "active", "Active"
@@ -407,7 +406,7 @@ class MaintenanceSubscription(models.Model):
         related_name="maintenance_subscription",
     )
     plan = models.CharField(max_length=20, choices=Plan.choices, default=Plan.STANDARD)
-    amount_cents = models.PositiveIntegerField(default=3900)
+    amount_cents = models.PositiveIntegerField(default=4900)
     currency = models.CharField(max_length=3, default="EUR")
     stripe_subscription_id = models.CharField(max_length=100, blank=True)
     stripe_price_id = models.CharField(max_length=100, blank=True)

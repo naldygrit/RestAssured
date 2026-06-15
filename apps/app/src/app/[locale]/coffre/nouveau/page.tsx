@@ -13,10 +13,26 @@ import { apiFetch } from "@/lib/api";
 const CONSUMER_VAULT_TYPES = ["solo", "a_deux", "gardien_family"] as const;
 type ConsumerVaultType = (typeof CONSUMER_VAULT_TYPES)[number];
 
+const CONDITION_TYPES = [
+  { value: "immediate", label: "Accès immédiat au décès" },
+  { value: "after_second_death", label: "Après le second décès (À deux)" },
+  { value: "after_delay_days", label: "Après délai (jours)" },
+  { value: "on_incapacity", label: "Sur incapacité confirmée" },
+] as const;
+
+type ConditionType = (typeof CONDITION_TYPES)[number]["value"];
+
+const CONDITION_DEFAULTS: Record<ConsumerVaultType, ConditionType> = {
+  solo: "immediate",
+  a_deux: "after_second_death",
+  gardien_family: "on_incapacity",
+};
+
 const beneficiarySchema = z.object({
   name: z.string().min(1, "Nom requis"),
   email: z.string().optional(),
   beneficiary_type: z.enum(["heir", "universal_legatee", "specific_legatee", "residual_legatee"]),
+  condition_type: z.enum(["immediate", "after_second_death", "after_delay_days", "on_incapacity"]),
 });
 
 const wizardSchema = z.object({
@@ -353,8 +369,10 @@ function Step4() {
   const {
     control,
     register,
+    watch,
     formState: { errors },
   } = useFormContext<WizardValues>();
+  const vaultType = watch("vault_type");
   const { fields, append, remove } = useFieldArray({
     control,
     name: "beneficiaries",
@@ -443,26 +461,47 @@ function Step4() {
                   />
                 </label>
               </div>
-              <label className="mt-2 block">
-                <span className="mb-1 block text-xs text-slate-400">
-                  Qualité *
-                </span>
-                <select
-                  {...register(`beneficiaries.${i}.beneficiary_type`)}
-                  defaultValue="heir"
-                  className="w-full rounded-sm border px-3 py-2 text-sm outline-none focus:border-ra-amber"
-                  style={{
-                    border: "0.5px solid rgba(196,160,80,0.3)",
-                    background: "#fff",
-                  }}
-                >
-                  {BENEFICIARY_TYPES.map((b) => (
-                    <option key={b.value} value={b.value}>
-                      {b.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-xs text-slate-400">
+                    Qualité *
+                  </span>
+                  <select
+                    {...register(`beneficiaries.${i}.beneficiary_type`)}
+                    defaultValue="heir"
+                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none focus:border-ra-amber"
+                    style={{
+                      border: "0.5px solid rgba(196,160,80,0.3)",
+                      background: "#fff",
+                    }}
+                  >
+                    {BENEFICIARY_TYPES.map((b) => (
+                      <option key={b.value} value={b.value}>
+                        {b.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs text-slate-400">
+                    Condition d&apos;accès
+                  </span>
+                  <select
+                    {...register(`beneficiaries.${i}.condition_type`)}
+                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none focus:border-ra-amber"
+                    style={{
+                      border: "0.5px solid rgba(196,160,80,0.3)",
+                      background: "#fff",
+                    }}
+                  >
+                    {CONDITION_TYPES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             </div>
           );
         })}
@@ -471,7 +510,12 @@ function Step4() {
       <button
         type="button"
         onClick={() =>
-          append({ name: "", email: "", beneficiary_type: "heir" })
+          append({
+            name: "",
+            email: "",
+            beneficiary_type: "heir",
+            condition_type: CONDITION_DEFAULTS[vaultType] ?? "immediate",
+          })
         }
         className="mt-3 flex items-center gap-1.5 text-sm font-medium text-ra-amber transition-opacity hover:opacity-80"
       >
@@ -553,6 +597,7 @@ function VaultWizard() {
           name: b.name,
           email: b.email ?? "",
           beneficiary_type: b.beneficiary_type,
+          condition_type: b.condition_type,
         }));
       }
       const res = await apiFetch(`${API_BASE}/api/v1/vaults/`, {

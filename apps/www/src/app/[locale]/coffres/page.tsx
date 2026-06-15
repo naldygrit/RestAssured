@@ -92,30 +92,55 @@ export default async function CoffresPage({
           {/* Add-on section */}
           <div className="mt-10 space-y-2">
             <div
-              className="flex items-center gap-4 rounded-sm border px-5 py-3"
+              className="flex items-start gap-4 rounded-sm border px-5 py-3"
               style={{ borderColor: "rgba(196,160,80,0.2)", background: "#f9f6f0" }}
             >
               <div className="flex-1 min-w-0">
                 <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
-                <span className="ml-2 text-xs text-slate-500">Rendez-vous notaire · binder certifié physique</span>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Votre notaire vous reçoit en étude, examine votre dossier et génère votre clé de
+                  sécurité en présentiel. Vous repartez avec un binder certifié imprimé. La preuve
+                  physique que votre transmission est en ordre.
+                </p>
               </div>
               <div className="flex-shrink-0 text-right">
                 <span className="text-sm font-bold text-ra-forest">+€100</span>
-                <span className="ml-1 text-xs text-slate-400">versé à votre notaire</span>
+                <p className="mt-0.5 text-xs text-slate-400">versé à votre notaire</p>
               </div>
             </div>
             <div
               className="flex items-start gap-4 rounded-sm border px-5 py-3"
-              style={{ borderColor: "rgba(196,160,80,0.1)", background: "#fafaf9" }}
+              style={{ borderColor: "rgba(196,160,80,0.15)", background: "#fafaf9" }}
             >
               <div className="flex-1 min-w-0">
                 <span className="text-sm font-semibold text-ra-forest">Veille Testamentaire</span>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Heartbeat mensuel · Alertes notaire en cas d'inactivité · Mises à jour bénéficiaires
+                  Votre coffre reste à jour automatiquement. Vérification mensuelle, alertes si un
+                  bénéficiaire devient injoignable, synchronisation bancaire via open banking. Votre
+                  notaire est prévenu si vous ne répondez plus.
                 </p>
               </div>
               <div className="flex-shrink-0 text-right">
-                <span className="text-sm font-bold text-ra-forest">€49 <span className="text-xs font-normal text-slate-400">/an</span></span>
+                <span className="text-sm font-bold text-ra-forest">
+                  €49 <span className="text-xs font-normal text-slate-400">/an</span>
+                </span>
+              </div>
+            </div>
+            <div
+              className="flex items-start gap-4 rounded-sm border px-5 py-3"
+              style={{ borderColor: "rgba(196,160,80,0.1)", background: "#f9f6f0" }}
+            >
+              <div className="flex-1 min-w-0">
+                <span className="text-sm font-semibold text-ra-forest">Concierge</span>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  À votre décès, vos abonnements et contrats sont résiliés sans que vos proches
+                  n&apos;aient à intervenir. Lettres recommandées envoyées via La Poste, accusés de
+                  réception suivis jusqu&apos;à clôture complète.
+                </p>
+              </div>
+              <div className="flex-shrink-0 text-right">
+                <span className="text-sm font-bold text-ra-forest">€99</span>
+                <p className="mt-0.5 text-xs text-slate-400">prépayé à la création</p>
               </div>
             </div>
           </div>

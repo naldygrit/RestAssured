@@ -1,6 +1,7 @@
 from django.urls import path
 
 from core.api_views import (
+    BeneficiaryListView,
     CookieTokenObtainPairView,
     CookieTokenRefreshView,
     CurrentUserView,
@@ -19,4 +20,5 @@ urlpatterns = [
     path("auth/me/", CurrentUserView.as_view(), name="auth-me"),
     path("flags/", FeatureFlagsView.as_view(), name="feature-flags"),
     path("vaults/", VaultCreateView.as_view(), name="vault-create"),
+    path("vaults/<uuid:vault_id>/beneficiaries/", BeneficiaryListView.as_view(), name="vault-beneficiaries"),
 ]

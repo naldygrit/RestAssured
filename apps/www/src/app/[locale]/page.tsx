@@ -24,7 +24,7 @@ const VAULT_TYPES = [
     addOns:      [
       "+ Plénitude €100 · versé à votre notaire",
       "+ Veille Testamentaire €49/an · inventaire vivant",
-      "+ Concierge €199 · clôture administrative, sans rien demander à vos proches",
+      "+ Concierge €99 · clôture administrative, sans rien demander à vos proches",
     ],
     desc:        "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.",
     urgent:      false,

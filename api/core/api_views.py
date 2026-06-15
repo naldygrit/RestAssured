@@ -8,9 +8,15 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.flags import FLAGS, get_flag
-from core.models import Vault
+from core.models import Vault, VaultOwnership
 from core.permissions import IsFamilyUser
-from core.serializers import CustomTokenObtainPairSerializer, MeSerializer, VaultCreateSerializer
+from core.serializers import (
+    BeneficiaryCreateSerializer,
+    BeneficiaryDetailSerializer,
+    CustomTokenObtainPairSerializer,
+    MeSerializer,
+    VaultCreateSerializer,
+)
 
 
 def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
@@ -135,6 +141,56 @@ class VaultCreateView(APIView):
         vault: Vault = serializer.save()
         return Response(
             {"id": str(vault.id), "vault_type": vault.vault_type},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class BeneficiaryListView(APIView):
+    """
+    GET  /api/v1/vaults/{vault_id}/beneficiaries/  — list beneficiaries with their conditions
+    POST /api/v1/vaults/{vault_id}/beneficiaries/  — add a beneficiary + ConditionalPermission
+
+    Security:
+    - IsAuthenticated: JWT required.
+    - IsFamilyUser: only the family_user role.
+    - _get_vault() checks VaultOwnership so no user can reach another user's vault.
+    """
+
+    permission_classes = [IsAuthenticated, IsFamilyUser]
+
+    def _get_vault(self, request: Request, vault_id) -> Vault:
+        """
+        Defence-in-depth ownership check.
+        1. get_queryset equivalent: filter by VaultOwnership for request.user.
+        2. Raises Http404 if vault not found or not owned, which DRF converts to 404.
+        """
+        from django.http import Http404
+
+        try:
+            vault = Vault.objects.get(id=vault_id)
+        except Vault.DoesNotExist:
+            raise Http404
+
+        # check_object_permissions equivalent: user must be an owner
+        if not VaultOwnership.objects.filter(vault=vault, user=request.user).exists():
+            raise Http404
+        return vault
+
+    def get(self, request: Request, vault_id) -> Response:
+        vault = self._get_vault(request, vault_id)
+        beneficiaries = vault.beneficiaries.prefetch_related("permissions").all()
+        return Response(BeneficiaryDetailSerializer(beneficiaries, many=True).data)
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = self._get_vault(request, vault_id)
+        serializer = BeneficiaryCreateSerializer(
+            data=request.data,
+            context={"request": request, "vault": vault},
+        )
+        serializer.is_valid(raise_exception=True)
+        beneficiary = serializer.save()
+        return Response(
+            BeneficiaryDetailSerializer(beneficiary).data,
             status=status.HTTP_201_CREATED,
         )
 

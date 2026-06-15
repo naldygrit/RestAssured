@@ -100,7 +100,7 @@ export default async function MjpmPage({
                     <p className="text-lg font-semibold text-ra-forest whitespace-nowrap">€2,50 <span className="text-sm font-normal text-slate-500">/ mois</span></p>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                    Actif pendant toute la durée de la mesure. Cesse automatiquement à la clôture ou au retrait du dossier. Sans frais d&apos;installation.
+                    Actif pendant toute la durée de la mesure. Inclut Veille Testamentaire et Concierge. Résiliation automatique des abonnements au décès. Cesse automatiquement à la clôture ou au retrait du dossier. Sans frais d&apos;installation, sans engagement minimum.
                   </p>
                 </div>
               </div>

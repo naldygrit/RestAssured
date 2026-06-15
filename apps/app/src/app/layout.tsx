@@ -5,6 +5,7 @@ import {
   Cormorant_Garamond,
   Playfair_Display,
 } from "next/font/google";
+import { getLocale } from "next-intl/server";
 import { FeatureFlagsProvider } from "@/providers/FeatureFlags";
 import { PwaRegistrar }         from "@/components/PwaRegistrar";
 import { IosInstallBanner }     from "@/components/IosInstallBanner";
@@ -55,12 +56,13 @@ export const viewport: Viewport = {
   themeColor: "#0f1a0a",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getLocale();
   return (
     <html
-      lang="fr"
+      lang={locale}
       className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${playfair.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-ra-parchment text-ra-forest">

@@ -507,15 +507,15 @@ Heirs receive notaire-branded link via email. They authenticate via ERC-4337 sma
 
 The notaire receives the structured case file as a downloadable export, mockups for Genapi/iNot integration (real API push in v2+).
 
-**Phase 4b — Pre-paid administrative cleanup (covered if user opted in).**
+**Phase 4b — Concierge add-on (€99, pre-paid at vault creation).**
 
-If the user configured "auto-dispatch closure letters" at vault creation:
+Delivered at death. If the user purchased Concierge at vault creation:
 - Templated closure letters generated for banks, utilities, telecom, subscriptions
 - Dispatched via La Poste registered electronic mail API
 - Tracking and acknowledgment recorded in audit log
 - Recipient list configured by user during Phase 1
 
-This is included in the vault purchase if the user pre-configured it. Not invoiced post-mortem.
+This is NOT included in the base vault purchase. Concierge is a €99 pre-paid add-on selected at creation. Not invoiced post-mortem — the fee is collected at vault creation and the service executes at death.
 
 **Phase 4c — Asset Recovery Commission (optional opt-in, commission-based).**
 
@@ -531,11 +531,9 @@ For assets passing through the caisse des dépôts via the notaire (real estate 
 - The lien represents the RestAssured service debt as part of the standard estate-charges accounting
 - The notaire pays from caisse des dépôts directly to RestAssured per standard professional invoicing
 
-**Phase 4d — Estate Settlement Pack (optional pre-paid or pay-at-need).**
+**Phase 4d — Estate Settlement Pack (optional, post-Series A).**
 
-A bundled cleanup service that includes Phase 4b + Phase 4c orchestration plus active tracking, acknowledgment management, and concierge support. Available as:
-- Pre-paid during lifetime (locked-in price, automatic dispatch at death)
-- Pay-at-need at the post-mortem moment (heir or notaire requests it, priced at point of service)
+A bundled orchestration layer combining Concierge (Phase 4b) + Asset Recovery (Phase 4c) with active tracking and acknowledgment management. Concierge (€99, Phase 4b) ships in v1 as a standalone add-on. The full Estate Settlement Pack bundling Phase 4b + 4c is a post-Series A offering once the Lemonway/Mangopay PSP partnership is live.
 
 ### Phase 5 — Infrastructure Layer (institutional B2B)
 
@@ -635,9 +633,8 @@ A couple landing on the homepage chooses Joint Vault, completes the self-service
 | 1a | Vault Purchase (RA share) | One-time, lifetime | €149-€250 to RA (Standard: Solo €149, Protection €220, À deux €250; Plénitude adds €100 to each for notaire honoraire routed to notaire — RA revenue stays at Standard price) | Yes (three consumer tiers) |
 | 1b | Plénitude tier (RA premium service + notaire honoraire, bundled) | One-time, lifetime | Bundled price (e.g. Solo €249 = €149 RA service + €100 notaire honoraire routed 100% via Stripe Connect). RA keeps its service fee, takes 0% of the notaire's €100. Notaire honoraire backed by a convention d'honoraires with the client. | Yes |
 | 2 | Veille Testamentaire | Lifetime recurring | €49/year at launch (rises to €79/year when DSP2/AISP activates). Internal code key: VEILLE_TESTAMENTAIRE (stable enum, decoupled from display label) | Yes |
-| 2+ | Maintenance Plus (optional) | Lifetime recurring | €99/year for guided checklists, frequent Annual Review reminders, dedicated support, deeper notaire integration | Yes (optional uptake) |
 | 3 | Notaire Pro Subscription (optional) | Monthly SaaS | Free up to 5 active vaults (no time limit). Pro Solo €99/month (€990/year annual). Pro Cabinet €299/month (€2,990/year annual). Founding partner pricing: €49/€149 per month for first 6 months, first 20 études. Analytics, batch ops, custom branding. | Yes (optional uptake) |
-| 4 | Pre-paid Closure Letters | One-time | €49-99 add-on at vault setup for La Poste auto-dispatch of subscription/utility closure letters at death | Yes |
+| 4 | Concierge | One-time, pre-paid at creation | €99 — subscription/utility/telecom closure letter dispatch, coordination, and acknowledgment tracking via La Poste API, executed at death | Yes |
 | 5 | Asset Recovery Commission | Post-mortem | Tiered % on recovered dormant assets via Atomic Payout Escrow (Lemonway/Mangopay) | Architecture v1, full ops v2 pending legal review |
 | 6 | Institutional API | Lifetime recurring (B2B) | Per-call fees from banks/insurers/Loi Eckert services | v3 |
 | 7 | Memory Capsule | Lifetime recurring | Monthly subscription for heavy-media Arweave storage | v2 |
@@ -654,7 +651,7 @@ A couple landing on the homepage chooses Joint Vault, completes the self-service
 | Protection Plénitude | €320 | One-time | €220 RA + €100 notaire honoraire (Stripe Connect) |
 | Veille Testamentaire | €49/year at launch | Annual recurring | Rises to €79/year when DSP2/AISP activates. Code key: VEILLE_TESTAMENTAIRE |
 | MJPM — accès mandataire | €25/month | Monthly flat per organisation | Continues even when wards removed |
-| MJPM — par pupille | €2,50/month per active ward | Monthly per ward | Stops when ward removed from dashboard |
+| MJPM — par pupille | €2,50/month per active ward | Monthly per ward | Includes Veille Testamentaire and Concierge bundled. No minimum commitment. Early ward death cost absorbed at organisation level. Stops when ward removed from dashboard. Notaire onboarding is structurally required for Guardian vaults — Plénitude does not apply as a separate uplift for MJPM. |
 | MJPM — associations tutélaires (500+ mesures) | Convention tarifaire sur devis | — | Negotiated |
 | Notaire free tier | €0 | Free, up to 5 active vaults, no time limit | Entry state |
 | Notaire Pro Solo | €99/month (€990/year annual) | Monthly SaaS | Per étude |
@@ -979,7 +976,7 @@ Per-command-approval Claude Code workflow, matching the Didactik rhythm. Cryptog
 
 **Session 9 — Key ceremony (Shamir 2-of-3 + first crypto integration).** Browser-side MEK generation. DAK derivation from password + WebAuthn. Shamir 2-of-3 split per §3.4: Shard A to user device IndexedDB, Shard B encrypted on RA server, Shard C transmitted to matched notaire (or held for Plénitude appointment generation at étude). Server-side share custody flow with notaire-released seal logic (protocol controls Shard B release; not RA discretion). **Slower session, careful work.**
 
-**Session 10 — Notaire onboarding + dashboard.** Notaire onboarding wizard (étude info, SIRET via INSEE Sirene API verification, software used, Stripe Connect for receiving Plénitude honoraires). Client list. Per-client view. Plénitude appointment scheduling interface.
+**Session 10 — Professional dashboard (/dossiers) — notaire + MJPM.** One shared dashboard at /dossiers handling both notaire and mjpm_practitioner roles via role-based rendering. Notaire onboarding wizard (étude info, SIRET via INSEE Sirene API verification, software used, Stripe Connect for receiving Plénitude honoraires). Notaire view: client vault list, death declarations, case files, honoraires, Plénitude appointment scheduling. MJPM view: ward list, mandate types, expiry alerts, multi-ward consolidated status, per-ward Concierge trigger at death. Users experience them as separate products — the role split is an implementation detail only. One session, two roles, one dashboard.
 
 **Session 11 — Notaire death declaration + Phase 3 trigger logic.** Notaire's interface to declare a client deceased (acte de décès upload, secondary confirmation). INSEE monthly bulk file ingestion job. Audit corroboration alert logic.
 
