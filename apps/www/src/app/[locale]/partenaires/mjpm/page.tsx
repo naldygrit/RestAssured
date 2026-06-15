@@ -3,29 +3,29 @@ import { setRequestLocale } from "next-intl/server";
 import { FadeUp } from "@/components/motion/FadeUp";
 
 export const metadata: Metadata = {
-  title: "RestAssured — Partenaires MJPM et mandataires familiaux",
+  title: "RestAssured | Mandataires et protection des majeurs",
   description:
-    "RestAssured propose un Coffre Protection dédié aux mandataires judiciaires à la protection des majeurs, aux familles sous habilitation familiale et aux tuteurs légaux.",
+    "RestAssured crée un coffre au nom de la personne protégée, avec des droits d'accès calés exactement sur votre mandat. Tableau de bord multi-dossiers, notaire partenaire inclus.",
 };
 
-const WHAT_IS_INCLUDED = [
+const FEATURES = [
   {
-    title: "Un coffre par pupille, actif pendant toute la mesure",
-    body: "Chaque majeur protégé dispose de son propre coffre chiffré, distinct de celui du mandataire. Les droits d'accès sont définis par type de mandat et restent actifs tant que la mesure est en cours.",
+    title: "Le majeur protégé reste titulaire de son coffre",
+    body: "Votre mandat vous confère un accès délégué, pas la propriété du coffre. Les droits sont configurés à la création selon le régime (habilitation, tutelle, curatelle, MPF) et ne peuvent excéder votre autorité légale.",
   },
   {
-    title: "Tableau de bord mandataire",
-    body: "Vue consolidée de l'ensemble des coffres confiés. Statut de chaque dossier, alertes d'expiration de mandat, historique des accès — tout au même endroit.",
+    title: "Le mandat, fondement juridique de l'accès",
+    body: "Le document constitutif (décision de tutelle, convention MPF, jugement d'habilitation familiale) est téléversé dans le coffre à la création. Votre notaire partenaire en confirme la validité avant que tout accès délégué ne soit activé.",
   },
   {
-    title: "Veille Testamentaire incluse",
-    body: "Inventaire des actifs de chaque pupille tenu à jour — comptes bancaires, assurances-vie, patrimoine déclaré. Disponible pour les rapports de gestion et les renouvellements de mandat, sans saisie manuelle.",
+    title: "Tutelle : libération de clé sur autorisation judiciaire",
+    body: "Lorsque la personne est dans l'incapacité totale d'agir, le tuteur peut solliciter une libération temporaire de clé sur présentation de la décision judiciaire et après autorisation du notaire. Chaque accès est consigné dans le journal d'audit. Aucune dérogation ne sort du cadre judiciaire.",
   },
   {
-    title: "Transmission à la clôture de la mesure",
-    body: "Habilitation familiale, tutelle, curatelle, MPF, MJPM — les règles de libération et de contre-signature sont configurées pour chaque régime. Le notaire désigné reçoit automatiquement le dossier à la clôture.",
+    title: "Tableau de bord multi-dossiers. Transmission orchestrée.",
+    body: "Un seul tableau de bord pour l'ensemble de vos mesures : statut de chaque dossier, alertes d'expiration de mandat, historique des accès par coffre. À la clôture de la mesure ou au décès, le notaire désigné reçoit automatiquement le dossier de succession.",
   },
-];
+] as const;
 
 const MANDATE_TYPES = [
   "Habilitation familiale",
@@ -34,7 +34,7 @@ const MANDATE_TYPES = [
   "Mandat de protection future (MPF)",
   "Mandataire judiciaire à la protection des majeurs (MJPM)",
   "Sauvegarde de justice",
-];
+] as const;
 
 export default async function MjpmPage({
   params,
@@ -46,7 +46,7 @@ export default async function MjpmPage({
 
   return (
     <>
-      {/* Header strip */}
+      {/* Hero strip */}
       <section className="bg-ra-forest py-14 sm:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <FadeUp>
@@ -59,20 +59,20 @@ export default async function MjpmPage({
               className="text-3xl font-medium text-ra-ivory sm:text-4xl"
               style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
             >
-              Un coffre conçu pour les mandataires.
+              Le coffre du majeur. L&apos;accès du mandataire.
             </h1>
           </FadeUp>
           <FadeUp delay={0.2}>
             <p className="mt-4 max-w-xl text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.6)" }}>
-              Le Coffre Protection centralise les documents de chaque personne protégée,
-              surveille activement leur patrimoine pendant toute la durée de la mesure,
-              et orchestre la transmission en lien avec le notaire désigné — sans démarche supplémentaire de votre part.
+              RestAssured crée un coffre au nom de la personne protégée, avec des droits d&apos;accès
+              calés exactement sur votre mandat. Ni plus, ni moins. Votre notaire partenaire valide
+              le mandat à la création et conserve sa clé dans l&apos;étude.
             </p>
           </FadeUp>
         </div>
       </section>
 
-      {/* Pricing */}
+      {/* Pricing + features */}
       <section className="bg-ra-parchment py-14 sm:py-20" style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
@@ -82,13 +82,31 @@ export default async function MjpmPage({
                 className="text-2xl font-medium text-ra-forest sm:text-3xl"
                 style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
               >
-                Un tarif simple. La Veille Testamentaire incluse.
+                Un tarif simple. Actif pendant toute la mesure.
               </h2>
-              <p className="mt-4 text-sm leading-relaxed text-slate-600">
-                <strong className="text-ra-forest">€2,50 par pupille et par mois</strong> — actif pendant toute la durée de la mesure. Cesse automatiquement à la clôture ou au retrait du pupille du tableau de bord. Sans frais d&apos;installation.
-              </p>
+              <div className="mt-5 space-y-3">
+                <div className="rounded-sm p-4" style={{ background: "#ffffff", border: "0.5px solid rgba(196,160,80,0.2)" }}>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">Accès mandataire</p>
+                    <p className="text-lg font-semibold text-ra-forest whitespace-nowrap">€25 <span className="text-sm font-normal text-slate-500">/ mois</span></p>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                    Tableau de bord, alertes, accès multi-dossiers. Un abonnement par cabinet ou mandataire indépendant.
+                  </p>
+                </div>
+                <div className="rounded-sm p-4" style={{ background: "#f9f6f0", border: "0.5px solid rgba(196,160,80,0.2)" }}>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">Par pupille</p>
+                    <p className="text-lg font-semibold text-ra-forest whitespace-nowrap">€2,50 <span className="text-sm font-normal text-slate-500">/ mois</span></p>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                    Actif pendant toute la durée de la mesure. Cesse automatiquement à la clôture ou au retrait du dossier. Sans frais d&apos;installation.
+                  </p>
+                </div>
+              </div>
 
               <p className="mt-4 text-xs leading-relaxed text-slate-400">
+                Exemple : 20 pupilles → €25 + 20 × €2,50 = <strong className="text-slate-500">€75 / mois</strong>.<br />
                 Pour les associations gérant 500+ mesures, convention tarifaire sur devis.
               </p>
 
@@ -108,7 +126,7 @@ export default async function MjpmPage({
             </div>
 
             <div className="flex flex-col gap-4">
-              {WHAT_IS_INCLUDED.map((item, i) => (
+              {FEATURES.map((item, i) => (
                 <div
                   key={item.title}
                   className="rounded-sm p-4"
@@ -124,18 +142,19 @@ export default async function MjpmPage({
         </div>
       </section>
 
-      {/* Contact CTA */}
+      {/* CTA strip */}
       <section className="bg-ra-forest py-14 sm:py-20" style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}>
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <h2
             className="text-2xl font-medium text-ra-ivory sm:text-3xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            Devenir partenaire.
+            Rejoindre le réseau pilote.
           </h2>
           <p className="mt-3 max-w-lg text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.6)" }}>
-            Nous travaillons avec un nombre limité de mandataires et d&apos;études partenaires
-            pour la phase pilote. Écrivez-nous pour présenter votre situation.
+            Nous constituons un premier réseau de mandataires professionnels et d&apos;études notariales
+            partenaires. Les places de la phase pilote sont limitées. Présentez votre situation
+            par email.
           </p>
           <a
             href="mailto:partenaires@restassured.fr?subject=Partenariat%20MJPM%20%E2%80%94%20Coffre%20Protection"

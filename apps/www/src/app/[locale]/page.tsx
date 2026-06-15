@@ -8,7 +8,7 @@ import { HeartbeatSection }  from "@/components/sections/HeartbeatSection";
 import { FaqAccordion }      from "@/components/sections/FaqAccordion";
 import { FadeUp }            from "@/components/motion/FadeUp";
 export const metadata: Metadata = {
-  title: "RestAssured — Coffre-fort testamentaire intelligent",
+  title: "RestAssured | Coffre-fort testamentaire intelligent",
   description:
     "Protégez ce que vous avez construit. Créez votre coffre-fort testamentaire en ligne, ancré dans le notariat français.",
 };
@@ -33,10 +33,10 @@ const VAULT_TYPES = [
   {
     tier:     "Pour les professionnels",
     name:     "MJPM",
-    price:    "€29",
-    priceSub: "/mesure · à la clôture",
-    extra:    "Facturé au décès uniquement · tableau de bord inclus",
-    desc:     "Transmission notariale automatique à la clôture par décès. Un coffre par majeur protégé. Là où Proxima s'arrête.",
+    price:    "€25",
+    priceSub: "/ mois · accès mandataire",
+    extra:    "+ €2,50 par pupille / mois · Veille Testamentaire incluse",
+    desc:     "Un coffre par majeur protégé. Tableau de bord multi-dossiers, Veille Testamentaire et transmission notariale orchestrée à la clôture.",
     urgent:   false,
     isMjpm:   true,
   },
@@ -199,7 +199,7 @@ export default async function HomePage({
           </h2>
           <p className="mt-4 max-w-sm text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.5)" }}>
             Un coffre À deux, c&apos;est deux co-titulaires qui configurent ensemble.
-            Votre partenaire n&apos;hérite pas automatiquement — quelle que soit votre union.
+            Votre partenaire n&apos;hérite pas automatiquement, quelle que soit votre union.
           </p>
           <a href="https://app.restassured.fr"
             className="mt-8 rounded bg-ra-ivory px-5 py-3 text-sm font-bold text-ra-forest tracking-tight transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
@@ -320,7 +320,7 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* 8. FAQ — parchment for warm contrast after white pricing */}
+      {/* 8. FAQ: parchment for warm contrast after white pricing */}
       <section
         className="bg-ra-parchment py-20 sm:py-28"
         style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}
