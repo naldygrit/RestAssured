@@ -1,5 +1,5 @@
 """
-Focused tests for the three security fixes in core/.
+Core tests — security fixes (Sessions 1-5) and vault endpoint (Session 7).
 
 Run: python manage.py test core
 """
@@ -14,7 +14,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from core.admin_invite import create_and_send_invite
-from core.models import AdminInvitation
+from core.models import AdminInvitation, AuditLog, Beneficiary, UserProfile, Vault, VaultOwnership
 
 User = get_user_model()
 
@@ -149,3 +149,112 @@ class InviteExpiryResetTest(TestCase):
         with patch("core.admin_invite.send_invite_email"):
             refreshed = create_and_send_invite("carol@restassured.fr")
         self.assertFalse(refreshed.used)
+
+
+class VaultCreateTest(TestCase):
+    """
+    Session 7 — POST /api/v1/vaults/ endpoint.
+
+    Covers: 201 response, Vault created, primary VaultOwnership created,
+    AuditLog entry created, beneficiaries cascade, security controls.
+    """
+
+    URL = "/api/v1/vaults/"
+
+    def _make_family_user(self, email: str, password: str = "pass1234!"):
+        user = User.objects.create_user(
+            username=email,
+            email=email,
+            password=password,
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        return user
+
+    def _auth_client(self, user) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    def test_returns_201_with_vault_id(self):
+        user = self._make_family_user("eve@restassured.fr")
+        resp = self._auth_client(user).post(
+            self.URL, {"vault_type": "solo"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertIn("id", resp.data)
+        self.assertEqual(resp.data["vault_type"], "solo")
+
+    def test_vault_record_created(self):
+        user = self._make_family_user("frank@restassured.fr")
+        self._auth_client(user).post(self.URL, {"vault_type": "a_deux"}, format="json")
+        self.assertTrue(Vault.objects.filter(owner=user, vault_type="a_deux").exists())
+
+    def test_primary_vault_ownership_created(self):
+        user = self._make_family_user("grace@restassured.fr")
+        self._auth_client(user).post(self.URL, {"vault_type": "solo"}, format="json")
+        vault = Vault.objects.get(owner=user)
+        self.assertTrue(
+            VaultOwnership.objects.filter(
+                vault=vault, user=user, role=VaultOwnership.Role.PRIMARY_OWNER
+            ).exists()
+        )
+
+    def test_audit_log_created(self):
+        user = self._make_family_user("hana@restassured.fr")
+        self._auth_client(user).post(self.URL, {"vault_type": "solo"}, format="json")
+        vault = Vault.objects.get(owner=user)
+        self.assertTrue(
+            AuditLog.objects.filter(
+                vault=vault, actor=user, action=AuditLog.Action.VAULT_CREATED
+            ).exists()
+        )
+
+    def test_beneficiaries_created(self):
+        user = self._make_family_user("ivan@restassured.fr")
+        payload = {
+            "vault_type": "solo",
+            "beneficiaries": [
+                {"name": "Marie Dupont", "email": "marie@ex.fr", "beneficiary_type": "heir"},
+                {"name": "Pierre Martin", "beneficiary_type": "universal_legatee"},
+            ],
+        }
+        self._auth_client(user).post(self.URL, payload, format="json")
+        vault = Vault.objects.get(owner=user)
+        self.assertEqual(vault.beneficiaries.count(), 2)
+        names = list(vault.beneficiaries.values_list("name", flat=True))
+        self.assertIn("Marie Dupont", names)
+
+    def test_owner_is_always_request_user(self):
+        user = self._make_family_user("julia@restassured.fr")
+        other = self._make_family_user("other@restassured.fr")
+        # Even if someone injects owner in the body, the API ignores it
+        self._auth_client(user).post(
+            self.URL,
+            {"vault_type": "solo", "owner": other.pk},
+            format="json",
+        )
+        self.assertFalse(Vault.objects.filter(owner=other).exists())
+        self.assertTrue(Vault.objects.filter(owner=user).exists())
+
+    def test_rejects_mjpm_vault_type(self):
+        user = self._make_family_user("kim@restassured.fr")
+        resp = self._auth_client(user).post(
+            self.URL, {"vault_type": "gardien_mjpm"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_requires_authentication(self):
+        resp = APIClient().post(self.URL, {"vault_type": "solo"}, format="json")
+        self.assertEqual(resp.status_code, 401)
+
+    def test_requires_family_user_role(self):
+        user = User.objects.create_user(
+            username="notaire@restassured.fr",
+            email="notaire@restassured.fr",
+            password="pass1234!",
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        resp = self._auth_client(user).post(
+            self.URL, {"vault_type": "solo"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 403)

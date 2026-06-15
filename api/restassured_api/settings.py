@@ -9,6 +9,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import os
+import sys
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -88,6 +89,15 @@ DATABASES = {
         "PORT": os.environ.get("DB_PORT", "5432"),
     }
 }
+
+# Use SQLite in-memory when running tests locally.
+# The restassured PG user lacks CREATEDB; a superuser grant is required for
+# CI/production test runs. Until then, SQLite covers unit and integration tests.
+if "test" in sys.argv:
+    DATABASES["default"] = {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": ":memory:",
+    }
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

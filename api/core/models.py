@@ -647,7 +647,9 @@ class AuditLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs) -> None:  # type: ignore[override]
-        if self.pk:
+        # UUID PKs are assigned before save(), so self.pk is always truthy for new
+        # instances. Use _state.adding instead: True on INSERT, False on UPDATE.
+        if not self._state.adding:
             raise ValueError("AuditLog entries are append-only and cannot be updated.")
         super().save(*args, **kwargs)
 

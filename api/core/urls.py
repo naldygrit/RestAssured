@@ -7,6 +7,7 @@ from core.api_views import (
     FeatureFlagsView,
     HealthView,
     LogoutView,
+    VaultCreateView,
 )
 
 
@@ -17,4 +18,5 @@ urlpatterns = [
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/me/", CurrentUserView.as_view(), name="auth-me"),
     path("flags/", FeatureFlagsView.as_view(), name="feature-flags"),
+    path("vaults/", VaultCreateView.as_view(), name="vault-create"),
 ]

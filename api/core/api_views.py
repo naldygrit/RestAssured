@@ -8,7 +8,9 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.flags import FLAGS, get_flag
-from core.serializers import CustomTokenObtainPairSerializer, MeSerializer
+from core.models import Vault
+from core.permissions import IsFamilyUser
+from core.serializers import CustomTokenObtainPairSerializer, MeSerializer, VaultCreateSerializer
 
 
 def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
@@ -110,6 +112,31 @@ class CurrentUserView(APIView):
 
     def get(self, request: Request) -> Response:
         return Response(MeSerializer(request.user).data)
+
+
+class VaultCreateView(APIView):
+    """
+    POST /api/v1/vaults/
+    Creates a new consumer vault (solo, a_deux, gardien_family) owned by the
+    authenticated family user. Also creates the primary VaultOwnership and AuditLog.
+
+    Security:
+    - IsAuthenticated: JWT required.
+    - IsFamilyUser: only family_user role may create vaults through this endpoint.
+    - owner is always set from request.user; the serializer never reads it from the body.
+    Future list/detail views must add get_queryset() filtering AND check_object_permissions().
+    """
+
+    permission_classes = [IsAuthenticated, IsFamilyUser]
+
+    def post(self, request: Request) -> Response:
+        serializer = VaultCreateSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        vault: Vault = serializer.save()
+        return Response(
+            {"id": str(vault.id), "vault_type": vault.vault_type},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class FeatureFlagsView(APIView):
