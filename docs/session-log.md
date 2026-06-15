@@ -566,3 +566,152 @@ set -a && source /home/grit/code/restassured/api/.env && set +a
 ```
 
 **Next:** Session 6 — Auth flow (JWT, registration, login, Resend email, Stripe Identity KYC, Stripe Connect notaire onboarding)
+
+---
+
+## Session 4c/4d + Audit — Pricing Council, www Copy Pass, SPEC Sync (2026-06-15)
+
+**Branch:** `session/4-crypto-vault-selector`
+**Commits:** `11fd1ce` (checkpoint), `1635ffc` (MJPM rewrite + em dashes), `42f0bd5` (SPEC sync)
+
+---
+
+### What was audited
+
+**Council session (5 questions, multi-model deliberation):**
+
+1. **Notaire Pro pricing structure** — verdict: flat monthly subscription (free tier + Pro Solo + Pro Cabinet), not per-dossier. Free tier up to 5 active vaults (no time limit) creates a genuine upgrade path without a paywall at the door.
+2. **"Surveillance Active" product name** — verdict: rename to **Veille Testamentaire**. Surveillance Active carries connotations of surveillance/tracking that conflict with the product's dignity posture. Veille Testamentaire is institutionally grounded (veille = watchful care, testamentaire = testamentary).
+3. **Primary CTA copy** — verdict: **"Préparer ma transmission"**. Frames the action as preparing something, not opening a product. Outcome-first, lower regret risk than "Créer mon coffre-fort."
+4. **MJPM pricing model** — verdict: **€25/mois per guardian organisation + €2,50/pupille/mois per active ward**. Monthly subscription model, not per-mesure billing at clôture. Guardian org fee continues even when wards removed (platform access), ward fee stops on removal (no billing for closed measures).
+5. **Fonds de pérennité timing** — verdict: deferred to €1M ARR. Fonds de dotation preferred vehicle. Continuity & Trust Charter to be published before launch.
+
+**Cross-file audit of MJPM pricing and positioning across all www surfaces:**
+- `apps/www/src/app/[locale]/page.tsx` — MJPM vault card: phantom €29/mesure price + "billed at death" model + stale competitor comparison removed
+- `apps/www/src/app/[locale]/partenaires/mjpm/page.tsx` — full page review against locked model
+- `apps/www/src/app/[locale]/coffres/page.tsx` — confirmed MJPM absent (correct: B2B channel, not D2C tier)
+- `apps/www/src/app/[locale]/familles/page.tsx` — Protection D2C coffre in pricing table is distinct from MJPM channel (correct)
+- `VaultCardsSection.tsx`, `VaultCardsMobile.tsx` — `isMjpm` routing logic confirmed correct (links to /partenaires/mjpm)
+
+**Em dash audit — both changed files:**
+- 8 em dashes removed across `page.tsx` and `partenaires/mjpm/page.tsx`
+- Meta titles: `—` → `|` (standard separator)
+- Parenthetical lists: `—X, Y, Z—` → `(X, Y, Z)`
+- Sentence breaks: `text — clause` → `text. Clause.`
+- Comma: `automatically — quelle que` → `automatically, quelle que`
+
+---
+
+### What was decided (locked)
+
+| Decision | Locked value |
+|---|---|
+| Product name | Veille Testamentaire (was: Surveillance Active) |
+| Internal code key | `VEILLE_TESTAMENTAIRE` (stable enum, decoupled from display label) |
+| Veille Testamentaire price at launch | €49/year |
+| Veille Testamentaire price post-DSP2/AISP | €79/year |
+| Primary CTA | "Préparer ma transmission" |
+| Solo Standard / Plénitude | €149 / €249 |
+| À deux Standard / Plénitude | €250 / €350 (flat for the pair, NOT per coffre) |
+| Protection Standard / Plénitude | €220 / €320 |
+| MJPM guardian org fee | €25/mois flat, ongoing |
+| MJPM per-ward fee | €2,50/pupille/mois, stops at ward removal |
+| MJPM associations 500+ mesures | Convention tarifaire sur devis |
+| Notaire free tier | Up to 5 active vaults, no time limit |
+| Notaire Pro Solo | €99/month (€990/year annual) |
+| Notaire Pro Cabinet | €299/month (€2,990/year annual) |
+| Notaire founding partner | €49/€149 per month, first 6 months, first 20 études |
+| Fonds de pérennité | Deferred to €1M ARR; fonds de dotation vehicle; Continuity & Trust Charter before launch |
+| Em dashes in www copy | Zero. Replaced with commas, colons, parentheses, or split sentences. |
+
+---
+
+### What was built
+
+**`apps/www/src/app/[locale]/page.tsx`**
+- Homepage section reorder: Hero → How It Works → Couple split → Timeline → Heartbeat → Security → Pricing → FAQ → Conversion close
+- FAQ section background changed from `bg-white` to `bg-ra-parchment` (colour rhythm fix: avoids White → White adjacency)
+- Veille Testamentaire add-on price: €39 → €49
+- CTA copy: "Créer mon coffre-fort" → "Préparer ma transmission" (all occurrences, Nav desktop + mobile + hero + bottom strip)
+- MJPM vault card: price `€29` → `€25`, priceSub corrected to `/ mois · accès mandataire`, extra updated to `+ €2,50 par pupille / mois`, stale competitor phrase removed from desc
+- Meta title: `—` → `|`
+
+**`apps/www/src/app/[locale]/partenaires/mjpm/page.tsx`** — full rewrite
+- H1: "Le coffre du majeur. L'accès du mandataire." (was: "Un coffre conçu pour les mandataires.")
+- Hero subtext: states mandate-scoped access model + notaire holds Shard C + "ni plus, ni moins"
+- Pricing section heading: "Un tarif simple. Actif pendant toute la mesure." (was: "La Veille Testamentaire incluse.")
+- Two-tier pricing cards: Accès mandataire €25/mois + Par pupille €2,50/mois with worked example (20 pupilles → €75/mois)
+- Feature grid rewritten (`WHAT_IS_INCLUDED` → `FEATURES`): ownership model leads, mandate-as-legal-foundation, tutelle key-release case (modified Shamir, time-limited, full audit trail), dashboard + transmission
+- CTA: "Rejoindre le réseau pilote." (was: "Devenir partenaire.") + pilot scarcity framing
+
+**`apps/www/src/app/[locale]/coffres/page.tsx`**
+- Veille Testamentaire add-on row: €39 → €49
+- CTA: "Préparer ma transmission"
+
+**`apps/www/src/app/[locale]/familles/page.tsx`**
+- SITUATIONS const: rewritten with trigger-moment framing (4 life situations with concrete headline sentences)
+- FAQ "que se passe-t-il dans 20 ans" answer: three-layer answer (Arweave 200 ans + notaire physical key + open-source GitHub + fonds de dotation before €1M ARR)
+- Veille Testamentaire: €39 → €49
+- CTAs: "Préparer ma transmission"
+
+**`apps/www/src/app/[locale]/notaires/page.tsx`**
+- Notaire Pro pricing updated to locked schedule
+
+**`apps/www/src/components/layout/Nav.tsx`**
+- Both CTA instances: "Créer mon coffre-fort" → "Préparer ma transmission"
+
+**`apps/www/src/components/sections/TimelineSection.tsx`**
+- "Surveillance Active maintient l'inventaire vivant." → "Veille Testamentaire maintient l'inventaire vivant."
+
+**`apps/www/src/components/sections/VaultCardsMobile.tsx` + `VaultCardsSection.tsx`**
+- Type error fix: `{ vaults: readonly Vault[] }` → `{ vaults: readonly coffre[] }` (VaultCardsMobile)
+- `cta?: string` added to `coffre` interface; CTA logic updated
+
+**`apps/www/next.config.ts`**
+- `allowedDevOrigins: ["172.17.*.*", "172.18.*.*", "10.*.*.*"]` — fixes WSL2 cross-origin dev block
+
+**`apps/www/src/app/globals.css`**
+- Ring animation keyframes for homepage hexagon SVG
+
+**`.gitignore`**
+- `*.Zone.Identifier` added (WSL2 Windows metadata files)
+
+**`SPEC.md`** — surgical updates only
+- `Active Monitoring` → `Veille Testamentaire` (§1, §4)
+- `€39/year maintenance` → `Veille Testamentaire €49/year at launch, €79/year post-DSP2`
+- `VEILLE_TESTAMENTAIRE` code key documented
+- MJPM pricing: `Sur devis` / `€50-100/ward/year` → subscription model
+- Notaire Pro: `€99-149/€299-499/mo` → locked schedule with free tier + founding partner
+- New §6 locked pricing schedule table (14 rows)
+- §10.6: CASF Art. L471-5 pending confirmation note
+- §10 item 15: fonds de dotation + Continuity & Trust Charter commitment
+- §11 launch definition: `€20/year` → `Veille Testamentaire €49/year`
+
+**`api/core/models.py` + `api/core/admin.py` + migration `0003`** — carried forward from Session 5 (included in checkpoint commit)
+
+**`apps/www/public/images/`** — `couple-notaire.jpg` + `couple-planning.jpg` added
+
+---
+
+### What was committed
+
+| Hash | Message |
+|---|---|
+| `11fd1ce` | `chore: checkpoint Sessions 4c/4d/5 — homepage redesign + Django models + pricing + copy pass` |
+| `1635ffc` | `fix(www): MJPM pricing model, page rewrite, no em dashes` |
+| `42f0bd5` | `docs(spec): pricing delta + Veille Testamentaire rename — session locked decisions` |
+
+All commits on branch `session/4-crypto-vault-selector`. typecheck + build passed clean before each commit.
+
+---
+
+### What's next (Session 6)
+
+Session 6 scope per SPEC.md §8:
+- Registration + login + email verification (Resend)
+- Password reset flow
+- Stripe Identity KYC integration
+- Stripe Connect onboarding for notaires (so they can receive Plénitude honoraires)
+- Role-based routing: family user → `/coffre`, notaire → `/dossiers`
+
+Pre-Session 6 prerequisite: `manage.py migrate` for migration 0003 (see Session 5 entry above for the exact command — requires the real `.env` from the main worktree).
