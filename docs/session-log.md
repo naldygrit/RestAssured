@@ -715,3 +715,157 @@ Session 6 scope per SPEC.md §8:
 - Role-based routing: family user → `/coffre`, notaire → `/dossiers`
 
 Pre-Session 6 prerequisite: `manage.py migrate` for migration 0003 (see Session 5 entry above for the exact command — requires the real `.env` from the main worktree).
+
+---
+
+## Session 7 — Vault Onboarding Wizard (2026-06-15)
+
+**Commit:** `1adcb4a`
+**Branch:** `session/4-crypto-vault-selector`
+
+**Completed:**
+
+- `apps/app/src/app/[locale]/coffre/nouveau/page.tsx`: 4-step vault onboarding wizard
+  - Step 1: vault type selector (Solo / À deux / Protection — MJPM routes to `/partenaires/mjpm`)
+  - Step 2: vault name + summary (zod min-length validation)
+  - Step 3: notaire selection (stub — notaire search in Session 10)
+  - Step 4: beneficiary designation — `useFieldArray` + `condition_type` select with smart defaults per vault type
+  - `AnimatePresence` + `motion.div` for step slide transitions (`x: ±30 → 0`)
+  - `react-hook-form` + `zodResolver`, `STEP_FIELDS` trigger pattern for progressive per-step validation
+  - Submit: POST `/api/v1/vaults/` with `beneficiaries[]` including `condition_type`
+
+- `api/core/api_views.py` — `VaultCreateView` (POST `/api/v1/vaults/`):
+  - `IsFamilyUser` permission guard
+  - `VaultCreateSerializer.create()`: atomic transaction, `Vault` + `VaultOwnership(PRIMARY_OWNER)` + `Beneficiary` + `ConditionalPermission` + `AuditLog` all in one `transaction.atomic()`
+  - `_default_condition()` selects vault-type defaults: solo→immediate, a_deux→after_second_death, gardien_family→on_incapacity
+
+- `api/core/serializers.py`: `BeneficiaryInputSerializer`, `VaultCreateSerializer`, `ConditionalPermissionSerializer`, `BeneficiaryDetailSerializer`, `BeneficiaryCreateSerializer`
+
+**Bug fixes:**
+- `AuditLog` UUID PK guard: `if self.pk` always truthy for UUID PKs → replaced with `if not self._state.adding` (correct for immutability enforcement)
+- Postgres test CREATEDB permission: added SQLite in-memory override when `"test" in sys.argv` to bypass `restassured` user lacking CREATEDB
+
+**CONDITION_DEFAULTS in wizard:**
+```typescript
+const CONDITION_DEFAULTS: Record<ConsumerVaultType, ConditionType> = {
+  solo: "immediate",
+  a_deux: "after_second_death",
+  gardien_family: "on_incapacity",
+};
+```
+
+---
+
+## Session 8 — Beneficiary Endpoint + Pre-commit Fixes (2026-06-15)
+
+**Commit:** `02c6b03`
+**Branch:** `session/4-crypto-vault-selector`
+
+**Completed:**
+
+### Beneficiary API endpoints
+
+- `GET /api/v1/vaults/{id}/beneficiaries/` — list beneficiaries with nested `ConditionalPermission`; `prefetch_related("permissions")`
+- `POST /api/v1/vaults/{id}/beneficiaries/` — create beneficiary + condition + audit log in one atomic transaction
+- Defence-in-depth: `_get_vault()` checks `VaultOwnership` — non-owners get 404 (not 403, to avoid leaking vault existence)
+- 32 tests total passing (4 new ConditionalPermission default tests + 11 `BeneficiaryEndpointTest`)
+
+### Pre-commit model + pricing fixes (same commit)
+
+- `api/core/models.py` — `MaintenanceSubscription`:
+  - Renamed to Veille Testamentaire (`€49/an`)
+  - `Plan.PLUS` tier removed (v1 catalog: Standard only)
+  - `amount_cents` default: 3900 → 4900
+- `api/core/migrations/0004_veille_testamentaire_rename.py` — generated and applied to Postgres
+- `apps/www/src/app/[locale]/page.tsx` — Concierge price: €199 → €99
+- `apps/www/src/app/[locale]/coffres/page.tsx` — add-on section rewritten:
+  - 3 rows: Plénitude (+€100 versé au notaire), Veille Testamentaire (€49/an), Concierge (€99 prépayé)
+  - All `items-start`, full descriptions, no em dashes
+- `apps/www/src/app/[locale]/partenaires/mjpm/page.tsx` — per-ward description: Veille Testamentaire + Concierge bundled, "sans engagement minimum"
+- `SPEC.md` — Phase 4b reframed as Concierge add-on (€99, pre-paid); Maintenance Plus row removed; Phase 4d scoped to post-Series A; MJPM bundle note; Session 10 = shared `/dossiers` dashboard (notaire + MJPM, role-based rendering)
+
+**Concierge product decisions (locked):**
+- Concierge = €99 pre-paid add-on at vault creation. NOT covered by base vault.
+- Phase 4b (closure letters via La Poste API) ships under Concierge.
+- Phase 4d (full Estate Settlement Pack) → post-Series A only.
+- MJPM per-ward (€2,50/mois) includes Veille Testamentaire + Concierge bundled. Plénitude does NOT apply as uplift for MJPM guardian vaults.
+
+**Design reference library:**
+- 10 design system DESIGN.md files reviewed and saved to memory (`design-reference-library.md`)
+- Tier 1 (direct apply): Cedar Lodges (palette identical to RA, gradient border shell, Playfair Display, GSAP parallax), SourceFuse Archival (elevated card surface, SFMono micro-copy, archival/legal register)
+- Tier 2 (specific techniques): Transform Imagination (pricing card depth), Omni (JetBrains Mono dashboard labels)
+- Tier 3 (not applicable): AERIS, NEUS, Faraway, NEUS Enterprise, Aura, NeuroSync
+
+**Next:** Session 9 — Shamir key ceremony + first crypto integration (`packages/crypto` + vault onboarding ceremony step)
+
+---
+
+## Session 9 — Shamir Key Ceremony (2026-06-16)
+
+**Branch:** `session/4-crypto-vault-selector`
+
+**Built:**
+- `packages/crypto/src/index.ts` — added `sha256()` (WebCrypto SHA-256), `hkdf()` (HKDF-SHA-256 via WebCrypto), `deriveDakFromPrf()` (PRF output → HKDF → 32-byte DAK); full domain separation via info string `"restassured-dak-v1"`
+- `packages/crypto/src/__tests__/crypto.test.ts` — 29 tests total; covers sha256, hkdf, deriveDakFromPrf, PRF→AES-GCM round-trip, RangeError on bad PRF length, 64-char hex for shard_hash
+- `api/requirements.txt` — added `cryptography>=43.0,<45.0` (AESGCM server-side)
+- `api/core/models.py` — 4 new AuditLog.Action choices: MEK_GENERATED, SHARD_A_STORED, SHARD_B_ESCROWED, SHARD_C_TRANSMITTED
+- `api/restassured_api/settings.py` — DEFAULT_THROTTLE_RATES (shard_ceremony: 5/hour, shard_release: 3/hour); SHARD_STORAGE_DIR env var (default: `{BASE_DIR}/dev-shards`)
+- `api/core/serializers.py` — ShardCustodySerializer: accepts shard_b64 + shard_hash, verifies hash via `hmac.compare_digest` (constant-time), exposes `_shard_bytes` to view
+- `api/core/api_views.py` — shard helpers (_derive_shard_key via PBKDF2, _encrypt_shard, _decrypt_shard, _store_shard, _load_shard); ShardCeremonyThrottle + ShardReleaseThrottle (DRF UserRateThrottle); `get_owned_vault()` shared helper (ORM + VaultOwnership, always 404); ShardBCustodyView, ShardCCustodyView, ShardBReleaseView — all with audit logs, throttle, defence-in-depth
+- `api/core/urls.py` — 3 shard routes: POST /shards/B/, POST /shards/C/, POST /shards/B/release/
+- `api/core/migrations/0005_session9_audit_log_actions.py` — migration for new Action choices
+- `api/core/tests.py` — 15 new tests: ShardBCustodyTest × 9, ShardCCustodyTest × 2, ShardBReleaseTest × 5; setUp() cache.clear() to prevent throttle bleed-across
+- `apps/app/package.json` — added `@restassured/crypto: workspace:*`
+- `apps/app/src/lib/shardStore.ts` (new) — IndexedDB CRUD: openDB, storeShardA, retrieveShardA, deleteShardA (DB: restassured-keys, key: shard-A-{vaultId}, value: {iv: base64, ciphertext: base64})
+- `apps/app/src/lib/webauthn.ts` (new) — `isPrfSupported()`, `getPrfOutput(credentialId, evalFirstInput)` via WebAuthn PRF extension
+- `apps/app/src/lib/ceremony.ts` (new) — `runKeyCeremony(params)`: randomBytes(32) → split(3,2) → deriveDak → encrypt(shardA) → storeShardA → sha256(shardB)+POST → sha256(shardC)+POST; `reconstructVaultKey(vaultId, dak, shardB)`: retrieveShardA → decrypt → combine; fill(0) zeroization in all finally blocks
+
+**Test results:** 48 Django tests OK, 29 crypto tests OK, TypeScript typecheck clean, lint clean, apps/app build passes.
+
+**Decided:**
+- **Filesystem shard storage (placeholder):** PBKDF2(SECRET_KEY, fixed-salt) → AES-256-GCM, stored at {SHARD_STORAGE_DIR}/{shard_hash}.enc. KMS swap deferred to Session 24. Filesystem with env-configurable path allows dev/staging without cloud setup.
+- **DRF UserRateThrottle over django-ratelimit:** No new dependency; built-in throttle sufficient for ceremony (5/hour) and release (3/hour) endpoints.
+- **`get_owned_vault()` module-level helper:** Enforces ORM lookup + VaultOwnership check in one place, always 404. Replaces private `_get_vault()` in BeneficiaryListView.
+- **Shard C delivery_method="pending_notaire_push", delivered_at=None:** Records ceremony intent without implementing push. Session 13 (La Poste) populates delivered_at.
+- **DakMaterial discriminated union in ceremony.ts:** `{ kind: 'prf' } | { kind: 'argon2id' }` forces explicit DAK path selection; prevents silent fallback to wrong path.
+
+**Problems:**
+- `cryptography` not installed in main worktree venv — pip-installed manually. Fixed.
+- s2 worktree has no api/.venv — always use `/home/grit/code/restassured/api/.venv/bin/python3.12`.
+- Throttle state bleeding across Django tests: DRF LocMemCache persists; SQLite auto-increments can reset to same PK after savepoint rollback → multiple test users share throttle bucket. Fixed: setUp() calling cache.clear() in all three shard test classes.
+
+**Open:**
+- **MEK_GENERATED + SHARD_A_STORED not emitted** — choices exist in model, nothing calls them yet (MEK is browser-side ephemeral). Decide in Session 10 or 12 whether to add a "ceremony started" endpoint.
+- **/ultrareview required before committing packages/crypto** — sha256, hkdf, deriveDakFromPrf were added. CLAUDE.md non-negotiable: user must invoke /ultrareview before commit.
+- **Shard C push deferred** — delivered_at=None, Session 13 handles it.
+- **Filesystem shard encryption is a placeholder** — replace with KMS before Session 24.
+- **ceremony.ts not wired to wizard UI** — Session 7 vault onboarding wizard needs a ceremony step calling runKeyCeremony().
+- **vault.notaire FK not set from any UI/API** — ShardBReleaseView checks it but no endpoint assigns it. Session 10 adds this.
+
+**Next session:**
+```
+NEXT SESSION BRIEF
+Project: RestAssured
+Session number: 10
+Current state: Sessions 1–9 complete. Full Shamir ceremony: browser-side
+ceremony.ts (split→encrypt→IndexedDB→escrow), three Django shard endpoints,
+packages/crypto exports sha256/hkdf/deriveDakFromPrf/split/combine/encrypt/
+decrypt. 48 Django + 29 crypto tests green. Shard storage = filesystem
+placeholder at {BASE_DIR}/dev-shards/. vault.notaire FK not set by any UI.
+Primary objective: Notaire onboarding dashboard. Notaires register with
+RestAssured, see assigned vaults, begin Stripe Connect payout onboarding.
+Populates vault.notaire FK (enables ShardBReleaseView) and satisfies the
+notaire partner relationship per SPEC §8.
+First action: Run /plan-eng-review. Read SPEC.md §8 (Notaire Partner), read
+api/core/models.py NotairePartner, run git log --oneline -5.
+Watch out for: (1) /ultrareview must pass on packages/crypto before commit.
+(2) Always use /home/grit/code/restassured/api/.venv/bin/python3.12.
+(3) Shard C records have delivered_at=None — dashboard can show "awaiting
+delivery". (4) Stripe Connect real money flows blocked until Session 19.
+```
+
+**PRF caveat (post-session verification):** Firefox/macOS silently drops PRF
+output with no error (Bugzilla #1985777, unresolved June 2026). PBKDF2 fallback
+is the real production path for this platform. DakMaterial discriminated union
+is doing real work, not just defensive coding. Session 12 (heir access) must
+not assume PRF availability.
