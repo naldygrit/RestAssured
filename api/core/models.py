@@ -443,6 +443,7 @@ class Document(models.Model):
         PROPERTY = "property", "Bien immobilier"
         FINANCIAL = "financial", "Financier"
         INSURANCE = "insurance", "Assurance"
+        ASSURANCE_VIE = "assurance_vie", "Assurance-vie"
         LEGAL = "legal", "Acte juridique"
         PERSONAL = "personal", "Personnel"
         OTHER = "other", "Autre"
@@ -621,6 +622,17 @@ class AuditLog(models.Model):
         DEATH_DECLARED = "death_declared", "Décès déclaré"
         KEY_RECONSTRUCTED = "key_reconstructed", "Clé reconstruite"
         HEIR_ACCESS_GRANTED = "heir_access_granted", "Accès héritier accordé"
+        # Session 9 — key ceremony events
+        MEK_GENERATED = "mek_generated", "Clé maître générée"
+        SHARD_A_STORED = "shard_a_stored", "Shard A stocké (appareil)"
+        SHARD_B_ESCROWED = "shard_b_escrowed", "Shard B en dépôt (serveur)"
+        SHARD_C_TRANSMITTED = "shard_c_transmitted", "Shard C transmis (notaire)"
+        # Session 10 — notaire onboarding
+        NOTAIRE_REGISTERED = "notaire_registered", "Notaire inscrit"
+        NOTAIRE_ASSIGNED = "notaire_assigned", "Notaire assigné au coffre"
+        STRIPE_ONBOARDING_COMPLETE = "stripe_onboarding_complete", "Onboarding Stripe finalisé"
+        # Session 11 — MJPM onboarding
+        MJPM_REGISTERED = "mjpm_registered", "MJPM inscrit"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     vault = models.ForeignKey(

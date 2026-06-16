@@ -1,22 +1,132 @@
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+
+import stripe
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
 from django.conf import settings
+from django.db import transaction
+from django.http import Http404
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.flags import FLAGS, get_flag
-from core.models import Vault, VaultOwnership
-from core.permissions import IsFamilyUser
+from core.models import AuditLog, MJPMMeasure, MJPMOrganisation, NotairePartner, ShareEscrow, Vault, VaultOwnership
+from core.permissions import IsFamilyUser, IsActiveNotaire, IsActiveMJPM, IsMJPMPractitioner, IsNotaire
 from core.serializers import (
     BeneficiaryCreateSerializer,
     BeneficiaryDetailSerializer,
     CustomTokenObtainPairSerializer,
     MeSerializer,
+    MJPMDashboardMeasureSerializer,
+    MJPMRegisterSerializer,
+    NotaireDashboardVaultSerializer,
+    NotaireRegisterSerializer,
+    ShardCustodySerializer,
     VaultCreateSerializer,
 )
+
+
+# ---------------------------------------------------------------------------
+# Session 9 — Shard-at-rest encryption (PLACEHOLDER)
+#
+# Encrypted shards are stored on the local filesystem at SHARD_STORAGE_DIR.
+# REPLACE with KMS envelope encryption (AWS KMS / GCP Cloud KMS) before
+# Session 24 (security audit) or any production deployment.
+# ---------------------------------------------------------------------------
+
+def _derive_shard_key() -> bytes:
+    """Derive 32-byte AES-256 key from Django SECRET_KEY for shard at-rest encryption.
+
+    Uses PBKDF2-HMAC-SHA256 with a fixed info string for domain separation.
+    PLACEHOLDER — not production-grade. Must be replaced with KMS before launch.
+    """
+    return hashlib.pbkdf2_hmac(
+        "sha256",
+        settings.SECRET_KEY.encode("utf-8"),
+        b"restassured-shard-encryption-v1",
+        iterations=100_000,
+        dklen=32,
+    )
+
+
+def _encrypt_shard(shard_bytes: bytes) -> bytes:
+    """Encrypt shard with AES-256-GCM. Returns 12-byte nonce prepended to ciphertext."""
+    key = _derive_shard_key()
+    nonce = os.urandom(12)
+    ct = AESGCM(key).encrypt(nonce, shard_bytes, None)
+    return nonce + ct
+
+
+def _decrypt_shard(blob: bytes) -> bytes:
+    """Decrypt blob produced by _encrypt_shard. Raises cryptography.exceptions.InvalidTag on failure."""
+    key = _derive_shard_key()
+    nonce, ct = blob[:12], blob[12:]
+    return AESGCM(key).decrypt(nonce, ct, None)
+
+
+def _shard_path(shard_hash: str) -> Path:
+    storage = Path(settings.SHARD_STORAGE_DIR)
+    storage.mkdir(parents=True, exist_ok=True)
+    return storage / f"{shard_hash}.enc"
+
+
+def _store_shard(shard_hash: str, encrypted_blob: bytes) -> None:
+    _shard_path(shard_hash).write_bytes(encrypted_blob)
+
+
+def _load_shard(shard_hash: str) -> bytes | None:
+    path = _shard_path(shard_hash)
+    return path.read_bytes() if path.exists() else None
+
+
+# ---------------------------------------------------------------------------
+# Rate throttles — Session 9 key ceremony endpoints
+# ---------------------------------------------------------------------------
+
+class ShardCeremonyThrottle(UserRateThrottle):
+    scope = "shard_ceremony"
+
+
+class ShardReleaseThrottle(UserRateThrottle):
+    scope = "shard_release"
+
+
+# ---------------------------------------------------------------------------
+# Shared ownership helper — defence-in-depth
+# ---------------------------------------------------------------------------
+
+def get_owned_vault(request: Request, vault_id) -> Vault:
+    """
+    Defence-in-depth vault ownership check. Returns the vault if:
+      1. The vault exists (ORM lookup — get_queryset equivalent)
+      2. The requesting user has a VaultOwnership record (check_object_permissions equivalent)
+    Raises Http404 in both failure cases — never 403 — to avoid leaking existence.
+    """
+    try:
+        vault = Vault.objects.get(id=vault_id)
+    except Vault.DoesNotExist:
+        raise Http404
+    if not VaultOwnership.objects.filter(vault=vault, user=request.user).exists():
+        raise Http404
+    return vault
+
+
+def _get_client_ip(request: Request) -> str | None:
+    xff = request.META.get("HTTP_X_FORWARDED_FOR")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR")
 
 
 def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
@@ -149,40 +259,17 @@ class BeneficiaryListView(APIView):
     """
     GET  /api/v1/vaults/{vault_id}/beneficiaries/  — list beneficiaries with their conditions
     POST /api/v1/vaults/{vault_id}/beneficiaries/  — add a beneficiary + ConditionalPermission
-
-    Security:
-    - IsAuthenticated: JWT required.
-    - IsFamilyUser: only the family_user role.
-    - _get_vault() checks VaultOwnership so no user can reach another user's vault.
     """
 
     permission_classes = [IsAuthenticated, IsFamilyUser]
 
-    def _get_vault(self, request: Request, vault_id) -> Vault:
-        """
-        Defence-in-depth ownership check.
-        1. get_queryset equivalent: filter by VaultOwnership for request.user.
-        2. Raises Http404 if vault not found or not owned, which DRF converts to 404.
-        """
-        from django.http import Http404
-
-        try:
-            vault = Vault.objects.get(id=vault_id)
-        except Vault.DoesNotExist:
-            raise Http404
-
-        # check_object_permissions equivalent: user must be an owner
-        if not VaultOwnership.objects.filter(vault=vault, user=request.user).exists():
-            raise Http404
-        return vault
-
     def get(self, request: Request, vault_id) -> Response:
-        vault = self._get_vault(request, vault_id)
+        vault = get_owned_vault(request, vault_id)
         beneficiaries = vault.beneficiaries.prefetch_related("permissions").all()
         return Response(BeneficiaryDetailSerializer(beneficiaries, many=True).data)
 
     def post(self, request: Request, vault_id) -> Response:
-        vault = self._get_vault(request, vault_id)
+        vault = get_owned_vault(request, vault_id)
         serializer = BeneficiaryCreateSerializer(
             data=request.data,
             context={"request": request, "vault": vault},
@@ -192,6 +279,190 @@ class BeneficiaryListView(APIView):
         return Response(
             BeneficiaryDetailSerializer(beneficiary).data,
             status=status.HTTP_201_CREATED,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 9 — Shamir shard endpoints
+# ---------------------------------------------------------------------------
+
+class ShardBCustodyView(APIView):
+    """
+    POST /api/v1/vaults/{vault_id}/shards/B/
+
+    Accepts Shard B from the browser key ceremony. Verifies hash, encrypts the
+    shard at rest (PLACEHOLDER: filesystem + SECRET_KEY derivation), records the
+    SHA-256 hash in ShareEscrow.
+
+    Security:
+    - IsAuthenticated + IsFamilyUser: only the vault owner
+    - get_owned_vault: ownership check → 404 for non-owners
+    - ShardCeremonyThrottle: 5 POST/hour/user
+    - AuditLog: SHARD_B_ESCROWED on every success
+    - shard_hash is the only metadata logged — never the shard content
+    """
+
+    permission_classes = [IsAuthenticated, IsFamilyUser]
+    throttle_classes = [ShardCeremonyThrottle]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = get_owned_vault(request, vault_id)
+
+        if ShareEscrow.objects.filter(
+            vault=vault, shard_holder=ShareEscrow.ShardHolder.RESTASSURED
+        ).exists():
+            return Response(
+                {"detail": "Shard B already escrowed for this vault."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        serializer = ShardCustodySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        shard_hash: str = serializer.validated_data["shard_hash"]
+        shard_bytes: bytes = serializer.validated_data["_shard_bytes"]
+
+        encrypted = _encrypt_shard(shard_bytes)
+        _store_shard(shard_hash, encrypted)
+
+        from django.db import transaction
+        with transaction.atomic():
+            ShareEscrow.objects.create(
+                vault=vault,
+                shard_holder=ShareEscrow.ShardHolder.RESTASSURED,
+                shard_hash=shard_hash,
+                delivered_at=timezone.now(),
+                delivery_method="server_escrow_placeholder",
+            )
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.SHARD_B_ESCROWED,
+                metadata={"shard_hash": shard_hash},
+                ip_address=_get_client_ip(request),
+            )
+
+        return Response(
+            {"shard_hash": shard_hash, "status": "escrowed"},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ShardCCustodyView(APIView):
+    """
+    POST /api/v1/vaults/{vault_id}/shards/C/
+
+    Records Shard C (destined for the notaire étude). Stores encrypted shard
+    in the same placeholder as Shard B. delivery_method='pending_notaire_push'
+    documents that actual push to the notaire is deferred to Session 13.
+
+    Security: same as ShardBCustodyView.
+    """
+
+    permission_classes = [IsAuthenticated, IsFamilyUser]
+    throttle_classes = [ShardCeremonyThrottle]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = get_owned_vault(request, vault_id)
+
+        if ShareEscrow.objects.filter(
+            vault=vault, shard_holder=ShareEscrow.ShardHolder.NOTAIRE
+        ).exists():
+            return Response(
+                {"detail": "Shard C already recorded for this vault."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        serializer = ShardCustodySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        shard_hash: str = serializer.validated_data["shard_hash"]
+        shard_bytes: bytes = serializer.validated_data["_shard_bytes"]
+
+        encrypted = _encrypt_shard(shard_bytes)
+        _store_shard(shard_hash, encrypted)
+
+        from django.db import transaction
+        with transaction.atomic():
+            ShareEscrow.objects.create(
+                vault=vault,
+                shard_holder=ShareEscrow.ShardHolder.NOTAIRE,
+                shard_hash=shard_hash,
+                delivered_at=None,  # not yet pushed to notaire — Session 13
+                delivery_method="pending_notaire_push",
+            )
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.SHARD_C_TRANSMITTED,
+                metadata={"shard_hash": shard_hash, "delivery_method": "pending_notaire_push"},
+                ip_address=_get_client_ip(request),
+            )
+
+        return Response(
+            {"shard_hash": shard_hash, "status": "pending_notaire_push"},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ShardBReleaseView(APIView):
+    """
+    POST /api/v1/vaults/{vault_id}/shards/B/release/
+
+    Releases Shard B to an authenticated notaire who is the assigned partner for
+    this vault. Used in the post-mortem key reconstruction flow (Session 12).
+
+    Security:
+    - IsAuthenticated + IsNotaire: only notaire role
+    - vault.notaire == request.user.notaire_profile: notaire must be assigned to this vault
+    - Returns 404 for any failure — avoids leaking which vaults exist
+    - ShardReleaseThrottle: 3 POST/hour/user
+    - AuditLog: KEY_RECONSTRUCTED on every release
+    """
+
+    permission_classes = [IsAuthenticated, IsNotaire]
+    throttle_classes = [ShardReleaseThrottle]
+
+    def post(self, request: Request, vault_id) -> Response:
+        try:
+            vault = Vault.objects.get(id=vault_id)
+        except Vault.DoesNotExist:
+            raise Http404
+
+        notaire_profile = getattr(request.user, "notaire_profile", None)
+        if notaire_profile is None or vault.notaire_id != notaire_profile.pk:
+            raise Http404
+
+        try:
+            escrow = ShareEscrow.objects.get(
+                vault=vault, shard_holder=ShareEscrow.ShardHolder.RESTASSURED
+            )
+        except ShareEscrow.DoesNotExist:
+            return Response(
+                {"detail": "No escrowed Shard B for this vault."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        blob = _load_shard(escrow.shard_hash)
+        if blob is None:
+            return Response(
+                {"detail": "Shard B not found in storage."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        shard_bytes = _decrypt_shard(blob)
+
+        AuditLog.objects.create(
+            vault=vault,
+            actor=request.user,
+            action=AuditLog.Action.KEY_RECONSTRUCTED,
+            metadata={"released_by": str(request.user.id), "shard": "B"},
+            ip_address=_get_client_ip(request),
+        )
+
+        return Response(
+            {"shard_b64": base64.b64encode(shard_bytes).decode()},
+            status=status.HTTP_200_OK,
         )
 
 
@@ -216,5 +487,416 @@ class FeatureFlagsView(APIView):
                 FLAGS.LEMONWAY_LIVE_ESCROW: get_flag(FLAGS.LEMONWAY_LIVE_ESCROW),
                 FLAGS.FRANCE_CONNECT_KYC: get_flag(FLAGS.FRANCE_CONNECT_KYC),
                 FLAGS.MEMORY_CAPSULE_SKU: get_flag(FLAGS.MEMORY_CAPSULE_SKU),
+            }
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 10 — Notaire registration throttle
+# ---------------------------------------------------------------------------
+
+class NotaireRegisterThrottle(UserRateThrottle):
+    scope = "notaire_register"
+
+
+class StripeSessionThrottle(UserRateThrottle):
+    scope = "stripe_session"
+
+
+# ---------------------------------------------------------------------------
+# Session 10 — Stripe helpers (keys read at call time, never at module load)
+# ---------------------------------------------------------------------------
+
+def _stripe_secret_key() -> str:
+    key = os.environ.get("STRIPE_SECRET_KEY", "")
+    if not key:
+        raise RuntimeError("STRIPE_SECRET_KEY environment variable is not set.")
+    return key
+
+
+def _stripe_webhook_secret() -> str:
+    secret = os.environ.get("STRIPE_CONNECT_WEBHOOK_SECRET", "")
+    if not secret:
+        raise RuntimeError("STRIPE_CONNECT_WEBHOOK_SECRET environment variable is not set.")
+    return secret
+
+
+def _stripe_publishable_key() -> str:
+    key = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
+    if not key:
+        raise RuntimeError("STRIPE_PUBLISHABLE_KEY environment variable is not set.")
+    return key
+
+
+# ---------------------------------------------------------------------------
+# Session 10 — Notaire registration
+# ---------------------------------------------------------------------------
+
+class NotaireRegisterView(APIView):
+    """
+    POST /api/v1/notaires/register/
+
+    Creates a NotairePartner record for the authenticated user and sets
+    UserProfile.role = 'notaire'. Returns notaire_id and is_active_partner.
+
+    Security:
+    - IsAuthenticated: JWT required.
+    - NotaireRegisterThrottle: 10 POST/hour/user.
+    - stripe_connect_account_id is NEVER returned.
+    - AuditLog: NOTAIRE_REGISTERED on every success.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [NotaireRegisterThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = NotaireRegisterSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        notaire: NotairePartner = serializer.save()
+        return Response(
+            {"notaire_id": str(notaire.id), "is_active_partner": notaire.is_active_partner},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 10 — Stripe Connect account creation (Accounts v2)
+# ---------------------------------------------------------------------------
+
+class StripeAccountView(APIView):
+    """
+    POST /api/v1/notaires/stripe/account/
+
+    Creates a Stripe Connect account with controller.dashboard.type = "none"
+    (Accounts v2, embedded components only). Stores the account_id on
+    NotairePartner. Returns only is_active_partner — never the account ID.
+
+    Security:
+    - IsAuthenticated + IsNotaire: notaire role only.
+    - stripe_connect_account_id NEVER returned in any response.
+    - Idempotent: returns 200 if account already created.
+    """
+
+    permission_classes = [IsAuthenticated, IsNotaire]
+
+    def post(self, request: Request) -> Response:
+        notaire: NotairePartner = request.user.notaire_profile
+
+        if notaire.stripe_connect_account_id:
+            return Response(
+                {"is_active_partner": notaire.is_active_partner},
+                status=status.HTTP_200_OK,
+            )
+
+        stripe.api_key = _stripe_secret_key()
+        account = stripe.Account.create(
+            controller={
+                "dashboard": {"type": "none"},
+                "fees": {"payer": "application"},
+                "losses": {"payments": "application"},
+                "requirement_collection": "stripe",
+                "stripe_dashboard": {"type": "none"},
+            },
+            country="FR",
+            email=request.user.email,
+        )
+
+        notaire.stripe_connect_account_id = account["id"]
+        notaire.save(update_fields=["stripe_connect_account_id"])
+
+        return Response(
+            {"is_active_partner": notaire.is_active_partner},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 10 — Stripe AccountSession (client_secret for embedded components)
+# ---------------------------------------------------------------------------
+
+class StripeSessionView(APIView):
+    """
+    POST /api/v1/notaires/stripe/session/
+
+    Creates a Stripe AccountSession and returns the client_secret to the
+    browser. The browser passes this to loadConnectAndInitialize() in
+    @stripe/connect-js. AccountSessions are single-use and short-lived;
+    they are never stored.
+
+    Security:
+    - IsAuthenticated + IsNotaire: notaire role only.
+    - StripeSessionThrottle: 20 POST/hour/user.
+    - Returns client_secret only — no account ID or internal data.
+    """
+
+    permission_classes = [IsAuthenticated, IsNotaire]
+    throttle_classes = [StripeSessionThrottle]
+
+    def post(self, request: Request) -> Response:
+        notaire: NotairePartner = request.user.notaire_profile
+
+        if not notaire.stripe_connect_account_id:
+            return Response(
+                {"detail": "Stripe account not yet created. POST /api/v1/notaires/stripe/account/ first."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        stripe.api_key = _stripe_secret_key()
+        session = stripe.AccountSession.create(
+            account=notaire.stripe_connect_account_id,
+            components={
+                "account_onboarding": {"enabled": True},
+            },
+        )
+
+        return Response({"client_secret": session["client_secret"]}, status=status.HTTP_200_OK)
+
+
+# ---------------------------------------------------------------------------
+# Session 10 — Stripe Connect webhook (v1.account.updated, platform scope)
+# ---------------------------------------------------------------------------
+
+class StripeWebhookView(APIView):
+    """
+    POST /api/v1/notaires/stripe/webhook/
+
+    Receives Stripe Connect platform webhook events. Handles v1.account.updated
+    to flip NotairePartner.is_active_partner = True when onboarding is complete.
+
+    Decision (Opus, 2026-06-16): v1.account.updated on a Connect platform
+    webhook (connect=True endpoint) is the correct event for connected account
+    state changes. v2.core.account.updated fires for the platform's own account,
+    not connected accounts.
+
+    Completion signal: charges_enabled AND details_submitted AND
+    requirements.currently_due == []. Handler is idempotent — the event fires
+    many times during onboarding; we only flip True→False on deactivation too.
+
+    Security:
+    - No authentication (Stripe calls this endpoint directly).
+    - stripe.Webhook.construct_event verifies HMAC-SHA256 signature before
+      ANY processing. Returns 400 immediately if signature is invalid.
+    - event.get('account') identifies the connected account; events without
+      this field are platform-level and are silently ignored.
+    """
+
+    permission_classes = []
+    authentication_classes = []
+
+    def post(self, request: Request) -> Response:
+        payload = request.body
+        sig_header = request.META.get("HTTP_STRIPE_SIGNATURE", "")
+
+        try:
+            stripe.api_key = _stripe_secret_key()
+            event = stripe.Webhook.construct_event(
+                payload, sig_header, _stripe_webhook_secret()
+            )
+        except ValueError:
+            return Response({"detail": "Invalid payload."}, status=status.HTTP_400_BAD_REQUEST)
+        except stripe.error.SignatureVerificationError:
+            return Response({"detail": "Invalid signature."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if event["type"] != "account.updated":
+            return Response(status=status.HTTP_200_OK)
+
+        connected_account_id = event.get("account")
+        if not connected_account_id:
+            return Response(status=status.HTTP_200_OK)
+
+        account = event["data"]["object"]
+        charges_enabled = account.get("charges_enabled", False)
+        details_submitted = account.get("details_submitted", False)
+        currently_due = account.get("requirements", {}).get("currently_due", [])
+        should_be_active = charges_enabled and details_submitted and len(currently_due) == 0
+
+        try:
+            notaire = NotairePartner.objects.get(stripe_connect_account_id=connected_account_id)
+        except NotairePartner.DoesNotExist:
+            return Response(status=status.HTTP_200_OK)
+
+        was_active = notaire.is_active_partner
+        if should_be_active != was_active:
+            notaire.is_active_partner = should_be_active
+            notaire.save(update_fields=["is_active_partner"])
+
+            if should_be_active:
+                AuditLog.objects.create(
+                    vault=None,
+                    actor=notaire.user,
+                    action=AuditLog.Action.STRIPE_ONBOARDING_COMPLETE,
+                    metadata={"stripe_account": connected_account_id},
+                    ip_address=_get_client_ip(request),
+                )
+
+        return Response(status=status.HTTP_200_OK)
+
+
+# ---------------------------------------------------------------------------
+# Session 10 — Vault assignment (notaire assigns themselves to a vault)
+# ---------------------------------------------------------------------------
+
+def _get_notaire_vault(vault_id) -> Vault:
+    """
+    ORM lookup for vault assignment. Returns the vault if it exists.
+    Raises Http404 if not found — never 403 — to avoid leaking existence.
+    """
+    try:
+        return Vault.objects.get(id=vault_id)
+    except Vault.DoesNotExist:
+        raise Http404
+
+
+class VaultAssignNotaireView(APIView):
+    """
+    POST /api/v1/notaires/vaults/{vault_id}/assign/
+
+    Assigns the authenticated notaire as the vault's notaire. The notaire
+    must be is_active_partner=True (IsActiveNotaire permission). Returns 409
+    if the vault already has a different notaire assigned.
+
+    Security:
+    - IsAuthenticated + IsActiveNotaire: must be active notaire.
+    - ORM lookup → 404 for non-existent vaults (never 403).
+    - 409 with structured error body if vault.notaire is already set.
+    - AuditLog: NOTAIRE_ASSIGNED on every success.
+    """
+
+    permission_classes = [IsAuthenticated, IsActiveNotaire]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = _get_notaire_vault(vault_id)
+        notaire: NotairePartner = request.user.notaire_profile
+
+        if vault.notaire_id is not None:
+            return Response(
+                {
+                    "error": "vault_already_assigned",
+                    "detail": "This vault already has an assigned notaire. Contact support to initiate a notaire transfer.",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        with transaction.atomic():
+            vault.notaire = notaire
+            vault.save(update_fields=["notaire"])
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.NOTAIRE_ASSIGNED,
+                metadata={"notaire_id": str(notaire.id), "etude_name": notaire.etude_name},
+                ip_address=_get_client_ip(request),
+            )
+
+        return Response(
+            {"vault_id": str(vault.id), "vault_type": vault.vault_type, "notaire_id": str(notaire.id)},
+            status=status.HTTP_200_OK,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 10 — Notaire dashboard data
+# ---------------------------------------------------------------------------
+
+class NotaireDashboardView(APIView):
+    """
+    GET /api/v1/notaires/dashboard/
+
+    Returns the vault list for the authenticated notaire (vaults where
+    Vault.notaire = current notaire). Includes per-vault family_complexity,
+    document completeness_flag, and Shard C pending status.
+
+    Security:
+    - IsAuthenticated + IsNotaire: notaire role only.
+    - Queryset scoped strictly to notaire.vaults — no cross-notaire leakage.
+    """
+
+    permission_classes = [IsAuthenticated, IsNotaire]
+
+    def get(self, request: Request) -> Response:
+        notaire: NotairePartner = request.user.notaire_profile
+        vaults = (
+            notaire.vaults
+            .prefetch_related("beneficiaries", "documents", "share_escrows")
+            .order_by("-created_at")
+        )
+        serializer = NotaireDashboardVaultSerializer(vaults, many=True)
+        return Response(
+            {
+                "notaire_id": str(notaire.id),
+                "is_active_partner": notaire.is_active_partner,
+                "vaults": serializer.data,
+            }
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 11 — MJPM dashboard
+# ---------------------------------------------------------------------------
+
+class MJPMRegisterThrottle(UserRateThrottle):
+    scope = "mjpm_register"
+
+
+class MJPMRegisterView(APIView):
+    """
+    POST /api/v1/mjpm/register/
+
+    Creates an MJPMOrganisation for the authenticated user, sets their role to
+    MJPM_PRACTITIONER, and emits an MJPM_REGISTERED audit log. Registration sets
+    is_active=False — an admin activates the organisation before the dashboard
+    shows live ward data.
+
+    Security:
+    - IsAuthenticated: must be logged in.
+    - Throttled: 10/hour per user to prevent registration spam.
+    - Idempotent-safe: duplicate registration returns 400.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [MJPMRegisterThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = MJPMRegisterSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        org: MJPMOrganisation = serializer.save()
+        return Response(
+            {"org_id": str(org.id), "org_name": org.name, "is_active": org.is_active},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class MJPMDashboardView(APIView):
+    """
+    GET /api/v1/mjpm/dashboard/
+
+    Returns the MJPM organisation info and all ward measures for the
+    authenticated MJPM practitioner.
+
+    Security:
+    - IsAuthenticated + IsMJPMPractitioner: role gate only (not is_active).
+      Dashboard shows is_active_org=False to prompt the user to await admin
+      activation — analogous to the notaire dashboard showing Stripe onboarding.
+    - Queryset scoped to user.mjpm_organisation — no cross-org leakage.
+    """
+
+    permission_classes = [IsAuthenticated, IsMJPMPractitioner]
+
+    def get(self, request: Request) -> Response:
+        org: MJPMOrganisation = request.user.mjpm_organisation
+        measures = (
+            org.measures
+            .select_related("vault", "vault__owner")
+            .order_by("-created_at")
+        )
+        active_count = measures.filter(status=MJPMMeasure.MeasureStatus.ACTIVE).count()
+        serializer = MJPMDashboardMeasureSerializer(measures, many=True)
+        return Response(
+            {
+                "org_id": str(org.id),
+                "org_name": org.name,
+                "is_active_org": org.is_active,
+                "total_active_wards": active_count,
+                "measures": serializer.data,
             }
         )

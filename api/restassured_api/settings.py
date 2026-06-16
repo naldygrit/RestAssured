@@ -125,6 +125,16 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_RATES": {
+        # Session 9: key ceremony endpoints — key ceremonies are rare, seal releases rarer
+        "shard_ceremony": "5/hour",
+        "shard_release": "3/hour",
+        # Session 10: notaire registration and Stripe session creation
+        "notaire_register": "10/hour",
+        "stripe_session": "20/hour",
+        # Session 11: MJPM organisation registration
+        "mjpm_register": "10/hour",
+    },
 }
 
 # ---------------------------------------------------------------------------
@@ -185,3 +195,22 @@ CORS_ALLOW_CREDENTIALS = True
 # See core/flags.py for flag definitions and activation conditions.
 # ---------------------------------------------------------------------------
 OPENFEATURE_PROVIDER = "in_memory"
+
+# ---------------------------------------------------------------------------
+# Session 9 — Shamir shard storage
+# PLACEHOLDER: encrypted shards are stored on the local filesystem.
+# Replace with KMS envelope encryption (AWS KMS / GCP Cloud KMS) before
+# Session 24 (security audit) or any production deployment.
+# ---------------------------------------------------------------------------
+SHARD_STORAGE_DIR = os.environ.get("SHARD_STORAGE_DIR", str(BASE_DIR / "dev-shards"))
+
+# ---------------------------------------------------------------------------
+# Session 10 — Stripe Connect Accounts v2
+# Keys are read at call time in api_views.py — never accessed at module load.
+# Provide STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, and
+# STRIPE_CONNECT_WEBHOOK_SECRET in the environment (or .env for dev).
+# stripe_connect_account_id is NEVER returned in any API response.
+# ---------------------------------------------------------------------------
+# (No settings assignment here — views read os.environ at call time to ensure
+# the server fails at the first relevant request, not at startup, which is
+# appropriate for optional-in-dev credentials.)
