@@ -103,6 +103,103 @@ export function derive(
 }
 
 // ---------------------------------------------------------------------------
+// SHA-256 (WebCrypto)
+// ---------------------------------------------------------------------------
+
+/**
+ * Compute SHA-256 of data using WebCrypto.
+ * Used to compute shard_hash for ShareEscrow integrity verification.
+ * Returns 32 bytes (hex-encode for the 64-char shard_hash field).
+ */
+export async function sha256(data: Uint8Array): Promise<Uint8Array> {
+  const buffer = await crypto.subtle.digest('SHA-256', toArrayBuffer(data));
+  return new Uint8Array(buffer);
+}
+
+// ---------------------------------------------------------------------------
+// HKDF-SHA-256 (WebCrypto)
+// ---------------------------------------------------------------------------
+
+/**
+ * Derive key material using HKDF-SHA-256 (RFC 5869).
+ *
+ * Use when the input key material (ikm) is already high-entropy
+ * (e.g. WebAuthn PRF output, uniformly random bytes). Do NOT use for
+ * passwords — use derive() (Argon2id) for low-entropy inputs.
+ *
+ * @param ikm    Input key material — must be high-entropy
+ * @param salt   Random or fixed context salt; may be empty for PRF output
+ * @param info   Context string — binds the derived key to a specific purpose (domain separation)
+ * @param length Output length in bytes (default: 32)
+ */
+export async function hkdf(
+  ikm: Uint8Array,
+  salt: Uint8Array,
+  info: string,
+  length = 32,
+): Promise<Uint8Array> {
+  if (!Number.isInteger(length) || length < 1 || length > 8160) {
+    throw new RangeError(
+      `hkdf: length must be an integer between 1 and 8160, got ${length}`,
+    );
+  }
+  const baseKey = await crypto.subtle.importKey(
+    'raw',
+    toArrayBuffer(ikm),
+    { name: 'HKDF' },
+    false,
+    ['deriveBits'],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt: toArrayBuffer(salt),
+      info: new TextEncoder().encode(info),
+    },
+    baseKey,
+    length * 8,
+  );
+  return new Uint8Array(bits);
+}
+
+// ---------------------------------------------------------------------------
+// DAK derivation — WebAuthn PRF path
+// ---------------------------------------------------------------------------
+
+/**
+ * Derive a Data Access Key (DAK) from a WebAuthn PRF output using HKDF-SHA-256.
+ *
+ * PRF output is 32 bytes of high-entropy key material bound to the passkey
+ * credential. HKDF provides domain separation and produces the exact 32-byte
+ * output needed for AES-256-GCM key import.
+ *
+ * IMPORTANT: Do NOT use the raw PRF output directly as an AES key. HKDF
+ * domain separation via info="restassured-dak-v1" prevents key reuse across
+ * different purposes derived from the same credential.
+ *
+ * @param prfOutput  32-byte PRF output from credential.getClientExtensionResults().prf.results.first
+ */
+export async function deriveDakFromPrf(prfOutput: Uint8Array): Promise<Uint8Array> {
+  if (prfOutput.length !== 32) throw new RangeError('PRF output must be exactly 32 bytes');
+  if (prfOutput.every(b => b === 0)) {
+    throw new RangeError(
+      'deriveDakFromPrf: PRF output is all zeros — authenticator may have returned a soft failure instead of real key material',
+    );
+  }
+  return hkdf(
+    prfOutput,
+    // Salt: 32 zero bytes per RFC 5869 §2.2 — empty salt is NOT
+    // equivalent to zero-filled salt on Safari ≤ 15.3 (DataError).
+    // RFC default (HashLen zeros) only applies when salt is omitted,
+    // not when an explicit zero-length buffer is passed.
+    new Uint8Array(32),
+    'restassured-dak-v1',
+    32,
+  );
+}
+
+// ---------------------------------------------------------------------------
 // AES-256-GCM Envelope Encryption (WebCrypto)
 // ---------------------------------------------------------------------------
 

@@ -869,3 +869,110 @@ output with no error (Bugzilla #1985777, unresolved June 2026). PBKDF2 fallback
 is the real production path for this platform. DakMaterial discriminated union
 is doing real work, not just defensive coding. Session 12 (heir access) must
 not assume PRF availability.
+
+---
+
+## /ultrareview gate — packages/crypto/src/index.ts (2026-06-16)
+
+**Scope:** Three Session 9 exports: `sha256`, `hkdf`, `deriveDakFromPrf`.
+**Method:** Local max-effort review (9 finder angles × up to 8 candidates, verify pass, gap sweep).
+**Verdict: BLOCKED — 2 confirmed bugs require fixes before commit.**
+
+### CONFIRMED bugs (must fix before commit)
+
+**[C-1] Empty HKDF salt interop — line 182** _(HIGH)_
+`deriveDakFromPrf` passes `new Uint8Array(0)` as the HKDF salt. Safari ≤ 15.3
+and Firefox/macOS ≤ 111 throw `DataError` when given a zero-length ArrayBuffer
+as HKDF salt. RFC 5869 §2.2 says a *missing* salt is replaced with HashLen zeros
+— it does not say a zero-length explicit buffer is equivalent. Chrome/Node
+(BoringSSL) silently promote the zero-length buffer to 32 zero-bytes (matching
+RFC intent); Safari/WebKit reject it outright. DAK derivation silently fails for
+a non-trivial Safari user segment.
+**Fix:** Replace `new Uint8Array(0)` with `new Uint8Array(32)` (32 explicit zero
+bytes). RFC-compliant and universally accepted.
+
+**[C-2] RFC 5869 §2.2 comment is wrong — line 182** _(HIGH, same line)_
+Comment reads "empty salt is RFC 5869 compliant". This is false for an explicit
+zero-length buffer — the RFC's HashLen-zeros default applies only when salt is
+*omitted*. Any cross-platform HKDF reimplementation applying the RFC default will
+derive a different PRK than this code produces (where the "salt" sent to
+HMAC-SHA-256 is an empty key, not a 32-byte zero key — different HMAC outputs).
+This breaks cross-platform DAK determinism. **Fixed by [C-1] fix + updated comment.**
+
+**[C-3] `hkdf()` length parameter unguarded — line 156** _(MEDIUM)_
+No validation for `length < 1`, non-integer, or `length > 8160` (HKDF-SHA-256
+max per RFC 5869 §2.3 is 255 × 32 = 8160 bytes). `length=0` silently returns a
+zero-byte Uint8Array on some engines; non-integer produces an opaque
+`OperationError` from WebCrypto with no stack trace pointing to the call site;
+`length > 8160` throws `DataError`. All should be caught at the function boundary.
+**Fix:** Add `if (!Number.isInteger(length) || length < 1 || length > 8160) throw new RangeError(...)` before `importKey`.
+
+**[C-4] No KAT against NIST FIPS 180-4 vector in sha256 tests** _(MEDIUM)_
+The test suite checks output is 64 hex chars matching `/^[0-9a-f]{64}$/` but
+never asserts a known-answer value. A misconfigured digest algorithm (wrong
+algorithm string, polyfill bug) passes all tests. `sha256` is the sole mechanism
+computing `shard_hash` for ShareEscrow integrity — a single NIST vector is the
+minimum bar.
+**Fix:** Add `expect(toHex(await sha256(new TextEncoder().encode('test')))).toBe('9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08')`.
+
+**[C-5] HKDF tests use empty salt without skip annotation** _(MEDIUM)_
+Tests at lines ~176 and ~183 exercise `hkdf` with `new Uint8Array(0)` as salt —
+the exact path rejected by Safari ≤ 15.3. Tests pass in Node and Chrome/Firefox,
+giving false green CI confidence while masking a real Safari regression. No
+`@vitest-environment browser` config targets Safari.
+**Fix:** Update those two tests to use `new Uint8Array(32)` (consistent with [C-1] fix).
+
+### PLAUSIBLE findings (address now or log as known debt)
+
+**[P-1] All-zeros PRF output not guarded — line 178** _(MEDIUM)_
+A failing soft authenticator returning `new Uint8Array(32)` (all zeros) passes
+the `length === 32` check and produces a deterministic, publicly-known DAK (HKDF
+of zeros with fixed salt and fixed info). Should add:
+`if (prfOutput.every(b => b === 0)) throw new RangeError('PRF output is all zeros — authenticator error')`.
+
+**[P-2] `hkdf()` zero-length IKM silently succeeds — line 141** _(LOW-MEDIUM)_
+`importKey` accepts a 0-byte raw key for HKDF; `deriveBits` runs with zero
+entropy. No analogous guard to `split()`'s `threshold < 2` check. Direct callers
+of `hkdf()` (not `deriveDakFromPrf`) have no protection.
+
+**[P-3] `sha256()` accepts empty input → well-known constant hash — line 114** _(LOW)_
+`sha256(new Uint8Array(0))` returns `e3b0c44298fc1c…` (publicly known). If stored
+as `shard_hash` in `ShareEscrow`, provides no integrity. A guard surfacing this
+as a callsite error is cheap insurance.
+
+**[P-4] WebAuthn PRF returns `ArrayBuffer`, ceremony.ts expects `Uint8Array`** _(LOW)_
+`credential.getClientExtensionResults().prf.results.first` is `ArrayBuffer` per
+the WebAuthn spec. Session 9's `ceremony.ts` wraps it correctly today, but
+`deriveDakFromPrf`'s `prfOutput.length` check would silently fail if a future
+caller passes the raw `ArrayBuffer` (`.length` is `undefined` → `RangeError`).
+Document the wrapping requirement at the function boundary.
+
+### Low / design notes
+
+- **[L-1] sha256 for shard_hash lacks domain separation:** No HMAC, no prefix. Fine
+  for Sessions 1–10 (no known exploit path) but growing design debt. Consider
+  `HMAC-SHA-256(server_secret, shard_bytes)` before Session 14 when Arweave adds
+  more content-addressed data flows.
+- **[L-2] No secure-context guard for `crypto.subtle`:** Unhelpful `TypeError` on
+  insecure origins. Consider module-level assertion.
+- **[L-3] `info` accepts empty string:** No domain separation if `info = ""`. Add
+  `if (!info)` guard for API hygiene.
+- **[L-4] No subarray (byteOffset > 0) test:** `toArrayBuffer` handles it correctly
+  but correctness is unverified by any test case.
+
+### Decision
+
+Must fix [C-1] through [C-5] before merging Session 9/10 commits. [P-1] fix
+recommended (1 line). [P-2], [P-3] can be addressed now or tracked as Session
+9 debt. [P-4] is a comment/doc fix. [L-1] through [L-4] deferred to Session
+14 or later.
+
+### Resolution — /ultrareview RESOLVED (2026-06-16)
+
+Four fixes applied:
+- **[C-1/C-2]** `new Uint8Array(0)` → `new Uint8Array(32)` in `deriveDakFromPrf`; comment updated to document Safari ≤ 15.3 incompatibility and correct RFC 5869 §2.2 semantics.
+- **[C-3]** `hkdf()` length guard added: `!Number.isInteger(length) || length < 1 || length > 8160` → `RangeError`.
+- **[P-1]** All-zeros PRF output guard added to `deriveDakFromPrf`.
+- **[C-4/C-5]** NIST FIPS 180-4 known-answer test added for `sha256`; two empty-salt hkdf tests updated to `new Uint8Array(32)`.
+
+30/30 tests pass. TypeScript typecheck clean. `packages/crypto` committed.
