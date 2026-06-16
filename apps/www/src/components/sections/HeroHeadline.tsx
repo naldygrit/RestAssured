@@ -1,13 +1,7 @@
 "use client";
 import { motion, useReducedMotion } from "motion/react";
 
-interface HeroHeadlineProps {
-  line1: string;
-  name: string;
-  line3: string;
-}
-
-export function HeroHeadline({ line1, name, line3 }: HeroHeadlineProps) {
+export function HeroHeadline() {
   const reducedMotion = useReducedMotion();
 
   if (reducedMotion) {
@@ -15,10 +9,11 @@ export function HeroHeadline({ line1, name, line3 }: HeroHeadlineProps) {
       <h1
         className="mb-4 text-4xl font-medium leading-none sm:text-5xl lg:text-6xl"
         style={{ fontFamily: "var(--font-playfair), Georgia, serif", lineHeight: "1.12" }}
+        suppressHydrationWarning
       >
-        <span style={{ color: "#e8d9b0" }}>{line1}</span><br />
-        <span style={{ color: "#c4a050", fontStyle: "italic" }}>{name}</span><br />
-        <span style={{ color: "#e8d9b0" }}>{line3}</span>
+        <span style={{ color: "#e8d9b0" }}>Transmettez à</span><br />
+        <span style={{ color: "#c4a050", fontStyle: "italic" }}>Loulou.</span><br />
+        <span style={{ color: "#e8d9b0" }}>Il est temps.</span>
       </h1>
     );
   }
@@ -29,11 +24,12 @@ export function HeroHeadline({ line1, name, line3 }: HeroHeadlineProps) {
       style={{ fontFamily: "var(--font-playfair), Georgia, serif", lineHeight: "1.12" }}
       initial={{ opacity: 0, y: 24, filter: "blur(8px)" }}
       animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      transition={{ duration: 0.7, ease: [0.23, 1, 0.32, 1], delay: 0.1 }}
+      transition={{ type: "spring", stiffness: 55, damping: 18, delay: 0.1 }}
+      suppressHydrationWarning
     >
-      <span style={{ color: "#e8d9b0" }}>{line1}</span><br />
-      <span style={{ color: "#c4a050", fontStyle: "italic" }}>{name}</span><br />
-      <span style={{ color: "#e8d9b0" }}>{line3}</span>
+      <span style={{ color: "#e8d9b0" }}>Transmettez à</span><br />
+      <span style={{ color: "#c4a050", fontStyle: "italic" }}>Loulou.</span><br />
+      <span style={{ color: "#e8d9b0" }}>Il est temps.</span>
     </motion.h1>
   );
 }

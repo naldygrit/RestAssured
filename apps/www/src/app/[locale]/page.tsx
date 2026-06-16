@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { setRequestLocale, getTranslations } from "next-intl/server";
+import { setRequestLocale } from "next-intl/server";
 import { HeroHeadline }      from "@/components/sections/HeroHeadline";
 import { HowItWorksCards }   from "@/components/sections/HowItWorksCards";
 import { TimelineSection }   from "@/components/sections/TimelineSection";
@@ -7,20 +7,95 @@ import { VaultCardsSection } from "@/components/sections/VaultCardsSection";
 import { HeartbeatSection }  from "@/components/sections/HeartbeatSection";
 import { FaqAccordion }      from "@/components/sections/FaqAccordion";
 import { FadeUp }            from "@/components/motion/FadeUp";
-import { Link }              from "@/i18n/navigation";
-import Image                 from "next/image";
-
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  const { locale } = await params;
-  return locale === "en"
-    ? { title: "RestAssured | Smart Legacy Vault", description: "Protect what you have built. Create your online legacy vault, anchored in the French notarial system." }
-    : { title: "RestAssured | Coffre-fort testamentaire intelligent", description: "Protégez ce que vous avez construit. Créez votre coffre-fort testamentaire en ligne, ancré dans le notariat français." };
-}
-
+export const metadata: Metadata = {
+  title: "RestAssured | Coffre-fort testamentaire intelligent",
+  description:
+    "Protégez ce que vous avez construit. Créez votre coffre-fort testamentaire en ligne, ancré dans le notariat français.",
+};
+const VAULT_TYPES = [
+  {
+    tier:        "Individuel(s)",
+    name:        "solo",
+    hideName:    true,
+    cta: "Préparer ma transmission",
+    pricePrefix: "à partir de",
+    price:       "€149",
+    extra:       "",
+    addOns:      [
+      "+ Plénitude €100 · versé à votre notaire",
+      "+ Veille Testamentaire €49/an · inventaire vivant",
+      "+ Concierge €99 · clôture administrative, sans rien demander à vos proches",
+    ],
+    desc:        "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.",
+    urgent:      false,
+    isMjpm:      false,
+  },
+  {
+    tier:     "Pour les professionnels",
+    name:     "MJPM",
+    price:    "€25",
+    priceSub: "/ mois · accès mandataire",
+    extra:    "+ €2,50 par pupille / mois · Veille Testamentaire incluse",
+    desc:     "Un coffre par majeur protégé. Tableau de bord multi-dossiers, Veille Testamentaire et transmission notariale orchestrée à la clôture.",
+    urgent:   false,
+    isMjpm:   true,
+  },
+] as const;
+const HOW_IT_WORKS = [
+  {
+    n: "01",
+    title: "Créez votre coffre-fort",
+    body: "15 minutes, entièrement en ligne. Nous vous guidons pas à pas : qui est concerné, quels documents, qui reçoit quoi. Votre notaire est sélectionné par proximité.",
+    tag: "15 minutes",
+    tagType: "sky" as const,
+  },
+  {
+    n: "02",
+    title: "Votre notaire ancre la transmission",
+    body: "Votre notaire enregistre vos volontés au Fichier Central des Dispositions de Dernières Volontés (FCDDV) et conserve sa part de la clé dans l'étude. Sans lui, personne ne peut ouvrir votre coffre.",
+    tag: "Acte notarié",
+    tagType: "amber" as const,
+  },
+  {
+    n: "03",
+    title: "Vos proches reçoivent leur part",
+    body: "À votre décès, votre notaire confirme. Chaque bénéficiaire reçoit uniquement le dossier qui lui est destiné.",
+    tag: "Automatique",
+    tagType: "sky" as const,
+  },
+] as const;
+const SECURITY_POINTS = [
+  {
+    title: "Chiffrement local.",
+    sub:   "Chiffrement à trois clés · WebCrypto AES-GCM",
+  },
+  {
+    title: "Clé notariale.",
+    sub:   "FCDDV · Consulté à chaque succession",
+  },
+  {
+    title: "Zéro accès.",
+    sub:   "Arweave 200 ans · ancrage vérifiable",
+  },
+] as const;
+const FAQ = [
+  {
+    q: "Mon testament numérique a-t-il une valeur légale ?",
+    a: "RestAssured outille votre notaire, il ne le remplace pas. Votre testament est enregistré au FCDDV par votre notaire partenaire, ce qui lui confère sa pleine valeur juridique.",
+  },
+  {
+    q: "Est-ce que quelqu'un peut lire mes documents ?",
+    a: "Non. Vos documents sont chiffrés dans votre navigateur avant toute transmission. La reconstruction nécessite la clé conservée par votre notaire dans l'étude. RestAssured ne peut pas lire votre contenu.",
+  },
+  {
+    q: "Qu'est-ce que mes proches reçoivent exactement ?",
+    a: "Chaque personne désignée reçoit uniquement le dossier qui lui est destiné. Votre notaire reçoit séparément le dossier complet avec le 2705-SD pré-rempli.",
+  },
+  {
+    q: "Ai-je besoin d'un rendez-vous notaire ?",
+    a: "Non. La formule Standard est entièrement en ligne. Plénitude (+€100, versé intégralement à votre notaire) ajoute un rendez-vous en étude et un binder physique certifié.",
+  },
+] as const;
 export default async function HomePage({
   params,
 }: {
@@ -28,64 +103,6 @@ export default async function HomePage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-
-  const t = await getTranslations("home");
-  const hero = await getTranslations("hero");
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const HOW_IT_WORKS = (t.raw("how") as any[]).map((s) => ({
-    n: s.n as string,
-    title: s.title as string,
-    body: s.body as string,
-    tag: s.tag as string,
-    tagType: s.tagType as "sky" | "amber",
-  }));
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const VAULT_TYPES = (t.raw("vaults") as any[]).map((v) => ({
-    tier:        v.tier as string,
-    name:        v.name as string,
-    hideName:    v.hideName as boolean | undefined,
-    cta:         v.cta as string | undefined,
-    pricePrefix: v.pricePrefix as string | undefined,
-    price:       v.price as string,
-    priceSub:    v.priceSub as string | undefined,
-    extra:       v.extra as string,
-    addOns:      v.addOns as string[] | undefined,
-    desc:        v.desc as string,
-    urgent:      v.urgent as boolean,
-    isMjpm:      v.isMjpm as boolean | undefined,
-  }));
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const FAQ = (t.raw("faq") as any[]).map((f) => ({ q: f.q as string, a: f.a as string }));
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const SECURITY_POINTS = (t.raw("security.points") as any[]).map((p) => ({
-    title: p.title as string,
-    sub:   p.sub as string,
-  }));
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const TIMELINE_STEPS = (t.raw("timeline.steps") as any[]).map((s) => ({
-    label: s.label as string,
-    title: s.title as string,
-    desc:  s.desc as string,
-  }));
-
-  const HEARTBEAT = {
-    title:        t("heartbeat.title"),
-    touchLine1:   t("heartbeat.touchLine1"),
-    touchLine2:   t("heartbeat.touchLine2"),
-    touchLabel:   t("heartbeat.touchLabel"),
-    pending:      t("heartbeat.pending"),
-    verifying:    t("heartbeat.verifying"),
-    verified:     t("heartbeat.verified"),
-    pendingMsg:   t("heartbeat.pendingMsg"),
-    verifyingMsg: t("heartbeat.verifyingMsg"),
-    verifiedMsg:  t("heartbeat.verifiedMsg"),
-  };
-
   return (
     <>
       {/* 1. Hero */}
@@ -94,38 +111,33 @@ export default async function HomePage({
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-16">
             <div>
               <FadeUp>
-                <p className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-ra-amber">
-                  <span className="inline-block h-px w-4 bg-ra-amber" aria-hidden="true" />
-                  {t("eyebrow")}
+                <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-ra-amber">
+                  Coffre-fort numérique · Transmission à vie
                 </p>
               </FadeUp>
-              <HeroHeadline
-                line1={hero("line1")}
-                name={hero("name")}
-                line3={hero("line3")}
-              />
+              <HeroHeadline />
               <FadeUp delay={0.35}>
                 <p
                   className="mb-6 text-lg leading-relaxed sm:text-xl"
                   style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "rgba(232,217,176,0.75)" }}
                 >
-                  {t("sub")}
+                  Votre notaire le garantit. À vie.
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <a href="https://app.restassured.fr"
                     className="rounded bg-ra-amber px-5 py-2.5 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
                   >
-                    {t("cta1")}
+                    Préparer ma transmission
                   </a>
-                  <Link href="/coffres"
+                  <a href="/coffres"
                     className="rounded border px-5 py-2.5 text-sm font-semibold transition-[transform,colors] duration-100 hover:border-ra-ivory/40 hover:text-ra-ivory active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
                     style={{ color: "rgba(232,217,176,0.6)", borderColor: "rgba(232,217,176,0.35)" }}
                   >
-                    {t("cta2")}
-                  </Link>
+                    Voir les coffres →
+                  </a>
                 </div>
                 <p className="mt-5 text-xs" style={{ color: "rgba(232,217,176,0.5)", letterSpacing: "0.02em" }}>
-                  {t("trust")}
+                  Acte notarié · FCDDV&ensp;·&ensp;Chiffrement zéro accès&ensp;·&ensp;Paris&nbsp;&amp;&nbsp;Co&nbsp;2026&ensp;·&ensp;15&nbsp;minutes
                 </p>
               </FadeUp>
             </div>
@@ -161,7 +173,7 @@ export default async function HomePage({
             className="text-3xl font-medium tracking-tight text-ra-forest sm:text-4xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            {t("howTitle")}
+            Trois étapes. Une fois.
           </h2>
           <HowItWorksCards steps={HOW_IT_WORKS} />
         </div>
@@ -177,33 +189,33 @@ export default async function HomePage({
           style={{ background: "#0f1a0a" }}
         >
           <p className="mb-3 text-xs font-bold uppercase tracking-widest" style={{ color: "rgba(196,160,80,0.55)", letterSpacing: "0.08em" }}>
-            {t("couple.eyebrow")}
+            Pour vous deux
           </p>
           <h2
             className="text-4xl font-semibold tracking-tight text-ra-ivory sm:text-5xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif", lineHeight: "1.1" }}
           >
-            {t("couple.heading")}
+            Et votre conjoint(e)&nbsp;?
           </h2>
           <p className="mt-4 max-w-sm text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.5)" }}>
-            {t("couple.body")}
+            Un coffre À deux, c&apos;est deux co-titulaires qui configurent ensemble.
+            Votre partenaire n&apos;hérite pas automatiquement, quelle que soit votre union.
           </p>
           <a href="https://app.restassured.fr"
             className="mt-8 rounded bg-ra-ivory px-5 py-3 text-sm font-bold text-ra-forest tracking-tight transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
             style={{ width: "fit-content" }}
           >
-            {t("couple.cta")}
+            Inviter mon conjoint(e)
           </a>
         </div>
         <div
           className="relative flex min-h-96 items-center justify-center lg:min-h-0 overflow-hidden"
           style={{ background: "var(--ra-parchment)" }}
         >
-          <Image
+          <img
             src="/images/couple-notaire.jpg"
             alt="Un couple signe leur coffre-fort testamentaire chez le notaire"
-            fill
-            className="object-cover"
+            className="absolute inset-0 w-full h-full object-cover"
             style={{ objectPosition: "center 70%", opacity: 0.65 }}
           />
           <div className="relative z-10 w-52 p-5 rounded-sm mt-8" style={{ background: "var(--ra-forest)", border: "0.5px solid rgba(196,160,80,0.2)" }}>
@@ -240,14 +252,10 @@ export default async function HomePage({
       </section>
 
       {/* 4. Timeline */}
-      <TimelineSection
-        heading={t("timeline.title")}
-        hint={t("timeline.hint")}
-        steps={TIMELINE_STEPS}
-      />
+      <TimelineSection />
 
       {/* 5. Heartbeat */}
-      <HeartbeatSection s={HEARTBEAT} />
+      <HeartbeatSection />
 
       {/* 6. Security */}
       <section
@@ -261,16 +269,18 @@ export default async function HomePage({
                 className="text-3xl font-medium text-ra-ivory sm:text-4xl"
                 style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
               >
-                {t("security.title")}
+                Votre coffre vous survive.
               </h2>
               <p
                 className="mt-2 text-lg font-medium"
                 style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: "rgba(232,217,176,0.7)" }}
               >
-                {t("security.sub")}
+                C'est notre engagement, pas une promesse.
               </p>
               <p className="mt-5 text-sm leading-relaxed text-ra-ivory/55 max-w-sm">
-                {t("security.body")}
+                Même nous ne pouvons pas lire votre testament.
+                Deux clés. Votre notaire en détient une.
+                Ni l'un ni l'autre ne peut agir seul.
               </p>
             </div>
             <div className="flex flex-col gap-3">
@@ -289,28 +299,28 @@ export default async function HomePage({
 
       {/* 7. Pricing */}
       <section
-        className="bg-ra-parchment py-20 sm:py-28"
+        className="bg-white py-20 sm:py-28"
         style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-ra-forest/45">
-            {t("pricing.eyebrow")}
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
+            Tarifs
           </p>
           <h2
             className="text-3xl font-medium tracking-tight text-ra-forest sm:text-4xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            {t("pricing.title")}
+            Achat unique. Transmission incluse à vie.
           </h2>
-          <p className="mt-2 text-sm text-ra-forest/45">
-            {t("pricing.link")}{" "}
-            <Link href="/coffres" className="font-medium text-ra-forest hover:underline">{t("pricing.seeAll")}</Link>
+          <p className="mt-2 text-sm text-slate-500">
+            À deux ou Protection ?{" "}
+            <a href="/coffres" className="font-medium text-ra-forest hover:underline">Voir tous les coffres →</a>
           </p>
           <VaultCardsSection vaults={VAULT_TYPES} cols={2} />
         </div>
       </section>
 
-      {/* 8. FAQ */}
+      {/* 8. FAQ: parchment for warm contrast after white pricing */}
       <section
         className="bg-ra-parchment py-20 sm:py-28"
         style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}
@@ -330,13 +340,13 @@ export default async function HomePage({
             className="text-2xl font-medium text-ra-ivory sm:text-3xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            {t("cta.heading")}{" "}
-            <span style={{ color: "#c4a050" }}>{t("cta.highlight")}</span>
+            Transmettez ce que vous avez construit.{" "}
+            <span style={{ color: "#c4a050" }}>15 minutes. Une fois.</span>
           </p>
           <a href="https://app.restassured.fr"
             className="mt-6 inline-block rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
           >
-            {t("cta.button")}
+            Préparer ma transmission
           </a>
         </div>
       </section>
