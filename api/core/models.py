@@ -51,6 +51,10 @@ class UserProfile(models.Model):
         choices=Role.choices,
         help_text="Determines API permissions and UI routing.",
     )
+    email_verified = models.BooleanField(
+        default=False,
+        help_text="True once the user has clicked the Resend verification link. Vault creation is gated on this.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -633,6 +637,13 @@ class AuditLog(models.Model):
         STRIPE_ONBOARDING_COMPLETE = "stripe_onboarding_complete", "Onboarding Stripe finalisé"
         # Session 11 — MJPM onboarding
         MJPM_REGISTERED = "mjpm_registered", "MJPM inscrit"
+        # Session 12 — auth + ceremony
+        EMAIL_VERIFIED = "email_verified", "Email vérifié"
+        PASSWORD_RESET_REQUESTED = "password_reset_requested", "Réinitialisation mot de passe demandée"
+        PASSWORD_RESET_COMPLETED = "password_reset_completed", "Mot de passe réinitialisé"
+        KYC_INITIATED = "kyc_initiated", "KYC initié"
+        KYC_COMPLETED = "kyc_completed", "KYC validé"
+        CEREMONY_STARTED = "ceremony_started", "Cérémonie de clés démarrée"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     vault = models.ForeignKey(

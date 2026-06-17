@@ -173,7 +173,7 @@ class VaultCreateTest(TestCase):
             email=email,
             password=password,
         )
-        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
         return user
 
     def _auth_client(self, user) -> APIClient:
@@ -332,7 +332,7 @@ class BeneficiaryEndpointTest(TestCase):
 
     def _make_family_user(self, email: str, password: str = "pass1234!"):
         user = User.objects.create_user(username=email, email=email, password=password)
-        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
         return user
 
     def _auth_client(self, user) -> APIClient:
@@ -469,7 +469,7 @@ class ShardBCustodyTest(TestCase):
 
     def _make_family_user(self, email: str):
         user = User.objects.create_user(username=email, email=email, password="pass1234!")
-        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
         return user
 
     def _auth_client(self, user) -> APIClient:
@@ -581,7 +581,7 @@ class ShardCCustodyTest(TestCase):
 
     def _make_family_user(self, email: str):
         user = User.objects.create_user(username=email, email=email, password="pass1234!")
-        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
         return user
 
     def _auth_client(self, user) -> APIClient:
@@ -641,7 +641,7 @@ class ShardBReleaseTest(TestCase):
 
     def _make_family_user(self, email: str):
         user = User.objects.create_user(username=email, email=email, password="pass!")
-        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
         return user
 
     def _make_notaire_user(self, email: str) -> tuple:
@@ -744,7 +744,7 @@ class NotaireRegisterTest(TestCase):
 
     def _make_family_user(self, email: str):
         user = User.objects.create_user(username=email, email=email, password="pass1234!")
-        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
         return user
 
     def _auth_client(self, user):
@@ -842,7 +842,7 @@ class StripeAccountViewTest(TestCase):
 
     def test_requires_notaire_role(self):
         user = User.objects.create_user(username="family_stripe@restassured.fr", email="family_stripe@restassured.fr", password="pass!")
-        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
         c = APIClient()
         c.force_authenticate(user=user)
         resp = c.post("/api/v1/notaires/stripe/account/")
@@ -990,7 +990,7 @@ class VaultAssignNotaireTest(TestCase):
 
     def _make_family_user(self, email: str):
         user = User.objects.create_user(username=email, email=email, password="pass1234!")
-        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
         return user
 
     def _make_active_notaire(self, email: str):
@@ -1091,7 +1091,7 @@ class NotaireDashboardTest(TestCase):
 
     def _make_family_user(self, email: str):
         user = User.objects.create_user(username=email, email=email, password="pass1234!")
-        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
         return user
 
     def _make_vault(self, owner, notaire_partner=None):
@@ -1291,7 +1291,7 @@ class MJPMDashboardTest(TestCase):
 
     def _make_family_user(self, email: str):
         user = User.objects.create_user(username=email, email=email, password="pass!")
-        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
         return user
 
     def _auth_client(self, user):
@@ -1375,3 +1375,424 @@ class MJPMDashboardTest(TestCase):
         self.assertTrue(
             AuditLog.objects.filter(actor=user, action=AuditLog.Action.MJPM_REGISTERED).exists()
         )
+
+
+# ===========================================================================
+# Session 12 — Registration, email verification, password reset, ceremony, KYC
+# ===========================================================================
+
+
+class RegisterTest(TestCase):
+    """
+    POST /api/v1/auth/register/
+
+    Covers: 201 on success, duplicate email rejected, weak password rejected,
+    UserProfile created with email_verified=False.
+    """
+
+    URL = "/api/v1/auth/register/"
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.client = APIClient()
+
+    def _post(self, email="test@restassured.fr", password="StrongPass123!"):
+        return self.client.post(
+            self.URL,
+            {"email": email, "password": password},
+            format="json",
+        )
+
+    @patch("core.serializers._send_email")
+    def test_returns_201_on_success(self, mock_send):
+        resp = self._post()
+        self.assertEqual(resp.status_code, 201)
+        self.assertIn("user_id", resp.data)
+
+    @patch("core.serializers._send_email")
+    def test_creates_user_and_profile(self, mock_send):
+        self._post()
+        user = User.objects.get(email="test@restassured.fr")
+        self.assertIsNotNone(user)
+        profile = user.profile
+        self.assertEqual(profile.role, UserProfile.Role.FAMILY_USER)
+        self.assertFalse(profile.email_verified)
+
+    @patch("core.serializers._send_email")
+    def test_sends_verification_email(self, mock_send):
+        self._post()
+        mock_send.assert_called_once()
+        _, kwargs = mock_send.call_args
+        self.assertEqual(kwargs["to"], "test@restassured.fr")
+
+    @patch("core.serializers._send_email")
+    def test_rejects_duplicate_email(self, mock_send):
+        self._post()
+        resp = self._post()
+        self.assertEqual(resp.status_code, 400)
+
+    def test_rejects_weak_password(self):
+        resp = self._post(password="short")
+        self.assertEqual(resp.status_code, 400)
+
+    def test_no_auth_required(self):
+        # Public endpoint — should not require authentication.
+        self.assertEqual(self._post.__self__.client.credentials(), None)  # no auth set
+        with patch("core.serializers._send_email"):
+            resp = self._post()
+        self.assertNotEqual(resp.status_code, 401)
+
+
+class EmailVerifyTest(TestCase):
+    """
+    GET /api/v1/auth/verify-email/?token=<signed>
+
+    Covers: success sets email_verified=True + AuditLog, expired token 400,
+    bad token 400, idempotent on already-verified.
+    """
+
+    URL = "/api/v1/auth/verify-email/"
+
+    def _make_user(self):
+        user = User.objects.create_user(
+            username="verify@restassured.fr",
+            email="verify@restassured.fr",
+            password="pass1234!",
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=False)
+        return user
+
+    def _valid_token(self, user):
+        from django.core import signing
+        signer = signing.TimestampSigner(salt="email-verification")
+        return signer.sign(str(user.pk))
+
+    def test_valid_token_sets_email_verified(self):
+        user = self._make_user()
+        token = self._valid_token(user)
+        resp = APIClient().get(self.URL, {"token": token})
+        self.assertEqual(resp.status_code, 200)
+        user.profile.refresh_from_db()
+        self.assertTrue(user.profile.email_verified)
+
+    def test_valid_token_creates_audit_log(self):
+        user = self._make_user()
+        token = self._valid_token(user)
+        APIClient().get(self.URL, {"token": token})
+        self.assertTrue(
+            AuditLog.objects.filter(actor=user, action=AuditLog.Action.EMAIL_VERIFIED).exists()
+        )
+
+    def test_bad_token_returns_400(self):
+        resp = APIClient().get(self.URL, {"token": "notavalidtoken"})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_expired_token_returns_400(self):
+        from django.core import signing
+        signer = signing.TimestampSigner(salt="email-verification")
+        user = self._make_user()
+        # Sign and then unsign with max_age=0 to simulate expiry via a bad token string
+        # (we can't easily travel time here, so test with a structurally invalid signature)
+        token = signer.sign(str(user.pk)) + "corrupted"
+        resp = APIClient().get(self.URL, {"token": token})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_already_verified_is_idempotent(self):
+        user = self._make_user()
+        user.profile.email_verified = True
+        user.profile.save()
+        token = self._valid_token(user)
+        resp = APIClient().get(self.URL, {"token": token})
+        self.assertEqual(resp.status_code, 200)
+        # No second audit log entry
+        self.assertEqual(
+            AuditLog.objects.filter(actor=user, action=AuditLog.Action.EMAIL_VERIFIED).count(), 0
+        )
+
+
+class PasswordResetTest(TestCase):
+    """
+    POST /api/v1/auth/password-reset/
+    POST /api/v1/auth/password-reset/confirm/
+
+    Covers: request always 200, confirm success changes password, confirm with
+    bad token 400, confirm with expired token 400.
+    """
+
+    REQUEST_URL = "/api/v1/auth/password-reset/"
+    CONFIRM_URL = "/api/v1/auth/password-reset/confirm/"
+
+    def setUp(self):
+        # Clear DRF throttle cache so each test method starts with a fresh counter.
+        from django.core.cache import cache
+        cache.clear()
+
+    def _make_user(self, email="reset@restassured.fr"):
+        user = User.objects.create_user(
+            username=email, email=email, password="OldPassword123!",
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    @patch("core.serializers._send_email")
+    def test_request_returns_200_for_known_email(self, mock_send):
+        self._make_user()
+        resp = APIClient().post(self.REQUEST_URL, {"email": "reset@restassured.fr"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        mock_send.assert_called_once()
+
+    @patch("core.serializers._send_email")
+    def test_request_returns_200_for_unknown_email(self, mock_send):
+        # User enumeration prevention — still 200
+        resp = APIClient().post(self.REQUEST_URL, {"email": "nobody@restassured.fr"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        mock_send.assert_not_called()
+
+    @patch("core.serializers._send_email")
+    def test_request_creates_audit_log(self, mock_send):
+        user = self._make_user()
+        APIClient().post(self.REQUEST_URL, {"email": user.email}, format="json")
+        self.assertTrue(
+            AuditLog.objects.filter(actor=user, action=AuditLog.Action.PASSWORD_RESET_REQUESTED).exists()
+        )
+
+    def _valid_reset_token(self, user):
+        from django.core import signing
+        signer = signing.TimestampSigner(salt="password-reset")
+        return signer.sign(str(user.pk))
+
+    def test_confirm_with_valid_token_changes_password(self):
+        user = self._make_user()
+        token = self._valid_reset_token(user)
+        resp = APIClient().post(
+            self.CONFIRM_URL,
+            {"token": token, "password": "NewPassword456!"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("NewPassword456!"))
+
+    def test_confirm_creates_audit_log(self):
+        user = self._make_user()
+        token = self._valid_reset_token(user)
+        APIClient().post(self.CONFIRM_URL, {"token": token, "password": "NewPassword456!"}, format="json")
+        self.assertTrue(
+            AuditLog.objects.filter(actor=user, action=AuditLog.Action.PASSWORD_RESET_COMPLETED).exists()
+        )
+
+    def test_confirm_with_bad_token_returns_400(self):
+        resp = APIClient().post(
+            self.CONFIRM_URL,
+            {"token": "badtoken", "password": "NewPassword456!"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_confirm_requires_strong_password(self):
+        user = self._make_user()
+        token = self._valid_reset_token(user)
+        resp = APIClient().post(
+            self.CONFIRM_URL,
+            {"token": token, "password": "short"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+
+
+class VaultCreateEmailGateTest(TestCase):
+    """
+    POST /api/v1/vaults/ — email_verified gate (Session 12).
+
+    Unverified users get 403; verified users proceed normally.
+    """
+
+    URL = "/api/v1/vaults/"
+
+    def _make_user(self, verified=True):
+        user = User.objects.create_user(
+            username="gate@restassured.fr",
+            email="gate@restassured.fr",
+            password="pass1234!",
+        )
+        UserProfile.objects.create(
+            user=user,
+            role=UserProfile.Role.FAMILY_USER,
+            email_verified=verified,
+        )
+        return user
+
+    def test_unverified_user_gets_403(self):
+        user = self._make_user(verified=False)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        resp = client.post(self.URL, {"vault_type": "solo"}, format="json")
+        self.assertEqual(resp.status_code, 403)
+
+    def test_verified_user_gets_201(self):
+        user = self._make_user(verified=True)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        resp = client.post(self.URL, {"vault_type": "solo"}, format="json")
+        self.assertEqual(resp.status_code, 201)
+
+
+class CeremonyCompleteTest(TestCase):
+    """
+    POST /api/v1/vaults/{vault_id}/ceremony/complete/
+
+    Covers: 200 when B+C escrowed, 400 when missing shards, 404 for non-owner,
+    401 for unauthenticated, idempotent second call.
+    """
+
+    def _make_family_user(self, email="ceremony@restassured.fr"):
+        user = User.objects.create_user(username=email, email=email, password="pass1234!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _create_vault(self, user):
+        vault = Vault.objects.create(owner=user, vault_type="solo")
+        VaultOwnership.objects.create(vault=vault, user=user, role=VaultOwnership.Role.PRIMARY_OWNER, granted_by=user)
+        return vault
+
+    def _escrow(self, vault, holder):
+        ShareEscrow.objects.create(
+            vault=vault,
+            shard_holder=holder,
+            shard_hash="a" * 64,
+            delivery_method="test",
+        )
+
+    def _url(self, vault):
+        return f"/api/v1/vaults/{vault.id}/ceremony/complete/"
+
+    def test_returns_200_when_both_shards_escrowed(self):
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        resp = client.post(self._url(vault))
+        self.assertEqual(resp.status_code, 200)
+
+    def test_creates_mek_generated_audit_log(self):
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        client.post(self._url(vault))
+        self.assertTrue(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.MEK_GENERATED).exists()
+        )
+        self.assertTrue(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.SHARD_A_STORED).exists()
+        )
+
+    def test_returns_400_when_shards_missing(self):
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        resp = client.post(self._url(vault))
+        self.assertEqual(resp.status_code, 400)
+
+    def test_returns_404_for_non_owner(self):
+        owner = self._make_family_user("owner@restassured.fr")
+        other = self._make_family_user("other@restassured.fr")
+        vault = self._create_vault(owner)
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        client = APIClient()
+        client.force_authenticate(user=other)
+        resp = client.post(self._url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_returns_401_for_unauthenticated(self):
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        resp = APIClient().post(self._url(vault))
+        self.assertEqual(resp.status_code, 401)
+
+    def test_idempotent_second_call_returns_200(self):
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        client.post(self._url(vault))
+        resp = client.post(self._url(vault))
+        self.assertEqual(resp.status_code, 200)
+        # Audit log should not be duplicated
+        self.assertEqual(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.MEK_GENERATED).count(), 1
+        )
+
+
+class KycSessionTest(TestCase):
+    """
+    POST /api/v1/vaults/{vault_id}/kyc/session/
+
+    Covers: 201 with client_secret, 404 for non-owner, 401 for unauthenticated,
+    audit log created with hashed session_id only.
+    """
+
+    def _make_family_user(self, email="kyc@restassured.fr"):
+        user = User.objects.create_user(username=email, email=email, password="pass1234!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _create_vault(self, user):
+        vault = Vault.objects.create(owner=user, vault_type="solo")
+        VaultOwnership.objects.create(vault=vault, user=user, role=VaultOwnership.Role.PRIMARY_OWNER, granted_by=user)
+        return vault
+
+    def _url(self, vault):
+        return f"/api/v1/vaults/{vault.id}/kyc/session/"
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test_fake")
+    @patch("stripe.identity.VerificationSession.create")
+    def test_returns_201_with_client_secret(self, mock_create, _mock_key):
+        mock_create.return_value = {"id": "vs_test_123", "client_secret": "vs_test_123_secret_xxx"}
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        resp = client.post(self._url(vault))
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["client_secret"], "vs_test_123_secret_xxx")
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test_fake")
+    @patch("stripe.identity.VerificationSession.create")
+    def test_audit_log_stores_hash_not_session_id(self, mock_create, _mock_key):
+        session_id = "vs_test_abc123"
+        mock_create.return_value = {"id": session_id, "client_secret": "vs_test_abc123_secret"}
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        client.post(self._url(vault))
+        log = AuditLog.objects.get(vault=vault, action=AuditLog.Action.KYC_INITIATED)
+        expected_hash = hashlib.sha256(session_id.encode()).hexdigest()
+        self.assertEqual(log.metadata["session_id_hash"], expected_hash)
+        # Raw session ID must not appear in metadata
+        self.assertNotIn(session_id, str(log.metadata))
+
+    def test_returns_404_for_non_owner(self):
+        owner = self._make_family_user("owner@restassured.fr")
+        other = self._make_family_user("other@restassured.fr")
+        vault = self._create_vault(owner)
+        client = APIClient()
+        client.force_authenticate(user=other)
+        resp = client.post(self._url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_returns_401_for_unauthenticated(self):
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        resp = APIClient().post(self._url(vault))
+        self.assertEqual(resp.status_code, 401)

@@ -1,14 +1,6 @@
-const PRODUCT_LINKS = [
-  { href: "/familles",  label: "Familles" },
-  { href: "/notaires",  label: "Notaires" },
-  { href: "/equipe",    label: "Équipe" },
-] as const;
+"use client";
 
-const LEGAL_LINKS = [
-  { href: "/mentions-legales",             label: "Mentions légales" },
-  { href: "/conditions-generales",         label: "CGU" },
-  { href: "/politique-de-confidentialite", label: "Politique de confidentialité" },
-] as const;
+import { useTranslations } from "next-intl";
 
 const CHIPS = [
   { label: "FCDDV",     style: { color: "rgba(196,160,80,0.5)", border: "0.5px solid rgba(196,160,80,0.22)" } },
@@ -17,6 +9,13 @@ const CHIPS = [
 ] as const;
 
 export function Footer() {
+  const t = useTranslations("footer");
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const productLinks = (t.raw("productLinks") as any[]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const legalLinks = (t.raw("legalLinks") as any[]);
+
   return (
     <footer className="bg-ra-forest" style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}>
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
@@ -32,13 +31,12 @@ export function Footer() {
               Rest<span style={{ color: "#c4a050" }}>Assured</span>
             </p>
             <p className="mt-2 text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.55)" }}>
-              Coffre-fort testamentaire ancré dans le notariat français.
-              Vos volontés, cryptographiquement scellées.
+              {t("tagline")}
             </p>
             <p className="mt-4 text-xs" style={{ color: "rgba(232,217,176,0.3)" }}>
               SAS RestAssured · Paris, France
               <br />
-              Incubé par Paris&amp;Co — Cohorte 2026
+              {t("incubator")}
             </p>
           </div>
 
@@ -46,10 +44,10 @@ export function Footer() {
           <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-widest"
               style={{ color: "rgba(232,217,176,0.3)" }}>
-              Produit
+              {t("productLabel")}
             </p>
             <ul className="space-y-2 text-sm" style={{ color: "rgba(232,217,176,0.5)" }}>
-              {PRODUCT_LINKS.map(({ href, label }) => (
+              {productLinks.map(({ href, label }: { href: string; label: string }) => (
                 <li key={href}>
                   <a href={href} className="transition-colors hover:text-ra-ivory">
                     {label}
@@ -63,10 +61,10 @@ export function Footer() {
           <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-widest"
               style={{ color: "rgba(232,217,176,0.3)" }}>
-              Légal
+              {t("legalLabel")}
             </p>
             <ul className="space-y-2 text-sm" style={{ color: "rgba(232,217,176,0.5)" }}>
-              {LEGAL_LINKS.map(({ href, label }) => (
+              {legalLinks.map(({ href, label }: { href: string; label: string }) => (
                 <li key={href}>
                   <a href={href} className="transition-colors hover:text-ra-ivory">
                     {label}
@@ -75,8 +73,7 @@ export function Footer() {
               ))}
             </ul>
             <p className="mt-6 text-xs leading-relaxed" style={{ color: "rgba(232,217,176,0.35)" }}>
-              RestAssured ne fournit pas de conseil juridique.
-              La transmission légale est effectuée par votre notaire.
+              {t("disclaimer")}
             </p>
           </div>
 
@@ -87,7 +84,7 @@ export function Footer() {
           style={{ borderColor: "rgba(196,160,80,0.2)" }}
         >
           <p className="text-xs" style={{ color: "rgba(232,217,176,0.3)" }}>
-            © 2026 SAS RestAssured. Tous droits réservés.
+            {t("copyright")}
           </p>
           <div className="flex gap-1.5">
             {CHIPS.map(({ label, style }) => (

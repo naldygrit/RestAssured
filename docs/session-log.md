@@ -976,3 +976,110 @@ Four fixes applied:
 - **[C-4/C-5]** NIST FIPS 180-4 known-answer test added for `sha256`; two empty-salt hkdf tests updated to `new Uint8Array(32)`.
 
 30/30 tests pass. TypeScript typecheck clean. `packages/crypto` committed.
+
+---
+
+## Session 12 — Auth Hardening + Key Ceremony + KYC Scaffold (2026-06-16)
+
+**Built:**
+- `api/restassured_api/settings.py` — JWT 15min access tokens, `SameSite=Strict`, `BLACKLIST_AFTER_ROTATION=True`, `rest_framework_simplejwt.token_blacklist` in INSTALLED_APPS, throttle scopes `auth_register/password_reset/kyc_session`
+- `api/core/models.py` — `email_verified: BooleanField` on `UserProfile`; new `AuditLog.Action` choices: `EMAIL_VERIFIED`, `PASSWORD_RESET_REQUESTED`, `PASSWORD_RESET_COMPLETED`, `KYC_INITIATED`, `KYC_COMPLETED`, `CEREMONY_STARTED`
+- `api/core/migrations/0009_session12_email_verified.py` — generated and applied; token_blacklist tables applied via `migrate`
+- `api/core/serializers.py` — `_send_email()` Resend helper (lazy import); `RegisterSerializer` (creates User + UserProfile, fires 24h TimestampSigner link); `PasswordResetRequestSerializer` (silent on unknown email); `PasswordResetConfirmSerializer` (1h token, Django password validators)
+- `api/core/api_views.py` — `RegisterView`, `EmailVerifyView` (GET + TimestampSigner), `EmailVerifyResendView`, `PasswordResetRequestView`, `PasswordResetConfirmView`, `CeremonyCompleteView` (verifies B+C escrows → emits `MEK_GENERATED` + `SHARD_A_STORED`), `KycSessionView` (Stripe Identity, stores sha256(session_id) only); `VaultCreateView` gated on `email_verified`
+- `api/core/urls.py` — 7 new auth/vault endpoints wired
+- `api/core/tests.py` — all existing UserProfile fixtures updated to `email_verified=True`; 6 new test classes (RegisterTest, EmailVerifyTest, PasswordResetTest, VaultCreateEmailGateTest, CeremonyCompleteTest, KycSessionTest) — 125 total, all passing
+- `apps/app/src/lib/shardStore.ts` — `salt?: string` added to `ShardARecord`
+- `apps/app/src/lib/ceremony.ts` — argon2id salt stored in IndexedDB record; `ReconstructDakMaterial` type (salt read from stored record, not from caller); `reconstructVaultKey` uses stored salt
+- `apps/app/src/app/[locale]/coffre/nouveau/page.tsx` — Step 5 (key ceremony): real password + confirm inputs (12-char minimum), goBack blocked at step 5, 5-step progress bar
+- `apps/app/src/components/vault/KycVerificationWidget.tsx` — NEW — Stripe Identity scaffold (lazy `loadStripe`, `POST /kyc/session/`, `stripe.verifyIdentity()`)
+- `apps/app/package.json` — `@stripe/stripe-js` added
+
+**Decided:**
+- `MEK_GENERATED` + `SHARD_A_STORED` emitted server-side by `CeremonyCompleteView` after verifying B+C escrows exist — server-implied attestations, not browser-side crypto verification. Alternative (browser-emitted) rejected: untrusted.
+- `TimestampSigner` (no DB) for email/password tokens: 24h email verification, 1h password reset. Alternative (DB token table) rejected: overhead, cleanup needed, no benefit.
+- Password reset always returns HTTP 200 regardless of email existence — OWASP user enumeration prevention. AuditLog only created when email matched.
+- Argon2id salt stored in `ShardARecord.salt` in IndexedDB — `reconstructVaultKey` reads it; caller only needs the password. `ReconstructDakMaterial` type has no `salt` field. Alternative (user stores salt) rejected: breaks UX.
+- Step 5 cannot navigate back — vault already exists after step 4; orphan vault would result. Disabled.
+- KYC AuditLog stores only `sha256(session_id)` hex — no PII from Stripe Identity in RA database. Non-negotiable.
+
+**Problems:**
+- 30 test failures after email_verified gate: all existing `UserProfile.objects.create()` calls missing `email_verified=True`. Fixed with `replace_all=true`.
+- Throttle tests getting 429: shared test IP exhausts `5/hour` limit across test methods. Fixed with `cache.clear()` in `setUp()`.
+- KYC tests: `RuntimeError: STRIPE_SECRET_KEY not set` — `_stripe_secret_key()` fires before Stripe mock. Fixed by also mocking `core.api_views._stripe_secret_key`.
+- `@stripe/stripe-js` missing from `apps/app` package.json → typecheck fail. Fixed with `pnpm add`.
+- Step 5 generated random throwaway password (critical): vault key would be permanently inaccessible. Fixed by adding real password + confirm input fields.
+
+**Open:**
+- Email verify link in emails points to API JSON endpoint, not app frontend. Needs `APP_URL` env var + Next.js `/verify-email?token=` page before real users.
+- KYC webhook (`identity.verification_session.verified`) not implemented. `KYC_COMPLETED` action exists but never emitted.
+- `CEREMONY_STARTED` AuditLog action defined but never emitted. Low priority.
+- Step 5 password has no strength meter. Low priority before launch.
+
+**Next session:** Session 13 — Post-mortem trigger (death declaration) + INSEE bulk death file ingestion + La Poste closure letter dispatch. First action: read SPEC.md §4, run `pnpm typecheck && pnpm lint`, then run `/plan-eng-review` before touching any API architecture. Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`. Email verify link fix needed before any real users.
+
+---
+
+## Session 13-pre — EN/FR Locale + Email Verify Fix (2026-06-17)
+
+**Built:**
+- `apps/www` full EN/FR locale toggle: `routing.ts` (`localePrefix: "as-needed"`, `["fr","en"]`), `request.ts` (dynamic message import), `navigation.ts` (new), `en.json` (full English translations for all pages), `fr.json` (restructured with keys for all content)
+- `LocaleToggle.tsx` (new) — `useRouter` from `next/navigation` pushes `/en` or `/`; `Nav.tsx` and `Footer.tsx` use `useTranslations()`; `[locale]/layout.tsx` adds `locale={locale}` to `NextIntlClientProvider`
+- Section components updated to accept translated props: `HeroHeadline` (`line1/name/line3`), `TimelineSection` (`heading/hint/steps`), `HeartbeatSection` (`s` object)
+- `[locale]/page.tsx` restored with `getTranslations("home")` + `getTranslations("hero")`; all 5 nav pages wired: coffres, familles, notaires, equipe, partenaires/mjpm
+- `middleware.ts` deleted (conflict with `proxy.ts`)
+- Email verify link fix: `APP_URL` env var in `settings.py`; `serializers.py` + `api_views.py` verify/resend links point to `{APP_URL}/verify-email?token=…`; `apps/app/src/app/[locale]/verify-email/page.tsx` (new) — server-renders token call, redirects to `/connexion?verified=1` on success
+
+**Decided:**
+- `localePrefix: "as-needed"` not `"never"` — `"never"` keeps URL at `/` for all locales so Next.js caches RSC and server components never re-render on locale change; `"as-needed"` puts EN at `/en`, forcing real URL change and RSC re-fetch
+- `useRouter` from `next/navigation` in `LocaleToggle` not next-intl's router — next-intl's `router.replace` wasn't triggering RSC re-fetch (suspected next-intl v4.13 / Next.js 16 interaction); native router guarantees it
+- `Footer` as `"use client"` with `useTranslations` — lives in locale layout client subtree, updates without server round-trip
+- `APP_URL` separate from `SITE_URL` — different services on different ports/domains
+
+**Problems:**
+- `middleware.ts` + `proxy.ts` conflict — Next.js 16 rejects both; deleted `middleware.ts`
+- RSC caching with `localePrefix: "never"` — page content stayed French; fixed by switching prefix strategy
+- `useLocale()` returning unexpected value — missing `locale={locale}` prop on `NextIntlClientProvider` in next-intl v4; fixed
+- Hydration mismatch on `<html lang>` — root layout async `headers()` caused RSC/HTML divergence; removed, use `suppressHydrationWarning` + `useEffect`
+- All section components hardcoded in French despite page-level `getTranslations()` — component interfaces not updated; fixed each one
+
+**Open:**
+- `CEREMONY_STARTED` AuditLog action never emitted (low priority)
+- KYC webhook `identity.verification_session.verified` not implemented
+- Password step no strength meter (pre-launch UX debt)
+- Homepage couple mock card (`Sophie & Bruno Bertin`) intentionally hardcoded — fixture/demo UI
+
+**Next session:** Session 13 — Death declaration trigger + INSEE bulk death file ingestion + La Poste closure letter dispatch. First action: `git checkout main && git checkout -b session/13-death-trigger`, read SPEC.md §4, run `/plan-eng-review` before any API code. Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`. Check SPEC.md for INSEE file format before building ingestion. La Poste API needs sandbox credentials — scope mockable surface first. `/ultrareview` required before any `packages/crypto` commit.
+
+---
+
+## Session 13-pre (cont.) — Locale Toggle Bugfixes (2026-06-17)
+
+**Built:**
+- `apps/www/src/i18n/routing.ts` — switched back to `localePrefix: "never"` so URL stays at `localhost:3000` for both locales
+- `apps/www/src/components/layout/LocaleToggle.tsx` — full rewrite: body-lock scroll preservation (`position: fixed; top: -${y}px; width: 100%`), scrollbar-width compensation (`paddingRight = window.innerWidth - documentElement.clientWidth`), unlock trigger moved from `isPending` (unreliable) to `useEffect([locale])` (fires only after RSC commits new locale), safety unmount cleanup, `useState isLoading` guard against double-click
+- `apps/www/src/components/layout/Nav.tsx` — LocaleToggle always in header (removed from mobile dropdown), center nav changed from `absolute -translate-x-1/2` to `flex-1 justify-center` (flow-based, prevents overlap), breakpoints moved from `md` to `lg` (French labels are longer), CTA added to burger dropdown
+- `apps/www/src/app/[locale]/page.tsx` — couple mock card wired to translations: `t("couple.cardVaultStatus")` + `t.raw("couple.cardRows")`
+- `apps/www/src/messages/fr.json` + `apps/www/src/messages/en.json` — added `home.couple.cardVaultStatus` and `home.couple.cardRows` array keys
+
+**Decided:**
+- `localePrefix: "never"` + `router.refresh()` + direct `document.cookie` write — the only combination that keeps URL clean AND triggers RSC re-fetch AND reliably updates the locale cookie. `localePrefix: "as-needed"` (EN at `/en`) was tried and rejected; user explicitly requires clean URL.
+- Unlock on `locale` value change, not `isPending` — `router.refresh()` returns void; `startTransition` considers the transition complete immediately (synchronous return), so `isPending` goes `false` before RSC data arrives. `useEffect([locale])` is the authoritative signal that RSC committed the new locale.
+- Scrollbar `paddingRight` compensation — body `position: fixed` hides the OS scrollbar, widening the viewport ~15px on Windows, causing content and fixed header to shift right. Measuring and holding the gap before locking prevents the layout jump.
+- Flow-based center nav (`flex-1 justify-center`) over absolute positioning — avoids overlap with LocaleToggle on narrow windows where French nav labels are longer.
+
+**Problems:**
+- FR → EN worked; EN → FR toggle stuck: `NEXT_LOCALE` cookie was `en`, middleware redirected back; fixed by writing cookie directly before `router.refresh()`
+- URL becoming `/en` on EN locale: `localePrefix: "as-needed"` puts EN at `/en`; switched back to `"never"`
+- Scroll jumping to top on every toggle: `router.refresh()` triggers Next.js scroll-reset; fixed with body-lock technique
+- Wrong unlock timing: `isPending` from `useTransition` dropped `false` before RSC was committed; page content updated correctly but scroll reset still fired; switched unlock trigger to `locale` change
+- Scrollbar layout shift (the "buy" bug): body `position: fixed` removed scrollbar, content shifted ~15px right; fixed with `paddingRight` compensation
+
+**Open:**
+- `CEREMONY_STARTED` AuditLog action never emitted (low priority)
+- KYC webhook `identity.verification_session.verified` not implemented
+- Password step no strength meter (pre-launch UX debt)
+
+**Next session:** Session 13 — Death declaration trigger + INSEE bulk death file ingestion + La Poste closure letter dispatch. First action: `git checkout main && git checkout -b session/13-death-trigger`, read SPEC.md §4, run `/plan-eng-review` before any API code. Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`. INSEE file is monthly CSV from `deces.data.gouv.fr` — check format before building ingestion. La Poste needs sandbox creds — scope mockable surface first. `/ultrareview` before any `packages/crypto` commit.
+
+---

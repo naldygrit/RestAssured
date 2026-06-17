@@ -7,6 +7,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "motion/react";
 import { z } from "zod";
 import { apiFetch } from "@/lib/api";
+import { CONDITION_DEFAULTS } from "@restassured/types";
+import { randomBytes } from "@restassured/crypto";
+import { runKeyCeremony } from "@/lib/ceremony";
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -19,14 +22,6 @@ const CONDITION_TYPES = [
   { value: "after_delay_days", label: "Après délai (jours)" },
   { value: "on_incapacity", label: "Sur incapacité confirmée" },
 ] as const;
-
-type ConditionType = (typeof CONDITION_TYPES)[number]["value"];
-
-const CONDITION_DEFAULTS: Record<ConsumerVaultType, ConditionType> = {
-  solo: "immediate",
-  a_deux: "after_second_death",
-  gardien_family: "on_incapacity",
-};
 
 const beneficiarySchema = z.object({
   name: z.string().min(1, "Nom requis"),
@@ -52,7 +47,7 @@ const STEP_FIELDS: Record<number, (keyof WizardValues)[]> = {
   4: ["beneficiaries"],
 };
 
-const STEP_LABELS = ["Type de coffre", "Informations", "Notaire", "Bénéficiaires"];
+const STEP_LABELS = ["Type de coffre", "Informations", "Notaire", "Bénéficiaires", "Sécurité"];
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -529,6 +524,118 @@ function Step4() {
   );
 }
 
+// ─── Step 5: Key ceremony ─────────────────────────────────────────────────────
+
+function Step5({
+  ceremonyState,
+  password,
+  onPasswordChange,
+  confirm,
+  onConfirmChange,
+  passwordError,
+}: {
+  ceremonyState: "idle" | "running" | "done" | "error";
+  password: string;
+  onPasswordChange: (v: string) => void;
+  confirm: string;
+  onConfirmChange: (v: string) => void;
+  passwordError: string | null;
+}) {
+  const inputStyle = {
+    border: "0.5px solid rgba(196,160,80,0.3)",
+    background: "#fff",
+  };
+
+  return (
+    <div>
+      <h2
+        className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
+        style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+      >
+        Sécurisez votre coffre
+      </h2>
+      <p className="mb-2 text-sm leading-relaxed text-slate-500">
+        Choisissez un mot de passe fort pour chiffrer votre clé maîtresse.
+        Ce mot de passe n&apos;est <strong>jamais</strong> transmis à nos serveurs —
+        seul vous pouvez ouvrir votre coffre. Notez-le dans un endroit sûr.
+      </p>
+      <div
+        className="mb-5 rounded-sm p-3 text-xs leading-relaxed"
+        style={{
+          background: "#fdf8ef",
+          border: "0.5px solid rgba(196,160,80,0.3)",
+          color: "#64480a",
+        }}
+      >
+        ⚠ Si vous perdez ce mot de passe, vous aurez besoin de votre notaire
+        et de votre héritier désigné pour reconstituer votre clé (protocole 2/3).
+      </div>
+
+      {(ceremonyState === "idle" || ceremonyState === "error") && (
+        <div className="space-y-4">
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
+              Mot de passe du coffre
+            </span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => onPasswordChange(e.target.value)}
+              placeholder="Minimum 12 caractères"
+              autoComplete="new-password"
+              className="w-full rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
+              style={inputStyle}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
+              Confirmer le mot de passe
+            </span>
+            <input
+              type="password"
+              value={confirm}
+              onChange={(e) => onConfirmChange(e.target.value)}
+              placeholder="Répétez le mot de passe"
+              autoComplete="new-password"
+              className="w-full rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
+              style={inputStyle}
+            />
+          </label>
+          {passwordError && (
+            <p className="text-xs text-red-500">{passwordError}</p>
+          )}
+        </div>
+      )}
+
+      {ceremonyState === "running" && (
+        <div
+          className="flex items-center gap-3 rounded-sm p-4 text-sm"
+          style={{
+            background: "#f0f9f0",
+            border: "0.5px solid rgba(15,26,10,0.15)",
+            color: "#0f1a0a",
+          }}
+        >
+          <span className="animate-spin inline-block">⚙</span>
+          Génération des clés cryptographiques…
+        </div>
+      )}
+      {ceremonyState === "done" && (
+        <div
+          className="flex items-center gap-3 rounded-sm p-4 text-sm"
+          style={{
+            background: "#f0f9f0",
+            border: "0.5px solid rgba(15,26,10,0.15)",
+            color: "#0f1a0a",
+          }}
+        >
+          ✓ Cérémonie terminée — redirection…
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Wizard shell ─────────────────────────────────────────────────────────────
 
 function VaultWizard() {
@@ -538,6 +645,11 @@ function VaultWizard() {
   const [direction, setDirection] = useState<1 | -1>(1);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [vaultId, setVaultId] = useState<string | null>(null);
+  const [ceremonyState, setCeremonyState] = useState<"idle" | "running" | "done" | "error">("idle");
+  const [ceremonyPassword, setCeremonyPassword] = useState("");
+  const [ceremonyConfirm, setCeremonyConfirm] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const presetType = searchParams.get("type") as ConsumerVaultType | null;
   const validPreset =
@@ -557,6 +669,20 @@ function VaultWizard() {
   const { trigger, getValues, setError } = methods;
 
   async function goNext() {
+    if (step === 5) {
+      setPasswordError(null);
+      if (ceremonyPassword.length < 12) {
+        setPasswordError("Le mot de passe doit contenir au moins 12 caractères.");
+        return;
+      }
+      if (ceremonyPassword !== ceremonyConfirm) {
+        setPasswordError("Les mots de passe ne correspondent pas.");
+        return;
+      }
+      await handleCeremony();
+      return;
+    }
+
     if (step === 4) {
       const beneficiaries = getValues("beneficiaries");
       if (!beneficiaries || beneficiaries.length === 0) {
@@ -566,7 +692,7 @@ function VaultWizard() {
         });
         return;
       }
-      await handleSubmit();
+      await handleVaultCreate();
       return;
     }
 
@@ -580,11 +706,12 @@ function VaultWizard() {
   }
 
   function goBack() {
+    if (step === 5) return; // cannot go back after vault is created
     setDirection(-1);
     setStep((s) => s - 1);
   }
 
-  async function handleSubmit() {
+  async function handleVaultCreate() {
     const values = getValues();
     setSubmitting(true);
     setSubmitError(null);
@@ -611,8 +738,49 @@ function VaultWizard() {
           (body as { detail?: string }).detail ?? `Erreur ${res.status}`
         );
       }
+      const data = (await res.json()) as { id: string };
+      setVaultId(data.id);
+      setDirection(1);
+      setStep(5);
+    } catch (err: unknown) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Une erreur est survenue."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleCeremony() {
+    if (!vaultId) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    setCeremonyState("running");
+    try {
+      const salt = randomBytes(16);
+      await runKeyCeremony({
+        vaultId,
+        dak: { kind: "argon2id", password: ceremonyPassword, salt },
+        apiBase: `${API_BASE}/api/v1`,
+      });
+      // Zero the password from state after use — best-effort (GC may retain copies)
+      setCeremonyPassword("");
+      setCeremonyConfirm("");
+
+      const res = await apiFetch(
+        `${API_BASE}/api/v1/vaults/${vaultId}/ceremony/complete/`,
+        { method: "POST" }
+      );
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(
+          (body as { detail?: string }).detail ?? `Erreur ${res.status}`
+        );
+      }
+      setCeremonyState("done");
       router.replace("/dashboard");
     } catch (err: unknown) {
+      setCeremonyState("error");
       setSubmitError(
         err instanceof Error ? err.message : "Une erreur est survenue."
       );
@@ -651,7 +819,7 @@ function VaultWizard() {
           className="text-xs"
           style={{ color: "rgba(232,217,176,0.4)" }}
         >
-          Étape {step} / 4
+          Étape {step} / 5
         </span>
       </header>
 
@@ -662,7 +830,7 @@ function VaultWizard() {
       >
         <div
           className="h-full transition-[width] duration-500"
-          style={{ width: `${(step / 4) * 100}%`, background: "#c4a050" }}
+          style={{ width: `${(step / 5) * 100}%`, background: "#c4a050" }}
         />
       </div>
 
@@ -744,6 +912,16 @@ function VaultWizard() {
                 {step === 2 && <Step2 />}
                 {step === 3 && <Step3 />}
                 {step === 4 && <Step4 />}
+                {step === 5 && (
+                  <Step5
+                    ceremonyState={ceremonyState}
+                    password={ceremonyPassword}
+                    onPasswordChange={setCeremonyPassword}
+                    confirm={ceremonyConfirm}
+                    onConfirmChange={setCeremonyConfirm}
+                    passwordError={passwordError}
+                  />
+                )}
               </motion.div>
             </AnimatePresence>
 
@@ -781,9 +959,11 @@ function VaultWizard() {
                 className="inline-flex items-center gap-2 rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] disabled:opacity-50"
               >
                 {submitting
-                  ? "Création en cours…"
+                  ? (step === 5 ? "Génération des clés…" : "Création en cours…")
+                  : step === 5
+                  ? "Sécuriser mon coffre →"
                   : step === 4
-                  ? "Créer mon coffre"
+                  ? "Créer mon coffre →"
                   : "Continuer →"}
               </button>
             </div>

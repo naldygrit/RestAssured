@@ -27,6 +27,10 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(","
 # Env-driven; localhost default for dev only. No trailing slash.
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
 
+# Public base URL of the Next.js app frontend — used to build email links that
+# land on a UI page rather than the raw API. No trailing slash.
+APP_URL = os.environ.get("APP_URL", "http://localhost:3001").rstrip("/")
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -38,6 +42,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
     # Local
     "core",
@@ -134,17 +139,23 @@ REST_FRAMEWORK = {
         "stripe_session": "20/hour",
         # Session 11: MJPM organisation registration
         "mjpm_register": "10/hour",
+        # Session 12: auth endpoints
+        "auth_register": "10/hour",
+        "password_reset": "5/hour",
+        "kyc_session": "10/hour",
     },
 }
 
 # ---------------------------------------------------------------------------
-# SimpleJWT — 60min access / 7 day refresh (matches SPEC portal session model)
+# SimpleJWT — 15min access / 7 day refresh (SPEC security model)
+# ROTATE_REFRESH_TOKENS + BLACKLIST_AFTER_ROTATION: each refresh issues a new
+# token and invalidates the old one — stolen refresh tokens cannot be reused.
 # ---------------------------------------------------------------------------
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
-    "BLACKLIST_AFTER_ROTATION": False,
+    "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
     "TOKEN_OBTAIN_SERIALIZER": "core.serializers.CustomTokenObtainPairSerializer",
 }
@@ -160,7 +171,7 @@ SIMPLE_JWT = {
 # ---------------------------------------------------------------------------
 AUTH_COOKIE_NAME = "refresh_token"
 AUTH_COOKIE_SECURE = not DEBUG
-AUTH_COOKIE_SAMESITE = "Lax"
+AUTH_COOKIE_SAMESITE = "Strict"
 AUTH_COOKIE_DOMAIN = os.environ.get("AUTH_COOKIE_DOMAIN") or None
 
 # ---------------------------------------------------------------------------

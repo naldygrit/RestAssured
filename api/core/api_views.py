@@ -32,6 +32,9 @@ from core.serializers import (
     MJPMRegisterSerializer,
     NotaireDashboardVaultSerializer,
     NotaireRegisterSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+    RegisterSerializer,
     ShardCustodySerializer,
     VaultCreateSerializer,
 )
@@ -246,6 +249,12 @@ class VaultCreateView(APIView):
     permission_classes = [IsAuthenticated, IsFamilyUser]
 
     def post(self, request: Request) -> Response:
+        profile = getattr(request.user, "profile", None)
+        if profile is None or not profile.email_verified:
+            return Response(
+                {"detail": "Vérifiez votre adresse e-mail avant de créer un coffre."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         serializer = VaultCreateSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         vault: Vault = serializer.save()
@@ -899,4 +908,285 @@ class MJPMDashboardView(APIView):
                 "total_active_wards": active_count,
                 "measures": serializer.data,
             }
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 12 — Registration, email verification, password reset, KYC, ceremony
+# ---------------------------------------------------------------------------
+
+class AuthRegisterThrottle(UserRateThrottle):
+    scope = "auth_register"
+
+
+class PasswordResetThrottle(UserRateThrottle):
+    scope = "password_reset"
+
+
+class KycSessionThrottle(UserRateThrottle):
+    scope = "kyc_session"
+
+
+class RegisterView(APIView):
+    """
+    POST /api/v1/auth/register/
+
+    Creates a User + UserProfile(role=family_user, email_verified=False) and
+    sends a Resend verification email. Returns 201 with {user_id}.
+
+    Security:
+    - No authentication (public endpoint).
+    - AuthRegisterThrottle: 10 POST/hour per IP.
+    - Password validated via Django AUTH_PASSWORD_VALIDATORS.
+    - Email uniqueness checked in serializer.
+    """
+
+    permission_classes = []
+    authentication_classes = []
+    throttle_classes = [AuthRegisterThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        return Response({"user_id": user.id}, status=status.HTTP_201_CREATED)
+
+
+class EmailVerifyView(APIView):
+    """
+    GET /api/v1/auth/verify-email/?token=<signed>
+
+    Verifies the TimestampSigner token (salt='email-verification', 24 h max_age),
+    sets email_verified=True, and emits EMAIL_VERIFIED audit log. Idempotent.
+    Returns 200 JSON so the frontend SPA can handle the redirect.
+    """
+
+    permission_classes = []
+    authentication_classes = []
+
+    def get(self, request: Request) -> Response:
+        from django.core import signing  # noqa: PLC0415
+
+        token = request.query_params.get("token", "")
+        signer = signing.TimestampSigner(salt="email-verification")
+        try:
+            user_pk = signer.unsign(token, max_age=86400)
+        except signing.SignatureExpired:
+            return Response({"detail": "Lien expiré."}, status=status.HTTP_400_BAD_REQUEST)
+        except signing.BadSignature:
+            return Response({"detail": "Lien invalide."}, status=status.HTTP_400_BAD_REQUEST)
+
+        from django.contrib.auth import get_user_model  # noqa: PLC0415
+        User = get_user_model()
+        try:
+            user = User.objects.select_related("profile").get(pk=user_pk)
+        except User.DoesNotExist:
+            return Response({"detail": "Lien invalide."}, status=status.HTTP_400_BAD_REQUEST)
+
+        profile = getattr(user, "profile", None)
+        if profile is not None and not profile.email_verified:
+            profile.email_verified = True
+            profile.save(update_fields=["email_verified"])
+            AuditLog.objects.create(
+                vault=None,
+                actor=user,
+                action=AuditLog.Action.EMAIL_VERIFIED,
+                metadata={},
+                ip_address=_get_client_ip(request),
+            )
+
+        return Response({"email_verified": True})
+
+
+class EmailVerifyResendView(APIView):
+    """
+    POST /api/v1/auth/verify-email/resend/
+
+    Re-sends the verification email for the authenticated user if not yet verified.
+    Throttled via auth_register scope (shared with registration).
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [AuthRegisterThrottle]
+
+    def post(self, request: Request) -> Response:
+        from django.core import signing  # noqa: PLC0415
+        from core.serializers import _send_email  # noqa: PLC0415
+
+        user = request.user
+        profile = getattr(user, "profile", None)
+        if profile is not None and profile.email_verified:
+            return Response({"detail": "E-mail déjà vérifié."}, status=status.HTTP_200_OK)
+
+        signer = signing.TimestampSigner(salt="email-verification")
+        token = signer.sign(str(user.pk))
+        app_url = getattr(settings, "APP_URL", "http://localhost:3001")
+        verify_url = f"{app_url}/verify-email?token={token}"
+
+        _send_email(
+            to=user.email,
+            subject="Vérifiez votre adresse e-mail — RestAssured",
+            html=(
+                f"<p>Cliquez sur le lien ci-dessous pour activer votre compte (valable 24 h) :</p>"
+                f"<p><a href='{verify_url}'>{verify_url}</a></p>"
+            ),
+        )
+        return Response({"detail": "E-mail de vérification renvoyé."}, status=status.HTTP_200_OK)
+
+
+class PasswordResetRequestView(APIView):
+    """
+    POST /api/v1/auth/password-reset/
+
+    Sends a signed reset link. Always returns 200 regardless of whether the
+    email exists — prevents user enumeration.
+
+    Security:
+    - No authentication (public endpoint).
+    - PasswordResetThrottle: 5 POST/hour per IP.
+    - AuditLog: PASSWORD_RESET_REQUESTED (only if email matched).
+    """
+
+    permission_classes = []
+    authentication_classes = []
+    throttle_classes = [PasswordResetThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(
+            {"detail": "Si cet e-mail est enregistré, un lien de réinitialisation a été envoyé."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    """
+    POST /api/v1/auth/password-reset/confirm/
+
+    Validates the signed token (1 h) and sets the new password.
+
+    Security:
+    - No authentication (public endpoint).
+    - PasswordResetThrottle: 5 POST/hour per IP (same scope, re-used).
+    - AuditLog: PASSWORD_RESET_COMPLETED on every success.
+    """
+
+    permission_classes = []
+    authentication_classes = []
+    throttle_classes = [PasswordResetThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({"detail": "Mot de passe réinitialisé."}, status=status.HTTP_200_OK)
+
+
+class CeremonyCompleteView(APIView):
+    """
+    POST /api/v1/vaults/{vault_id}/ceremony/complete/
+
+    Called by the browser after runKeyCeremony() succeeds and both shards B and C
+    are escrowed. The server verifies both escrows exist, then emits
+    MEK_GENERATED + SHARD_A_STORED as server-implied attestation events.
+
+    The browser-side MEK split cannot be independently verified; these events
+    assert only that the ceremony API calls completed successfully. They are
+    idempotent — a duplicate call returns 200 without duplicate log entries.
+
+    Security:
+    - IsAuthenticated + IsFamilyUser: vault owner only.
+    - get_owned_vault: 404 for non-owners.
+    - ShardCeremonyThrottle: shared with shard custody.
+    """
+
+    permission_classes = [IsAuthenticated, IsFamilyUser]
+    throttle_classes = [ShardCeremonyThrottle]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = get_owned_vault(request, vault_id)
+
+        has_b = ShareEscrow.objects.filter(
+            vault=vault, shard_holder=ShareEscrow.ShardHolder.RESTASSURED
+        ).exists()
+        has_c = ShareEscrow.objects.filter(
+            vault=vault, shard_holder=ShareEscrow.ShardHolder.NOTAIRE
+        ).exists()
+
+        if not (has_b and has_c):
+            return Response(
+                {"detail": "Shards B et C doivent être escrowés avant la fin de la cérémonie."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        already_logged = AuditLog.objects.filter(
+            vault=vault, action=AuditLog.Action.MEK_GENERATED
+        ).exists()
+        if already_logged:
+            return Response({"status": "already_complete"}, status=status.HTTP_200_OK)
+
+        with transaction.atomic():
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.MEK_GENERATED,
+                metadata={"implied_by": "ceremony_complete"},
+                ip_address=_get_client_ip(request),
+            )
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.SHARD_A_STORED,
+                metadata={"implied_by": "ceremony_complete"},
+                ip_address=_get_client_ip(request),
+            )
+
+        return Response({"status": "complete"}, status=status.HTTP_200_OK)
+
+
+class KycSessionView(APIView):
+    """
+    POST /api/v1/vaults/{vault_id}/kyc/session/
+
+    Creates a Stripe Identity VerificationSession for the vault owner and
+    returns the client_secret for the stripe.verifyIdentity() browser call.
+
+    The VerificationSession ID is stored as a SHA-256 hash in AuditLog metadata.
+    No PII from Stripe is stored in the RestAssured database — only the hash.
+
+    Security:
+    - IsAuthenticated + IsFamilyUser: vault owner only.
+    - get_owned_vault: 404 for non-owners.
+    - KycSessionThrottle: 10 POST/hour/user.
+    - AuditLog: KYC_INITIATED with hashed session_id only.
+    - STRIPE_SECRET_KEY read at call time; never at module load.
+    """
+
+    permission_classes = [IsAuthenticated, IsFamilyUser]
+    throttle_classes = [KycSessionThrottle]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = get_owned_vault(request, vault_id)
+        stripe.api_key = _stripe_secret_key()
+
+        session = stripe.identity.VerificationSession.create(
+            type="document",
+            metadata={"vault_id": str(vault.id)},
+            options={"document": {"require_matching_selfie": True}},
+        )
+
+        session_id_hash = hashlib.sha256(session["id"].encode()).hexdigest()
+        AuditLog.objects.create(
+            vault=vault,
+            actor=request.user,
+            action=AuditLog.Action.KYC_INITIATED,
+            metadata={"session_id_hash": session_id_hash},
+            ip_address=_get_client_ip(request),
+        )
+
+        return Response(
+            {"client_secret": session["client_secret"]},
+            status=status.HTTP_201_CREATED,
         )

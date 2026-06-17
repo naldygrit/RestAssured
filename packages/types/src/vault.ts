@@ -12,6 +12,24 @@ export enum VaultType {
   GUARDIAN = "gardien_family", // Django: gardien_family (family guardian / protection)
 }
 
+/** Condition types for ConditionalPermission — values match Django choices exactly. */
+export enum ConditionType {
+  IMMEDIATE = "immediate",
+  AFTER_SECOND_DEATH = "after_second_death",
+  AFTER_DELAY_DAYS = "after_delay_days",
+  ON_INCAPACITY = "on_incapacity",
+}
+
+/**
+ * Default condition per vault type — canonical source of truth for both wizard
+ * and API. Python mirror: api/core/serializers.py _CONDITION_DEFAULT.
+ */
+export const CONDITION_DEFAULTS = {
+  [VaultType.SOLO]: ConditionType.IMMEDIATE,
+  [VaultType.JOINT]: ConditionType.AFTER_SECOND_DEATH,
+  [VaultType.GUARDIAN]: ConditionType.ON_INCAPACITY,
+} as const;
+
 /**
  * Vault lifecycle state machine (SPEC §3.7 forward-compat).
  * Solo skips HALF_TRIGGERED. Joint requires it for Sequential Release.

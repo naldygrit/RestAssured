@@ -1,46 +1,18 @@
 import type { Metadata } from "next";
-import { setRequestLocale } from "next-intl/server";
+import { setRequestLocale, getTranslations } from "next-intl/server";
 import { FadeUp } from "@/components/motion/FadeUp";
 import { VaultCardsSection } from "@/components/sections/VaultCardsSection";
 
-export const metadata: Metadata = {
-  title: "RestAssured — Choisissez votre coffre-fort",
-  description:
-    "Solo, À deux, Protection — trois formules ancrées dans le notariat français. Chiffrement local, transmission certifiée, à vie.",
-};
-
-const COFFRES = [
-  {
-    tier:        "Pour vous seul(e)",
-    name:        "Solo",
-    pricePrefix: "à partir de",
-    price:       "€149",
-    extra:       "+ Plénitude €249",
-    desc:        "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.",
-    urgent:      false,
-    isMjpm:      false,
-  },
-  {
-    tier:     "Pour vous deux",
-    name:     "À deux",
-    tagline:  "Votre patrimoine, transmis ensemble.",
-    price:    "€250",
-    priceSub: "pour vous deux · à vie",
-    extra:    "+ Plénitude +€100 par coffre",
-    desc:     "Votre partenaire n'hérite pas automatiquement — quelle que soit la forme de votre union. Deux coffres distincts, enregistrés au FCDDV, liés par le même notaire.",
-    urgent:   true,
-    isMjpm:   false,
-  },
-  {
-    tier:   "Tutelle · Curatelle · MPF",
-    name:   "Protection",
-    price:  "€220",
-    extra:  "+ Plénitude €320",
-    desc:   "Gérez les affaires d'un proche qui ne peut plus le faire seul, sereinement et en règle. Tutelle, curatelle, mandat de protection future — chaque régime est configuré selon ses règles à la création.",
-    urgent: false,
-    isMjpm: false,
-  },
-] as const;
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  return locale === "en"
+    ? { title: "RestAssured | Vaults", description: "Solo, Joint, Protection — three plans anchored in the French notariat. Local encryption, certified transfer, for life." }
+    : { title: "RestAssured — Choisissez votre coffre-fort", description: "Solo, À deux, Protection — trois formules ancrées dans le notariat français. Chiffrement local, transmission certifiée, à vie." };
+}
 
 export default async function CoffresPage({
   params,
@@ -49,6 +21,10 @@ export default async function CoffresPage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const t = await getTranslations("coffres");
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const vaults = t.raw("vaults") as any[];
 
   return (
     <>
@@ -57,7 +33,7 @@ export default async function CoffresPage({
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
           <FadeUp>
             <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-ra-amber">
-              Coffres-forts RestAssured
+              {t("eyebrow")}
             </p>
           </FadeUp>
           <FadeUp delay={0.08}>
@@ -65,8 +41,8 @@ export default async function CoffresPage({
               className="text-4xl font-medium tracking-tight text-ra-ivory sm:text-5xl"
               style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
             >
-              Trois formules.{" "}
-              <span style={{ color: "#c4a050" }}>Un notaire. À vie.</span>
+              {t("heroTitle")}{" "}
+              <span style={{ color: "#c4a050" }}>{t("heroHighlight")}</span>
             </h1>
           </FadeUp>
           <FadeUp delay={0.16}>
@@ -74,8 +50,7 @@ export default async function CoffresPage({
               className="mt-5 max-w-xl text-base leading-relaxed"
               style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "rgba(232,217,176,0.7)" }}
             >
-              Chaque coffre est ancré dans le notariat français dès la création.
-              Votre notaire conserve sa clé. La transmission s'exécute sans démarche supplémentaire.
+              {t("heroSub")}
             </p>
           </FadeUp>
         </div>
@@ -87,7 +62,7 @@ export default async function CoffresPage({
         style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <VaultCardsSection vaults={COFFRES} cols={3} />
+          <VaultCardsSection vaults={vaults} cols={3} />
 
           {/* Add-on section */}
           <div className="mt-10 space-y-2">
@@ -96,16 +71,14 @@ export default async function CoffresPage({
               style={{ borderColor: "rgba(196,160,80,0.2)", background: "#f9f6f0" }}
             >
               <div className="flex-1 min-w-0">
-                <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
+                <span className="text-sm font-semibold text-ra-forest">{t("addOns.plenitudeTitle")}</span>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Votre notaire vous reçoit en étude, examine votre dossier et génère votre clé de
-                  sécurité en présentiel. Vous repartez avec un binder certifié imprimé. La preuve
-                  physique que votre transmission est en ordre.
+                  {t("addOns.plenitudeDesc")}
                 </p>
               </div>
               <div className="flex-shrink-0 text-right">
-                <span className="text-sm font-bold text-ra-forest">+€100</span>
-                <p className="mt-0.5 text-xs text-slate-400">versé à votre notaire</p>
+                <span className="text-sm font-bold text-ra-forest">{t("addOns.plenitudePrice")}</span>
+                <p className="mt-0.5 text-xs text-slate-400">{t("addOns.plenitudePriceSub")}</p>
               </div>
             </div>
             <div
@@ -113,16 +86,14 @@ export default async function CoffresPage({
               style={{ borderColor: "rgba(196,160,80,0.15)", background: "#fafaf9" }}
             >
               <div className="flex-1 min-w-0">
-                <span className="text-sm font-semibold text-ra-forest">Veille Testamentaire</span>
+                <span className="text-sm font-semibold text-ra-forest">{t("addOns.veilleTitle")}</span>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Votre coffre reste à jour automatiquement. Vérification mensuelle, alertes si un
-                  bénéficiaire devient injoignable, synchronisation bancaire via open banking. Votre
-                  notaire est prévenu si vous ne répondez plus.
+                  {t("addOns.veilleDesc")}
                 </p>
               </div>
               <div className="flex-shrink-0 text-right">
                 <span className="text-sm font-bold text-ra-forest">
-                  €49 <span className="text-xs font-normal text-slate-400">/an</span>
+                  {t("addOns.veillePrice")} <span className="text-xs font-normal text-slate-400">{t("addOns.veilleUnit")}</span>
                 </span>
               </div>
             </div>
@@ -131,16 +102,14 @@ export default async function CoffresPage({
               style={{ borderColor: "rgba(196,160,80,0.1)", background: "#f9f6f0" }}
             >
               <div className="flex-1 min-w-0">
-                <span className="text-sm font-semibold text-ra-forest">Concierge</span>
+                <span className="text-sm font-semibold text-ra-forest">{t("addOns.conciergeTitle")}</span>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  À votre décès, vos abonnements et contrats sont résiliés sans que vos proches
-                  n&apos;aient à intervenir. Lettres recommandées envoyées via La Poste, accusés de
-                  réception suivis jusqu&apos;à clôture complète.
+                  {t("addOns.conciergeDesc")}
                 </p>
               </div>
               <div className="flex-shrink-0 text-right">
-                <span className="text-sm font-bold text-ra-forest">€99</span>
-                <p className="mt-0.5 text-xs text-slate-400">prépayé à la création</p>
+                <span className="text-sm font-bold text-ra-forest">{t("addOns.conciergePrice")}</span>
+                <p className="mt-0.5 text-xs text-slate-400">{t("addOns.conciergePriceSub")}</p>
               </div>
             </div>
           </div>
@@ -155,13 +124,10 @@ export default async function CoffresPage({
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
-              Note juridique · Coffre À deux
+              {t("legalNote.eyebrow")}
             </p>
             <p className="text-sm leading-relaxed text-slate-600">
-              L'article 968 du Code civil interdit les testaments conjonctifs : chaque testament doit être un acte unilatéral séparé, signé par une seule personne.
-              Le coffre À deux crée deux coffres distincts, chacun portant l'acte de volonté de l'un des partenaires.
-              Les deux coffres sont liés au même notaire et à la même règle de transmission, mais ils ne forment pas un instrument commun.
-              Cette structure s'applique identiquement aux couples mariés, pacsés, et en union libre.
+              {t("legalNote.body")}
             </p>
           </div>
         </div>
@@ -177,14 +143,14 @@ export default async function CoffresPage({
             className="text-2xl font-medium text-ra-ivory sm:text-3xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            Transmettez ce que vous avez construit.{" "}
-            <span style={{ color: "#c4a050" }}>15 minutes. Une fois.</span>
+            {t("ctaHeading")}{" "}
+            <span style={{ color: "#c4a050" }}>{t("ctaHighlight")}</span>
           </p>
           <a
             href="https://app.restassured.fr"
             className="mt-6 inline-block rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
           >
-            Préparer ma transmission
+            {t("ctaButton")}
           </a>
         </div>
       </section>

@@ -1,8 +1,11 @@
 import base64
 import hashlib
 import hmac
+import os
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core import signing
 from django.db import transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -437,3 +440,167 @@ class MJPMDashboardMeasureSerializer(serializers.ModelSerializer):
             shard_holder=ShareEscrow.ShardHolder.NOTAIRE,
             delivered_at__isnull=True,
         ).exists()
+
+
+# ---------------------------------------------------------------------------
+# Session 12 — Registration + email verification + password reset
+# ---------------------------------------------------------------------------
+
+def _send_email(to: str, subject: str, html: str) -> None:
+    """Send a transactional email via Resend. Fails loudly at call time if
+    RESEND_API_KEY is absent (never at import time)."""
+    import resend  # noqa: PLC0415 — lazy import keeps startup fast when unused
+    resend.api_key = os.environ["RESEND_API_KEY"]
+    resend.Emails.send({
+        "from": os.environ.get("RESEND_FROM_EMAIL", "noreply@restassured.fr"),
+        "to": [to],
+        "subject": subject,
+        "html": html,
+    })
+
+
+class RegisterSerializer(serializers.Serializer):
+    """
+    POST /api/v1/auth/register/
+
+    Creates User + UserProfile(role=family_user, email_verified=False) and
+    sends a Resend verification link. The link contains a HMAC-signed token
+    (TimestampSigner, salt='email-verification') that expires after 24 h.
+
+    Password strength is validated via Django's AUTH_PASSWORD_VALIDATORS.
+    Never returns the password in any response.
+    """
+
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_email(self, value: str) -> str:
+        User = get_user_model()
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Un compte avec cet e-mail existe déjà.")
+        return value.lower()
+
+    def validate_password(self, value: str) -> str:
+        validate_password(value)
+        return value
+
+    def create(self, validated_data: dict):
+        from django.conf import settings  # noqa: PLC0415
+
+        User = get_user_model()
+        email = validated_data["email"]
+
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=email,
+                email=email,
+                password=validated_data["password"],
+            )
+            UserProfile.objects.create(
+                user=user,
+                role=UserProfile.Role.FAMILY_USER,
+                email_verified=False,
+            )
+
+        signer = signing.TimestampSigner(salt="email-verification")
+        token = signer.sign(str(user.pk))
+        app_url = getattr(settings, "APP_URL", "http://localhost:3001")
+        verify_url = f"{app_url}/verify-email?token={token}"
+
+        _send_email(
+            to=email,
+            subject="Vérifiez votre adresse e-mail — RestAssured",
+            html=(
+                f"<p>Bonjour,</p>"
+                f"<p>Cliquez sur le lien ci-dessous pour activer votre compte (valable 24 h) :</p>"
+                f"<p><a href='{verify_url}'>{verify_url}</a></p>"
+                f"<p>Si vous n'avez pas créé de compte, ignorez cet e-mail.</p>"
+            ),
+        )
+        return user
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    """
+    POST /api/v1/auth/password-reset/
+
+    Sends a reset link signed with TimestampSigner (salt='password-reset',
+    1 h expiry). Always returns HTTP 200 regardless of whether the email
+    exists — prevents user enumeration.
+    """
+
+    email = serializers.EmailField()
+
+    def save(self) -> None:  # type: ignore[override]
+        from django.conf import settings  # noqa: PLC0415
+
+        User = get_user_model()
+        email = self.validated_data["email"].lower()
+        try:
+            user = User.objects.get(email__iexact=email)
+        except User.DoesNotExist:
+            return  # silent — no enumeration
+
+        signer = signing.TimestampSigner(salt="password-reset")
+        token = signer.sign(str(user.pk))
+        site_url = getattr(settings, "SITE_URL", "http://localhost:8000")
+        reset_url = f"{site_url}/api/v1/auth/password-reset/confirm/?token={token}"
+
+        AuditLog.objects.create(
+            vault=None,
+            actor=user,
+            action=AuditLog.Action.PASSWORD_RESET_REQUESTED,
+            metadata={},
+        )
+        _send_email(
+            to=email,
+            subject="Réinitialisation de mot de passe — RestAssured",
+            html=(
+                f"<p>Cliquez sur le lien pour réinitialiser votre mot de passe (valable 1 h) :</p>"
+                f"<p><a href='{reset_url}'>{reset_url}</a></p>"
+                f"<p>Si vous n'avez pas demandé de réinitialisation, ignorez cet e-mail.</p>"
+            ),
+        )
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """
+    POST /api/v1/auth/password-reset/confirm/
+
+    Validates the signed token (max_age=3600 s) and sets the new password.
+    Uses Django's AUTH_PASSWORD_VALIDATORS on the new password.
+    """
+
+    token = serializers.CharField()
+    password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_password(self, value: str) -> str:
+        validate_password(value)
+        return value
+
+    def validate(self, data: dict) -> dict:
+        signer = signing.TimestampSigner(salt="password-reset")
+        try:
+            user_pk = signer.unsign(data["token"], max_age=3600)
+        except signing.SignatureExpired:
+            raise serializers.ValidationError({"token": "Ce lien a expiré."})
+        except signing.BadSignature:
+            raise serializers.ValidationError({"token": "Lien invalide."})
+
+        User = get_user_model()
+        try:
+            data["_user"] = User.objects.get(pk=user_pk)
+        except User.DoesNotExist:
+            raise serializers.ValidationError({"token": "Lien invalide."})
+        return data
+
+    def save(self) -> None:  # type: ignore[override]
+        user = self.validated_data["_user"]
+        user.set_password(self.validated_data["password"])
+        user.save(update_fields=["password"])
+        AuditLog.objects.create(
+            vault=None,
+            actor=user,
+            action=AuditLog.Action.PASSWORD_RESET_COMPLETED,
+            metadata={},
+        )
