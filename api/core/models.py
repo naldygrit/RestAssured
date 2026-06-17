@@ -1,11 +1,13 @@
 """
-core/models.py — Session 1 + Session 5.
+core/models.py — Sessions 1, 5, 13.
 
 Session 1: UserProfile, AdminInvitation
 Session 5: NotairePartner, Identity, Vault, VaultOwnership, VaultPurchase,
            PlenitudePurchase, MaintenanceSubscription, Document, Beneficiary,
            ConditionalPermission, ShareEscrow, AuditLog,
            MJPMOrganisation, MJPMMeasure
+Session 13: Vault.trigger_state (TriggerState state machine),
+            DeathDeclaration, INSEEDeathRecord, ClosureLetter
 """
 
 import uuid
@@ -254,8 +256,33 @@ class Vault(models.Model):
         blank=True,
         related_name="vaults",
     )
+    class TriggerState(models.TextChoices):
+        """
+        Post-mortem state machine for vault transmission.
+
+        Transitions:
+          Solo / Gardien:  LIVE → FULLY_TRIGGERED → CLOSED
+          À deux (Joint):  LIVE → HALF_TRIGGERED → FULLY_TRIGGERED → CLOSED
+
+        HALF_TRIGGERED applies only to À deux vaults — it represents the first
+        partner's death being confirmed while the second is still alive. The vault
+        remains sealed; Sequential Release logic waits for the second death.
+        Solo and Protection (Gardien) vaults skip HALF_TRIGGERED entirely.
+        """
+
+        LIVE = "live", "En vie"
+        HALF_TRIGGERED = "half_triggered", "Premier décès confirmé (À deux)"
+        FULLY_TRIGGERED = "fully_triggered", "Décès confirmé — transmission autorisée"
+        CLOSED = "closed", "Clôturé"
+
     fcddv_reference = models.CharField(max_length=100, blank=True)
     is_active = models.BooleanField(default=True)
+    trigger_state = models.CharField(
+        max_length=20,
+        choices=TriggerState.choices,
+        default=TriggerState.LIVE,
+        help_text="Post-mortem state machine. See TriggerState docstring for transition rules.",
+    )
     sealed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -439,7 +466,8 @@ class Document(models.Model):
 
     encryption_key_id references the AES-GCM key envelope in packages/crypto.
     The key itself is NEVER stored in this table.
-    arweave_txid is blank until Session 14 (Arweave integration).
+    arweave_tx_id is populated by POST .../archive/ (Session 14).
+    content_hash is SHA-256 hex of encrypted bytes — Merkle leaf for Session 15 L2 anchoring.
     """
 
     class Category(models.TextChoices):
@@ -467,8 +495,11 @@ class Document(models.Model):
     # Crypto envelope — key lives in packages/crypto, never here
     encryption_key_id = models.CharField(max_length=200)
     encrypted_storage_ref = models.CharField(max_length=500)
-    # Arweave — populated in Session 14
-    arweave_txid = models.CharField(max_length=200, blank=True)
+    # Arweave — populated by POST …/archive/ (Session 14).
+    # arweave_tx_id is public by design; content_hash is SHA-256 of encrypted bytes
+    # and is the Merkle leaf for Session 15 L2 AuditAnchor (no migration needed then).
+    arweave_tx_id = models.CharField(max_length=100, blank=True, default="")
+    content_hash = models.CharField(max_length=64, blank=True, default="")
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -644,6 +675,13 @@ class AuditLog(models.Model):
         KYC_INITIATED = "kyc_initiated", "KYC initié"
         KYC_COMPLETED = "kyc_completed", "KYC validé"
         CEREMONY_STARTED = "ceremony_started", "Cérémonie de clés démarrée"
+        # Session 13 — death trigger + closure letters
+        TRIGGER_STATE_CHANGED = "trigger_state_changed", "État de déclenchement modifié"
+        INSEE_MATCH_FLAGGED = "insee_match_flagged", "Correspondance INSEE signalée (audit)"
+        CLOSURE_LETTER_DISPATCHED = "closure_letter_dispatched", "Lettre de clôture envoyée"
+        CLOSURE_LETTER_DELIVERED = "closure_letter_delivered", "Lettre de clôture délivrée"
+        # Session 14 — Arweave document archival
+        DOCUMENT_ARCHIVED = "document_archived", "Document archivé sur Arweave"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     vault = models.ForeignKey(
@@ -747,3 +785,156 @@ class MJPMMeasure(models.Model):
 
     def __str__(self) -> str:
         return f"{self.organisation} — {self.get_mandate_type_display()} ({self.status})"
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — Death Trigger State Machine
+# ---------------------------------------------------------------------------
+
+
+class DeathDeclaration(models.Model):
+    """
+    Notaire-confirmed death record for a vault owner.
+
+    acte_de_deces_hash stores the SHA-256 hex digest of the official death
+    certificate. The raw PDF is NEVER stored here — audit trail only.
+
+    insee_corroborated is set to True by the ingest_insee_deaths management
+    command when a matching INSEEDeathRecord is found. It is advisory; the
+    declaration is authoritative regardless.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    vault = models.ForeignKey(
+        Vault,
+        on_delete=models.PROTECT,
+        related_name="death_declarations",
+    )
+    declared_by = models.ForeignKey(
+        get_user_model(),
+        on_delete=models.PROTECT,
+        related_name="death_declarations_made",
+        help_text="Must be a notaire with UserProfile.role == NOTAIRE.",
+    )
+    acte_de_deces_hash = models.CharField(
+        max_length=64,
+        help_text="SHA-256 hex digest of the acte de décès. Never the raw file.",
+    )
+    date_of_death = models.DateField()
+    insee_corroborated = models.BooleanField(
+        default=False,
+        help_text="Set by ingest_insee_deaths when INSEE file confirms this death. Advisory only.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Death Declaration"
+        verbose_name_plural = "Death Declarations"
+        # One declaration per vault owner. A vault may have two owners (À deux);
+        # each gets their own record.
+        unique_together = [("vault", "declared_by")]
+
+    def __str__(self) -> str:
+        return f"Décès — {self.vault} ({self.date_of_death})"
+
+
+class INSEEDeathRecord(models.Model):
+    """
+    A parsed row from the INSEE fichier des personnes décédées that matched a
+    RestAssured vault owner.
+
+    This record raises an audit flag ONLY. Under no circumstances does the
+    presence of an INSEEDeathRecord auto-trigger transmission or transition
+    trigger_state. A notaire DeathDeclaration remains the sole authoritative
+    trigger.
+
+    INSEE explicitly disclaims the fichier as unsuitable for certification use.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    nom = models.CharField(max_length=200)
+    prenoms = models.CharField(max_length=200)
+    date_naissance = models.CharField(
+        max_length=8,
+        help_text="YYYYMMDD from INSEE file. May contain 00 for unknown day/month.",
+    )
+    date_deces = models.CharField(
+        max_length=8,
+        help_text="YYYYMMDD from INSEE file.",
+    )
+    code_lieu_naissance = models.CharField(max_length=10, blank=True)
+    # nullable — set when a UserProfile match is found
+    matched_vault = models.ForeignKey(
+        Vault,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="insee_death_records",
+    )
+    flagged = models.BooleanField(
+        default=False,
+        help_text="True once AuditLog.INSEE_MATCH_FLAGGED entry has been created.",
+    )
+    matched_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "INSEE Death Record"
+        verbose_name_plural = "INSEE Death Records"
+
+    def __str__(self) -> str:
+        return f"{self.nom} {self.prenoms} † {self.date_deces}"
+
+
+class ClosureLetter(models.Model):
+    """
+    Phase 4b closure letter dispatched via La Poste LReL (Lettre Recommandée
+    en Ligne) to a financial institution, insurer, or service provider.
+
+    LReL = digital submission, physical delivery. Recipients do NOT need eIDAS
+    infrastructure — correct for banks, insurers, telecoms, utilities.
+    (LRE = fully electronic — requires eIDAS on both sides; NOT used here.)
+
+    lrel_tracking_id is populated by the LaPoste service on successful dispatch.
+    Mock mode sets it to "MOCK-{uuid}" when LA_POSTE_API_KEY is not configured.
+    """
+
+    class RecipientType(models.TextChoices):
+        BANK = "bank", "Banque"
+        INSURER = "insurer", "Assureur"
+        TELECOM = "telecom", "Opérateur télécom"
+        UTILITY = "utility", "Service public / énergie"
+        SUBSCRIPTION = "subscription", "Abonnement"
+        OTHER = "other", "Autre"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "En attente"
+        DISPATCHED = "dispatched", "Envoyé"
+        DELIVERED = "delivered", "Délivré"
+        FAILED = "failed", "Échec"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    vault = models.ForeignKey(
+        Vault,
+        on_delete=models.PROTECT,
+        related_name="closure_letters",
+    )
+    recipient_name = models.CharField(max_length=300)
+    recipient_type = models.CharField(max_length=20, choices=RecipientType.choices)
+    lrel_tracking_id = models.CharField(max_length=200, blank=True)
+    status = models.CharField(
+        max_length=15,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    dispatched_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Closure Letter"
+        verbose_name_plural = "Closure Letters"
+        ordering = ["created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.recipient_name} ({self.status}) — {self.vault}"

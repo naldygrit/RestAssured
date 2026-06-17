@@ -10,7 +10,7 @@ from django.db import transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from core.models import AuditLog, Beneficiary, ConditionalPermission, Document, MJPMMeasure, MJPMOrganisation, NotairePartner, ShareEscrow, UserProfile, Vault, VaultOwnership
+from core.models import AuditLog, Beneficiary, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, MJPMMeasure, MJPMOrganisation, NotairePartner, ShareEscrow, UserProfile, Vault, VaultOwnership
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -604,3 +604,64 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
             action=AuditLog.Action.PASSWORD_RESET_COMPLETED,
             metadata={},
         )
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — Death Declaration + Closure Letters
+# ---------------------------------------------------------------------------
+
+
+class DeathDeclarationCreateSerializer(serializers.Serializer):
+    """POST /api/v1/notaires/vaults/{id}/death-declaration/"""
+
+    acte_de_deces_hash = serializers.CharField(
+        max_length=64,
+        min_length=64,
+        help_text="SHA-256 hex digest of the acte de décès (64 hex chars). Never the raw file.",
+    )
+    date_of_death = serializers.DateField()
+
+    def validate_acte_de_deces_hash(self, value: str) -> str:
+        if not all(c in "0123456789abcdefABCDEF" for c in value):
+            raise serializers.ValidationError("Must be a valid SHA-256 hex string (64 hex chars).")
+        return value.lower()
+
+
+class DeathDeclarationDetailSerializer(serializers.ModelSerializer):
+    declared_by_email = serializers.CharField(source="declared_by.email", read_only=True)
+
+    class Meta:
+        model = DeathDeclaration
+        fields = [
+            "id",
+            "vault",
+            "declared_by_email",
+            "date_of_death",
+            "insee_corroborated",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class ClosureLetterCreateSerializer(serializers.Serializer):
+    """Single closure letter input — POST body is a list of these."""
+
+    recipient_name = serializers.CharField(max_length=300)
+    recipient_type = serializers.ChoiceField(choices=ClosureLetter.RecipientType.choices)
+
+
+class ClosureLetterDetailSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ClosureLetter
+        fields = [
+            "id",
+            "vault",
+            "recipient_name",
+            "recipient_type",
+            "lrel_tracking_id",
+            "status",
+            "dispatched_at",
+            "delivered_at",
+            "created_at",
+        ]
+        read_only_fields = fields

@@ -21,12 +21,17 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.flags import FLAGS, get_flag
-from core.models import AuditLog, MJPMMeasure, MJPMOrganisation, NotairePartner, ShareEscrow, Vault, VaultOwnership
+from core.models import AuditLog, ClosureLetter, DeathDeclaration, Document, MJPMMeasure, MJPMOrganisation, NotairePartner, ShareEscrow, Vault, VaultOwnership
+from core.services.arweave import upload_document as _arweave_upload
 from core.permissions import IsFamilyUser, IsActiveNotaire, IsActiveMJPM, IsMJPMPractitioner, IsNotaire
 from core.serializers import (
     BeneficiaryCreateSerializer,
     BeneficiaryDetailSerializer,
+    ClosureLetterCreateSerializer,
+    ClosureLetterDetailSerializer,
     CustomTokenObtainPairSerializer,
+    DeathDeclarationCreateSerializer,
+    DeathDeclarationDetailSerializer,
     MeSerializer,
     MJPMDashboardMeasureSerializer,
     MJPMRegisterSerializer,
@@ -1188,5 +1193,317 @@ class KycSessionView(APIView):
 
         return Response(
             {"client_secret": session["client_secret"]},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — Death Declaration throttle
+# ---------------------------------------------------------------------------
+
+
+class DeathDeclarationThrottle(UserRateThrottle):
+    """3 per hour — most sensitive action in the system."""
+    scope = "death_declaration"
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — Helper: get vault scoped to the requesting notaire
+# Defence-in-depth: ORM filter + explicit check, 404 always (never 403).
+# ---------------------------------------------------------------------------
+
+
+def _get_death_notaire_vault(request: Request, vault_id) -> Vault:
+    """
+    Returns the vault if:
+      1. The vault exists.
+      2. The requesting user is an active notaire.
+      3. The notaire is assigned to this vault (vault.notaire == notaire).
+    Raises Http404 in all failure cases — never 403.
+    """
+    try:
+        vault = Vault.objects.get(id=vault_id)
+    except Vault.DoesNotExist:
+        raise Http404
+    try:
+        notaire = request.user.notaire_profile
+    except Exception:
+        raise Http404
+    if vault.notaire_id != notaire.id:
+        raise Http404
+    return vault
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — Death Declaration endpoint
+# POST/GET /api/v1/notaires/vaults/{id}/death-declaration/
+# ---------------------------------------------------------------------------
+
+
+class DeathDeclarationView(APIView):
+    """
+    POST — notaire declares a vault owner's death.
+          Rate-limited: 3/hour (DeathDeclarationThrottle).
+          Idempotent: returns 409 if declaration already exists for this vault.
+          Transitions Vault.trigger_state:
+            Solo / Gardien:  LIVE → FULLY_TRIGGERED
+            À deux 1st death: LIVE → HALF_TRIGGERED
+            À deux 2nd death: HALF_TRIGGERED → FULLY_TRIGGERED
+
+    GET  — returns the current declaration status.
+    """
+
+    permission_classes = [IsActiveNotaire]
+    throttle_classes = [DeathDeclarationThrottle]
+
+    def get(self, request: Request, vault_id) -> Response:
+        vault = _get_death_notaire_vault(request, vault_id)
+        decls = DeathDeclaration.objects.filter(vault=vault)
+        if not decls.exists():
+            return Response(
+                {"detail": "Aucune déclaration de décès pour ce coffre."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(DeathDeclarationDetailSerializer(decls, many=True).data)
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = _get_death_notaire_vault(request, vault_id)
+
+        # Idempotency — one declaration per notaire per vault (unique_together: vault + declared_by)
+        existing = DeathDeclaration.objects.filter(vault=vault, declared_by=request.user).first()
+        if existing:
+            return Response(
+                {
+                    "code": "DECLARATION_ALREADY_EXISTS",
+                    "detail": "Une déclaration de décès existe déjà pour ce coffre.",
+                    "declaration": DeathDeclarationDetailSerializer(existing).data,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        serializer = DeathDeclarationCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        with transaction.atomic():
+            decl = DeathDeclaration.objects.create(
+                vault=vault,
+                declared_by=request.user,
+                acte_de_deces_hash=data["acte_de_deces_hash"],
+                date_of_death=data["date_of_death"],
+            )
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.DEATH_DECLARED,
+                metadata={
+                    "declaration_id": str(decl.id),
+                    "date_of_death": str(data["date_of_death"]),
+                },
+                ip_address=_get_client_ip(request),
+            )
+
+            # --- TriggerState transition ---
+            prev_state = vault.trigger_state
+            if vault.vault_type == Vault.VaultType.A_DEUX:
+                # À deux: first death → HALF_TRIGGERED; second → FULLY_TRIGGERED
+                if vault.trigger_state == Vault.TriggerState.LIVE:
+                    vault.trigger_state = Vault.TriggerState.HALF_TRIGGERED
+                elif vault.trigger_state == Vault.TriggerState.HALF_TRIGGERED:
+                    vault.trigger_state = Vault.TriggerState.FULLY_TRIGGERED
+                # Already FULLY_TRIGGERED or CLOSED: no transition
+            else:
+                # Solo, Gardien, and any other type: skip HALF_TRIGGERED
+                if vault.trigger_state == Vault.TriggerState.LIVE:
+                    vault.trigger_state = Vault.TriggerState.FULLY_TRIGGERED
+
+            if vault.trigger_state != prev_state:
+                vault.save(update_fields=["trigger_state", "updated_at"])
+                AuditLog.objects.create(
+                    vault=vault,
+                    actor=request.user,
+                    action=AuditLog.Action.TRIGGER_STATE_CHANGED,
+                    metadata={
+                        "from": prev_state,
+                        "to": vault.trigger_state,
+                        "declaration_id": str(decl.id),
+                    },
+                    ip_address=_get_client_ip(request),
+                )
+
+        return Response(
+            DeathDeclarationDetailSerializer(decl).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — Closure Letters endpoint
+# POST/GET /api/v1/vaults/{id}/closure-letters/
+# ---------------------------------------------------------------------------
+
+
+class ClosureLettersView(APIView):
+    """
+    POST — dispatch closure letters via La Poste LReL.
+          Requires vault.trigger_state == FULLY_TRIGGERED.
+          Body: [{"recipient_name": "...", "recipient_type": "bank"}, ...]
+          Calls dispatch_lrel() for each letter (mock mode when key absent).
+
+    GET  — list all closure letters for this vault.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request, vault_id) -> Response:
+        vault = get_owned_vault(request, vault_id)
+        letters = ClosureLetter.objects.filter(vault=vault)
+        return Response(ClosureLetterDetailSerializer(letters, many=True).data)
+
+    def post(self, request: Request, vault_id) -> Response:
+        from core.services.laposte import dispatch_lrel
+
+        vault = get_owned_vault(request, vault_id)
+
+        if vault.trigger_state != Vault.TriggerState.FULLY_TRIGGERED:
+            return Response(
+                {
+                    "code": "VAULT_NOT_TRIGGERED",
+                    "detail": (
+                        "Les lettres de clôture ne peuvent être envoyées que lorsque le "
+                        "coffre est en état FULLY_TRIGGERED."
+                    ),
+                    "current_state": vault.trigger_state,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        recipients = request.data if isinstance(request.data, list) else [request.data]
+        if not recipients:
+            return Response(
+                {"detail": "Fournissez au moins un destinataire."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = ClosureLetterCreateSerializer(data=recipients, many=True)
+        serializer.is_valid(raise_exception=True)
+
+        created_letters = []
+        with transaction.atomic():
+            for item in serializer.validated_data:
+                letter = ClosureLetter.objects.create(
+                    vault=vault,
+                    recipient_name=item["recipient_name"],
+                    recipient_type=item["recipient_type"],
+                )
+                created_letters.append(letter)
+
+        # Dispatch outside the transaction so DB records exist before HTTP calls
+        for letter in created_letters:
+            dispatch_lrel(letter)
+
+        return Response(
+            ClosureLetterDetailSerializer(created_letters, many=True).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 14 — Arweave document archival
+# ---------------------------------------------------------------------------
+
+
+class DocumentArchiveView(APIView):
+    """
+    POST /api/v1/vaults/{vault_id}/documents/{doc_id}/archive/
+
+    Archives the encrypted document to Arweave via the chain sidecar.
+    Requires vault ownership (404 not 403 for non-owners).
+
+    Request body:
+      { "encrypted_bytes_b64": "<base64-encoded encrypted bytes>" }
+
+    Response:
+      { "tx_id": "...", "gateway_url": "...", "content_hash": "..." }
+
+    Security:
+      - Only encrypted bytes go to Arweave — verified by checking content_hash
+        (SHA-256 of received bytes) is computed here, not from client.
+      - tx_id is public by design: Arweave is a public ledger; document is
+        unreadable without the vault key.
+      - Always 404 not 403 for ownership failures.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, vault_id, doc_id) -> Response:
+        vault = get_owned_vault(request, vault_id)
+
+        try:
+            doc = Document.objects.get(id=doc_id, vault=vault)
+        except Document.DoesNotExist:
+            raise Http404
+
+        if doc.deleted_at is not None:
+            return Response(
+                {"detail": "Ce document a été supprimé."},
+                status=status.HTTP_410_GONE,
+            )
+
+        if doc.arweave_tx_id:
+            return Response(
+                {"detail": "Ce document est déjà archivé.", "tx_id": doc.arweave_tx_id},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        encrypted_bytes_b64 = request.data.get("encrypted_bytes_b64", "")
+        if not encrypted_bytes_b64:
+            return Response(
+                {"detail": "encrypted_bytes_b64 requis."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            encrypted_bytes = base64.b64decode(encrypted_bytes_b64, validate=True)
+        except Exception:
+            return Response(
+                {"detail": "encrypted_bytes_b64 doit être du Base64 valide."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Compute content_hash server-side — client cannot influence it
+        content_hash = hashlib.sha256(encrypted_bytes).hexdigest()
+
+        try:
+            result = _arweave_upload(str(doc.id), encrypted_bytes)
+        except RuntimeError as exc:
+            return Response(
+                {"detail": f"Échec de l'archivage Arweave: {exc}"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        tx_id = result["tx_id"]
+        gateway_url = result["gateway_url"]
+
+        with transaction.atomic():
+            doc.arweave_tx_id = tx_id
+            doc.content_hash = content_hash
+            doc.save(update_fields=["arweave_tx_id", "content_hash", "updated_at"])
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.DOCUMENT_ARCHIVED,
+                metadata={
+                    "document_id": str(doc.id),
+                    "document_name": doc.name,
+                    "tx_id": tx_id,
+                    "gateway_url": gateway_url,
+                    "content_hash": content_hash,
+                    "mock": result.get("mock", False),
+                },
+            )
+
+        return Response(
+            {"tx_id": tx_id, "gateway_url": gateway_url, "content_hash": content_hash},
             status=status.HTTP_201_CREATED,
         )

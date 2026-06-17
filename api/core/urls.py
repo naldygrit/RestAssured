@@ -3,9 +3,12 @@ from django.urls import path
 from core.api_views import (
     BeneficiaryListView,
     CeremonyCompleteView,
+    ClosureLettersView,
     CookieTokenObtainPairView,
     CookieTokenRefreshView,
     CurrentUserView,
+    DeathDeclarationView,
+    DocumentArchiveView,
     EmailVerifyResendView,
     EmailVerifyView,
     FeatureFlagsView,
@@ -53,6 +56,10 @@ urlpatterns = [
     # Session 12 — Key ceremony complete + KYC
     path("vaults/<uuid:vault_id>/ceremony/complete/", CeremonyCompleteView.as_view(), name="ceremony-complete"),
     path("vaults/<uuid:vault_id>/kyc/session/", KycSessionView.as_view(), name="kyc-session"),
+    # Session 13 — Closure letters (vault owner)
+    path("vaults/<uuid:vault_id>/closure-letters/", ClosureLettersView.as_view(), name="vault-closure-letters"),
+    # Session 14 — Arweave document archival
+    path("vaults/<uuid:vault_id>/documents/<uuid:doc_id>/archive/", DocumentArchiveView.as_view(), name="document-archive"),
     # Session 10 — Notaire dashboard
     path("notaires/register/", NotaireRegisterView.as_view(), name="notaire-register"),
     path("notaires/stripe/account/", StripeAccountView.as_view(), name="notaire-stripe-account"),
@@ -60,6 +67,8 @@ urlpatterns = [
     path("notaires/stripe/webhook/", StripeWebhookView.as_view(), name="notaire-stripe-webhook"),
     path("notaires/vaults/<uuid:vault_id>/assign/", VaultAssignNotaireView.as_view(), name="notaire-vault-assign"),
     path("notaires/dashboard/", NotaireDashboardView.as_view(), name="notaire-dashboard"),
+    # Session 13 — Death declaration (notaire only)
+    path("notaires/vaults/<uuid:vault_id>/death-declaration/", DeathDeclarationView.as_view(), name="notaire-death-declaration"),
     # Session 11 — MJPM dashboard
     path("mjpm/register/", MJPMRegisterView.as_view(), name="mjpm-register"),
     path("mjpm/dashboard/", MJPMDashboardView.as_view(), name="mjpm-dashboard"),

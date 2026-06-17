@@ -1,6 +1,7 @@
 """
 Core tests — security fixes (Sessions 1-5), vault endpoint (Session 7),
-beneficiary endpoint (Session 8), Shamir shard endpoints (Session 9).
+beneficiary endpoint (Session 8), Shamir shard endpoints (Session 9),
+death trigger + closure letters (Session 13).
 
 Run: python manage.py test core
 """
@@ -19,8 +20,10 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from unittest.mock import MagicMock
+
 from core.admin_invite import create_and_send_invite
-from core.models import AdminInvitation, AuditLog, Beneficiary, ConditionalPermission, MJPMMeasure, MJPMOrganisation, NotairePartner, ShareEscrow, UserProfile, Vault, VaultOwnership
+from core.models import AdminInvitation, AuditLog, Beneficiary, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, INSEEDeathRecord, MJPMMeasure, MJPMOrganisation, NotairePartner, ShareEscrow, UserProfile, Vault, VaultOwnership
 
 User = get_user_model()
 
@@ -1796,3 +1799,602 @@ class KycSessionTest(TestCase):
         vault = self._create_vault(user)
         resp = APIClient().post(self._url(vault))
         self.assertEqual(resp.status_code, 401)
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — Death Declaration Tests
+# ---------------------------------------------------------------------------
+
+
+_FAKE_SHA256 = "a" * 64  # valid 64-char hex string
+
+
+class DeathDeclarationTestBase(TestCase):
+    DECL_URL = "notaire-death-declaration"
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def _make_family_user(self, email="owner@test.fr"):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _make_notaire(self, email="notaire@test.fr"):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        partner = NotairePartner.objects.create(user=user, etude_name="Étude Test", is_active_partner=True)
+        return user, partner
+
+    def _create_vault(self, owner, vault_type="solo", notaire=None):
+        vault = Vault.objects.create(owner=owner, vault_type=vault_type, notaire=notaire)
+        VaultOwnership.objects.create(vault=vault, user=owner)
+        return vault
+
+    def _url(self, vault):
+        return reverse(self.DECL_URL, kwargs={"vault_id": vault.id})
+
+    def _client(self, user):
+        c = APIClient()
+        c.force_authenticate(user=user)
+        return c
+
+    def _payload(self):
+        return {"acte_de_deces_hash": _FAKE_SHA256, "date_of_death": "2026-01-15"}
+
+
+class DeathDeclarationPostTest(DeathDeclarationTestBase):
+    """POST /api/v1/notaires/vaults/{id}/death-declaration/"""
+
+    def test_solo_vault_transitions_to_fully_triggered(self):
+        owner = self._make_family_user()
+        notaire_user, partner = self._make_notaire()
+        vault = self._create_vault(owner, vault_type="solo", notaire=partner)
+        self.assertEqual(vault.trigger_state, Vault.TriggerState.LIVE)
+
+        resp = self._client(notaire_user).post(self._url(vault), self._payload(), format="json")
+        self.assertEqual(resp.status_code, 201)
+
+        vault.refresh_from_db()
+        self.assertEqual(vault.trigger_state, Vault.TriggerState.FULLY_TRIGGERED)
+        decl = DeathDeclaration.objects.get(vault=vault)
+        self.assertEqual(decl.acte_de_deces_hash, _FAKE_SHA256)
+
+    def test_a_deux_vault_first_death_goes_to_half_triggered(self):
+        owner = self._make_family_user("owner2@test.fr")
+        notaire_user, partner = self._make_notaire("n1@decl.fr")
+        vault = self._create_vault(owner, vault_type="a_deux", notaire=partner)
+
+        resp = self._client(notaire_user).post(self._url(vault), self._payload(), format="json")
+        self.assertEqual(resp.status_code, 201)
+
+        vault.refresh_from_db()
+        self.assertEqual(vault.trigger_state, Vault.TriggerState.HALF_TRIGGERED)
+
+    def test_a_deux_vault_second_death_goes_to_fully_triggered(self):
+        owner = self._make_family_user("owner3@test.fr")
+        notaire_user, partner = self._make_notaire("n2@decl.fr")
+        vault = self._create_vault(owner, vault_type="a_deux", notaire=partner)
+        vault.trigger_state = Vault.TriggerState.HALF_TRIGGERED
+        vault.save()
+        # First declaration by notaire_user; second by notaire2_user
+        notaire2_user, partner2 = self._make_notaire("n3@decl.fr")
+        vault.notaire = partner2
+        vault.save()
+        DeathDeclaration.objects.create(
+            vault=vault,
+            declared_by=notaire_user,
+            acte_de_deces_hash="b" * 64,
+            date_of_death="2026-01-10",
+        )
+        resp = self._client(notaire2_user).post(self._url(vault), self._payload(), format="json")
+        self.assertEqual(resp.status_code, 201)
+        vault.refresh_from_db()
+        self.assertEqual(vault.trigger_state, Vault.TriggerState.FULLY_TRIGGERED)
+
+    def test_gardien_vault_skips_half_triggered(self):
+        owner = self._make_family_user("owner4@test.fr")
+        notaire_user, partner = self._make_notaire("n4@decl.fr")
+        vault = self._create_vault(owner, vault_type="gardien_family", notaire=partner)
+
+        resp = self._client(notaire_user).post(self._url(vault), self._payload(), format="json")
+        self.assertEqual(resp.status_code, 201)
+        vault.refresh_from_db()
+        self.assertEqual(vault.trigger_state, Vault.TriggerState.FULLY_TRIGGERED)
+
+    def test_non_notaire_gets_403(self):
+        owner = self._make_family_user("owner5@test.fr")
+        _, partner = self._make_notaire("n5@decl.fr")
+        vault = self._create_vault(owner, vault_type="solo", notaire=partner)
+        resp = self._client(owner).post(self._url(vault), self._payload(), format="json")
+        self.assertIn(resp.status_code, [403, 404])
+
+    def test_wrong_notaire_gets_404(self):
+        owner = self._make_family_user("owner6@test.fr")
+        _, partner1 = self._make_notaire("n6@decl.fr")
+        notaire2_user, _ = self._make_notaire("n7@decl.fr")
+        vault = self._create_vault(owner, vault_type="solo", notaire=partner1)
+        resp = self._client(notaire2_user).post(self._url(vault), self._payload(), format="json")
+        self.assertEqual(resp.status_code, 404)
+
+    def test_unauthenticated_gets_401(self):
+        owner = self._make_family_user("owner7@test.fr")
+        _, partner = self._make_notaire("n8@decl.fr")
+        vault = self._create_vault(owner, vault_type="solo", notaire=partner)
+        resp = APIClient().post(self._url(vault), self._payload(), format="json")
+        self.assertEqual(resp.status_code, 401)
+
+    def test_idempotent_returns_409(self):
+        owner = self._make_family_user("owner8@test.fr")
+        notaire_user, partner = self._make_notaire("n9@decl.fr")
+        vault = self._create_vault(owner, vault_type="solo", notaire=partner)
+        self._client(notaire_user).post(self._url(vault), self._payload(), format="json")
+        resp = self._client(notaire_user).post(self._url(vault), self._payload(), format="json")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.data["code"], "DECLARATION_ALREADY_EXISTS")
+
+    def test_creates_audit_logs(self):
+        owner = self._make_family_user("owner9@test.fr")
+        notaire_user, partner = self._make_notaire("n10@decl.fr")
+        vault = self._create_vault(owner, vault_type="solo", notaire=partner)
+        self._client(notaire_user).post(self._url(vault), self._payload(), format="json")
+        self.assertTrue(AuditLog.objects.filter(vault=vault, action=AuditLog.Action.DEATH_DECLARED).exists())
+        self.assertTrue(AuditLog.objects.filter(vault=vault, action=AuditLog.Action.TRIGGER_STATE_CHANGED).exists())
+
+    def test_invalid_hash_rejected(self):
+        owner = self._make_family_user("owner10@test.fr")
+        notaire_user, partner = self._make_notaire("n11@decl.fr")
+        vault = self._create_vault(owner, vault_type="solo", notaire=partner)
+        resp = self._client(notaire_user).post(
+            self._url(vault),
+            {"acte_de_deces_hash": "not-a-hash", "date_of_death": "2026-01-15"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+
+
+class DeathDeclarationGetTest(DeathDeclarationTestBase):
+    """GET /api/v1/notaires/vaults/{id}/death-declaration/"""
+
+    def test_returns_404_when_no_declaration(self):
+        owner = self._make_family_user("owner11@test.fr")
+        notaire_user, partner = self._make_notaire("n12@decl.fr")
+        vault = self._create_vault(owner, vault_type="solo", notaire=partner)
+        resp = self._client(notaire_user).get(self._url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_returns_declaration_details(self):
+        owner = self._make_family_user("owner12@test.fr")
+        notaire_user, partner = self._make_notaire("n13@decl.fr")
+        vault = self._create_vault(owner, vault_type="solo", notaire=partner)
+        self._client(notaire_user).post(self._url(vault), self._payload(), format="json")
+        resp = self._client(notaire_user).get(self._url(vault))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("date_of_death", resp.data[0])
+        self.assertIn("insee_corroborated", resp.data[0])
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — Closure Letters Tests
+# ---------------------------------------------------------------------------
+
+
+class ClosureLettersPostTest(TestCase):
+    LETTERS_URL = "vault-closure-letters"
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def _make_user(self, email="cl_owner@test.fr"):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _create_vault(self, owner, trigger_state=Vault.TriggerState.FULLY_TRIGGERED):
+        vault = Vault.objects.create(owner=owner, vault_type="solo", trigger_state=trigger_state)
+        VaultOwnership.objects.create(vault=vault, user=owner)
+        return vault
+
+    def _url(self, vault):
+        return reverse(self.LETTERS_URL, kwargs={"vault_id": vault.id})
+
+    def _client(self, user):
+        c = APIClient()
+        c.force_authenticate(user=user)
+        return c
+
+    def _payload(self):
+        return [{"recipient_name": "BNP Paribas", "recipient_type": "bank"}]
+
+    @patch("core.services.laposte.requests.post")
+    def test_mock_dispatch_returns_mock_tracking_id(self, mock_post):
+        owner = self._make_user()
+        vault = self._create_vault(owner)
+        with self.settings(LA_POSTE_API_KEY=None):
+            resp = self._client(owner).post(self._url(vault), self._payload(), format="json")
+        self.assertEqual(resp.status_code, 201)
+        self.assertTrue(resp.data[0]["lrel_tracking_id"].startswith("MOCK-"))
+        mock_post.assert_not_called()
+
+    def test_requires_fully_triggered_state(self):
+        owner = self._make_user("cl2@test.fr")
+        vault = self._create_vault(owner, trigger_state=Vault.TriggerState.LIVE)
+        with self.settings(LA_POSTE_API_KEY=None):
+            resp = self._client(owner).post(self._url(vault), self._payload(), format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data["code"], "VAULT_NOT_TRIGGERED")
+
+    def test_requires_authentication(self):
+        owner = self._make_user("cl3@test.fr")
+        vault = self._create_vault(owner)
+        resp = APIClient().post(self._url(vault), self._payload(), format="json")
+        self.assertEqual(resp.status_code, 401)
+
+    def test_other_user_gets_404(self):
+        owner = self._make_user("cl4@test.fr")
+        other = self._make_user("cl5@test.fr")
+        vault = self._create_vault(owner)
+        with self.settings(LA_POSTE_API_KEY=None):
+            resp = self._client(other).post(self._url(vault), self._payload(), format="json")
+        self.assertEqual(resp.status_code, 404)
+
+    @patch("core.services.laposte.requests.post")
+    def test_creates_audit_log_per_letter(self, _mock_post):
+        owner = self._make_user("cl6@test.fr")
+        vault = self._create_vault(owner)
+        with self.settings(LA_POSTE_API_KEY=None):
+            self._client(owner).post(
+                self._url(vault),
+                [
+                    {"recipient_name": "BNP", "recipient_type": "bank"},
+                    {"recipient_name": "AXA", "recipient_type": "insurer"},
+                ],
+                format="json",
+            )
+        self.assertEqual(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.CLOSURE_LETTER_DISPATCHED).count(),
+            2,
+        )
+
+
+class ClosureLettersGetTest(TestCase):
+    LETTERS_URL = "vault-closure-letters"
+
+    def _make_user(self, email="clg@test.fr"):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _create_vault(self, owner):
+        vault = Vault.objects.create(owner=owner, vault_type="solo")
+        VaultOwnership.objects.create(vault=vault, user=owner)
+        return vault
+
+    def _url(self, vault):
+        return reverse(self.LETTERS_URL, kwargs={"vault_id": vault.id})
+
+    def test_returns_empty_list(self):
+        owner = self._make_user()
+        vault = self._create_vault(owner)
+        c = APIClient()
+        c.force_authenticate(user=owner)
+        resp = c.get(self._url(vault))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data, [])
+
+    def test_returns_existing_letters(self):
+        owner = self._make_user("clg2@test.fr")
+        vault = self._create_vault(owner)
+        ClosureLetter.objects.create(vault=vault, recipient_name="BNP", recipient_type="bank")
+        c = APIClient()
+        c.force_authenticate(user=owner)
+        resp = c.get(self._url(vault))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.data), 1)
+
+    def test_other_user_gets_404(self):
+        owner = self._make_user("clg3@test.fr")
+        other = self._make_user("clg4@test.fr")
+        vault = self._create_vault(owner)
+        c = APIClient()
+        c.force_authenticate(user=other)
+        resp = c.get(self._url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — INSEE Management Command Tests
+# ---------------------------------------------------------------------------
+
+
+class INSEEIngestTest(TestCase):
+    """
+    INSEE ingest — sacred contract: AUDIT FLAG ONLY, zero auto-trigger.
+    """
+
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="martin@insee.fr",
+            email="martin@insee.fr",
+            password="pass!",
+            first_name="Jean",
+            last_name="Martin",
+        )
+        UserProfile.objects.create(user=self.owner, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        self.vault = Vault.objects.create(owner=self.owner, vault_type="solo")
+        VaultOwnership.objects.create(vault=self.vault, user=self.owner)
+
+    @staticmethod
+    def _row(nom: str, prenoms: str, sexe: str, dob: str, deces: str, lieu: str = "75056") -> str:
+        """
+        Build a fixed-width INSEE death record row (162-char minimum).
+        Positions: 0-79 name, 80 sexe, 81-88 dob, 89-93 lieu_nais,
+                   94-153 commune (60 chars), 154-161 date_deces.
+        """
+        name_field = f"{nom}*{prenoms}/".ljust(80)
+        commune = "PARIS".ljust(60)
+        return f"{name_field}{sexe}{dob}{lieu}{commune}{deces}\n"
+
+    def _run_ingest(self, content: str):
+        from unittest.mock import patch, MagicMock
+        from django.core.management import call_command
+        import io as _io
+
+        mock_resp = MagicMock()
+        mock_resp.content = content.encode("utf-8")
+        mock_resp.raise_for_status = MagicMock()
+
+        with patch("core.management.commands.ingest_insee_deaths.requests.get", return_value=mock_resp):
+            out = _io.StringIO()
+            call_command("ingest_insee_deaths", url="http://mock-insee.fr/file.txt", stdout=out)
+            return out.getvalue()
+
+    def test_valid_match_creates_insee_record(self):
+        self._run_ingest(self._row("MARTIN", "JEAN", "1", "19700101", "20250101"))
+        self.assertTrue(INSEEDeathRecord.objects.filter(matched_vault=self.vault).exists())
+
+    def test_valid_match_creates_audit_log(self):
+        self._run_ingest(self._row("MARTIN", "JEAN", "1", "19700101", "20250101"))
+        self.assertTrue(
+            AuditLog.objects.filter(vault=self.vault, action=AuditLog.Action.INSEE_MATCH_FLAGGED).exists()
+        )
+
+    def test_no_match_on_different_name(self):
+        self._run_ingest(self._row("DUPONT", "JEAN", "1", "19700101", "20250101"))
+        self.assertFalse(INSEEDeathRecord.objects.filter(matched_vault=self.vault).exists())
+
+    def test_never_creates_death_declaration(self):
+        self._run_ingest(self._row("MARTIN", "JEAN", "1", "19700101", "20250101"))
+        self.assertFalse(DeathDeclaration.objects.filter(vault=self.vault).exists())
+
+    def test_trigger_state_never_changed(self):
+        self._run_ingest(self._row("MARTIN", "JEAN", "1", "19700101", "20250101"))
+        self.vault.refresh_from_db()
+        self.assertEqual(self.vault.trigger_state, Vault.TriggerState.LIVE)
+
+    def test_skips_when_death_declaration_exists(self):
+        notaire_user = User.objects.create_user(username="nn@i.fr", email="nn@i.fr", password="p!")
+        UserProfile.objects.create(user=notaire_user, role=UserProfile.Role.NOTAIRE)
+        DeathDeclaration.objects.create(
+            vault=self.vault, declared_by=notaire_user,
+            acte_de_deces_hash="d" * 64, date_of_death="2025-01-01",
+        )
+        self._run_ingest(self._row("MARTIN", "JEAN", "1", "19700101", "20250101"))
+        self.assertFalse(INSEEDeathRecord.objects.filter(matched_vault=self.vault).exists())
+
+    def test_recent_death_not_flagged(self):
+        from datetime import date, timedelta
+        recent = (date.today() - timedelta(days=30)).strftime("%Y%m%d")
+        self._run_ingest(self._row("MARTIN", "JEAN", "1", "19700101", recent))
+        self.assertFalse(INSEEDeathRecord.objects.filter(matched_vault=self.vault).exists())
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — La Poste Mock Mode Unit Tests
+# ---------------------------------------------------------------------------
+
+
+class LaPosteMockModeTest(TestCase):
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username="lp@test.fr", email="lp@test.fr", password="p!")
+        self.vault = Vault.objects.create(owner=self.owner, vault_type="solo")
+
+
+
+    @patch("core.services.laposte.requests.post")
+    def test_mock_mode_returns_mock_tracking_id_no_http(self, mock_post):
+        from core.services.laposte import dispatch_lrel
+        letter = ClosureLetter.objects.create(
+            vault=self.vault, recipient_name="BNP Paribas", recipient_type="bank"
+        )
+        with self.settings(LA_POSTE_API_KEY=None):
+            tracking_id = dispatch_lrel(letter)
+        self.assertTrue(tracking_id.startswith("MOCK-"))
+        mock_post.assert_not_called()
+        letter.refresh_from_db()
+        self.assertEqual(letter.status, ClosureLetter.Status.DISPATCHED)
+
+    @patch("core.services.laposte.requests.post")
+    def test_mock_mode_creates_audit_log(self, _mock_post):
+        from core.services.laposte import dispatch_lrel
+        letter = ClosureLetter.objects.create(
+            vault=self.vault, recipient_name="AXA", recipient_type="insurer"
+        )
+        with self.settings(LA_POSTE_API_KEY=None):
+            dispatch_lrel(letter)
+        log = AuditLog.objects.filter(
+            vault=self.vault,
+            action=AuditLog.Action.CLOSURE_LETTER_DISPATCHED,
+        ).first()
+        self.assertIsNotNone(log)
+        self.assertTrue(log.metadata.get("mock"))
+
+
+# ---------------------------------------------------------------------------
+# Session 14 — Arweave document archival tests
+# ---------------------------------------------------------------------------
+
+_ENCRYPTED_BYTES = b"mock-encrypted-document-bytes-for-testing"
+_ENCRYPTED_B64 = base64.b64encode(_ENCRYPTED_BYTES).decode("ascii")
+_EXPECTED_HASH = hashlib.sha256(_ENCRYPTED_BYTES).hexdigest()
+
+
+class DocumentArchiveTestBase(TestCase):
+    """Shared setup for archive endpoint tests."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="archiver@test.fr",
+            email="archiver@test.fr",
+            password="p@ssw0rd!",
+        )
+        UserProfile.objects.create(user=self.owner, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        self.vault = Vault.objects.create(owner=self.owner, vault_type="solo")
+        VaultOwnership.objects.create(vault=self.vault, user=self.owner)
+        self.doc = Document.objects.create(
+            vault=self.vault,
+            uploaded_by=self.owner,
+            name="testament.pdf",
+            mime_type="application/pdf",
+            size_bytes=len(_ENCRYPTED_BYTES),
+            encryption_key_id="key-abc-123",
+            encrypted_storage_ref="s3://bucket/key",
+        )
+
+    def _url(self):
+        return reverse("document-archive", kwargs={"vault_id": self.vault.id, "doc_id": self.doc.id})
+
+    def _client(self, user=None):
+        c = APIClient()
+        c.force_authenticate(user=user or self.owner)
+        return c
+
+    def _post(self, user=None, body=None):
+        payload = body if body is not None else {"encrypted_bytes_b64": _ENCRYPTED_B64}
+        return self._client(user).post(self._url(), payload, format="json")
+
+
+class DocumentArchiveMockModeTest(DocumentArchiveTestBase):
+    """Mock mode (no ARWEAVE_SIDECAR_URL) — default state."""
+
+    def test_mock_returns_201_with_mock_tx_id(self):
+        resp = self._post()
+        self.assertEqual(resp.status_code, 201)
+        self.assertTrue(resp.data["tx_id"].startswith("MOCK-"))
+
+    def test_mock_content_hash_is_sha256_of_encrypted_bytes(self):
+        resp = self._post()
+        self.assertEqual(resp.data["content_hash"], _EXPECTED_HASH)
+
+    def test_mock_document_fields_populated(self):
+        self._post()
+        self.doc.refresh_from_db()
+        self.assertTrue(self.doc.arweave_tx_id.startswith("MOCK-"))
+        self.assertEqual(self.doc.content_hash, _EXPECTED_HASH)
+
+    def test_mock_audit_log_created(self):
+        self._post()
+        log = AuditLog.objects.filter(
+            vault=self.vault, action=AuditLog.Action.DOCUMENT_ARCHIVED
+        ).first()
+        self.assertIsNotNone(log)
+        self.assertEqual(log.metadata["document_id"], str(self.doc.id))
+        self.assertTrue(log.metadata.get("mock"))
+
+    def test_no_http_call_in_mock_mode(self):
+        with patch("core.services.arweave.requests.post") as mock_post:
+            self._post()
+        mock_post.assert_not_called()
+
+    def test_requires_authentication(self):
+        resp = APIClient().post(self._url(), {"encrypted_bytes_b64": _ENCRYPTED_B64}, format="json")
+        self.assertEqual(resp.status_code, 401)
+
+    def test_non_owner_gets_404(self):
+        other = User.objects.create_user(username="other@test.fr", email="other@test.fr", password="p!")
+        resp = self._post(user=other)
+        self.assertEqual(resp.status_code, 404)
+
+    def test_wrong_vault_doc_gets_404(self):
+        other_vault = Vault.objects.create(owner=self.owner, vault_type="solo")
+        other_doc = Document.objects.create(
+            vault=other_vault, uploaded_by=self.owner,
+            name="other.pdf", mime_type="application/pdf",
+            size_bytes=100, encryption_key_id="k", encrypted_storage_ref="s3://x",
+        )
+        url = reverse("document-archive", kwargs={"vault_id": self.vault.id, "doc_id": other_doc.id})
+        resp = self._client().post(url, {"encrypted_bytes_b64": _ENCRYPTED_B64}, format="json")
+        self.assertEqual(resp.status_code, 404)
+
+    def test_already_archived_returns_409(self):
+        self.doc.arweave_tx_id = "some-existing-tx"
+        self.doc.save()
+        resp = self._post()
+        self.assertEqual(resp.status_code, 409)
+
+    def test_invalid_base64_returns_400(self):
+        resp = self._post(body={"encrypted_bytes_b64": "not-valid-base64!!!"})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_missing_encrypted_bytes_returns_400(self):
+        resp = self._post(body={})
+        self.assertEqual(resp.status_code, 400)
+
+
+class DocumentArchiveSidecarTest(DocumentArchiveTestBase):
+    """Sidecar mode — ARWEAVE_SIDECAR_URL set, mocking HTTP call."""
+
+    @patch("core.services.arweave.requests.post")
+    def test_sidecar_called_with_correct_payload(self, mock_post):
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {
+            "tx_id": "arweave-abc123",
+            "gateway_url": "https://arweave.net/arweave-abc123",
+        }
+        mock_resp.raise_for_status = MagicMock()
+        mock_post.return_value = mock_resp
+
+        with self.settings(ARWEAVE_SIDECAR_URL="http://localhost:4000"):
+            with patch.dict("os.environ", {"ARWEAVE_SIDECAR_URL": "http://localhost:4000"}):
+                resp = self._post()
+
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["tx_id"], "arweave-abc123")
+        mock_post.assert_called_once()
+        call_kwargs = mock_post.call_args
+        posted_url = call_kwargs[0][0] if call_kwargs[0] else call_kwargs[1].get("url", "")
+        self.assertIn("/upload", posted_url)
+        posted_json = call_kwargs[1].get("json", {})
+        self.assertEqual(posted_json["document_id"], str(self.doc.id))
+        self.assertEqual(posted_json["encrypted_bytes_b64"], _ENCRYPTED_B64)
+
+    @patch("core.services.arweave.requests.post")
+    def test_sidecar_tx_id_stored_on_document(self, mock_post):
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {
+            "tx_id": "real-tx-id-xyz",
+            "gateway_url": "https://arweave.net/real-tx-id-xyz",
+        }
+        mock_resp.raise_for_status = MagicMock()
+        mock_post.return_value = mock_resp
+
+        with patch.dict("os.environ", {"ARWEAVE_SIDECAR_URL": "http://localhost:4000"}):
+            self._post()
+
+        self.doc.refresh_from_db()
+        self.assertEqual(self.doc.arweave_tx_id, "real-tx-id-xyz")
+        self.assertEqual(self.doc.content_hash, _EXPECTED_HASH)
+
+    @patch("core.services.arweave.requests.post")
+    def test_sidecar_failure_returns_502(self, mock_post):
+        mock_post.side_effect = Exception("sidecar unreachable")
+
+        with patch.dict("os.environ", {"ARWEAVE_SIDECAR_URL": "http://localhost:4000"}):
+            resp = self._post()
+
+        self.assertEqual(resp.status_code, 502)
+        self.doc.refresh_from_db()
+        self.assertEqual(self.doc.arweave_tx_id, "")

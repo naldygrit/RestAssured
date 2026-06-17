@@ -143,6 +143,8 @@ REST_FRAMEWORK = {
         "auth_register": "10/hour",
         "password_reset": "5/hour",
         "kyc_session": "10/hour",
+        # Session 13: death declaration — most sensitive action in the system
+        "death_declaration": "3/hour",
     },
 }
 
@@ -225,3 +227,37 @@ SHARD_STORAGE_DIR = os.environ.get("SHARD_STORAGE_DIR", str(BASE_DIR / "dev-shar
 # (No settings assignment here — views read os.environ at call time to ensure
 # the server fails at the first relevant request, not at startup, which is
 # appropriate for optional-in-dev credentials.)
+
+# ---------------------------------------------------------------------------
+# Session 13 — La Poste LReL + INSEE
+#
+# LA_POSTE_API_KEY   — Okapi X-Okapi-Key for LReL dispatch. When absent,
+#                      dispatch_lrel() runs in mock mode (MOCK-{uuid} tracking
+#                      ID, no HTTP call). Get key from developer.laposte.fr.
+# LA_POSTE_SANDBOX   — Set "true" to route to Okapi sandbox environment.
+# INSEE_FILE_URL     — URL of the monthly INSEE fichier des personnes décédées
+#                      on data.gouv.fr. Required by ingest_insee_deaths command.
+#                      Fails at command invocation, not at server start.
+#
+# None of these are accessed at module load — all are consumed at call time.
+# ---------------------------------------------------------------------------
+LA_POSTE_API_KEY: str | None = os.environ.get("LA_POSTE_API_KEY")
+LA_POSTE_SANDBOX: bool = os.environ.get("LA_POSTE_SANDBOX", "false").lower() == "true"
+# INSEE_FILE_URL is read at command invocation time in ingest_insee_deaths.py
+# — no settings assignment needed; the management command reads os.environ directly.
+
+# ---------------------------------------------------------------------------
+# Session 14 — Arweave document storage (via chain sidecar)
+#
+# ARWEAVE_SIDECAR_URL — Internal URL of services/chain/ Node.js sidecar.
+#                       When absent, upload_document() returns MOCK-{uuid}.
+#                       Set to http://localhost:4000 in dev once sidecar runs.
+# ARWEAVE_WALLET_JWK  — Arweave JWK wallet JSON string. Used by the sidecar
+#                       (NOT by Django). Django never reads this.
+# ARWEAVE_GATEWAY_URL — Public Arweave gateway for tx_id → URL.
+#                       Default: https://arweave.net
+#
+# None accessed at module load. Read at call time in core/services/arweave.py.
+# ---------------------------------------------------------------------------
+ARWEAVE_SIDECAR_URL: str | None = os.environ.get("ARWEAVE_SIDECAR_URL")
+ARWEAVE_GATEWAY_URL: str = os.environ.get("ARWEAVE_GATEWAY_URL", "https://arweave.net")

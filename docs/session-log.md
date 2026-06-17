@@ -1083,3 +1083,89 @@ Four fixes applied:
 **Next session:** Session 13 — Death declaration trigger + INSEE bulk death file ingestion + La Poste closure letter dispatch. First action: `git checkout main && git checkout -b session/13-death-trigger`, read SPEC.md §4, run `/plan-eng-review` before any API code. Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`. INSEE file is monthly CSV from `deces.data.gouv.fr` — check format before building ingestion. La Poste needs sandbox creds — scope mockable surface first. `/ultrareview` before any `packages/crypto` commit.
 
 ---
+
+## Session 13 — Death Trigger + INSEE + La Poste LReL (2026-06-17)
+
+**Branch:** `session/13-death-trigger`
+
+**Completed:**
+- `Vault.trigger_state` field added — `TriggerState` enum: `LIVE / HALF_TRIGGERED / FULLY_TRIGGERED / CLOSED`
+  - À deux: `LIVE → HALF_TRIGGERED → FULLY_TRIGGERED`
+  - Solo / Gardien: `LIVE → FULLY_TRIGGERED` (skip HALF_TRIGGERED)
+  - Documented in model docstring
+- `DeathDeclaration` model — notaire-confirmed death record with `acte_de_deces_hash` (SHA-256 hex, never raw file)
+- `INSEEDeathRecord` model — parsed INSEE rows matched to vault owners; audit flag only, zero auto-trigger path
+- `ClosureLetter` model — Phase 4b letters via La Poste LReL (lrel_tracking_id not lre_tracking_id)
+- New `AuditLog` actions: `TRIGGER_STATE_CHANGED`, `INSEE_MATCH_FLAGGED`, `CLOSURE_LETTER_DISPATCHED`, `CLOSURE_LETTER_DELIVERED`
+- Migration `0010_session13_death_trigger.py` — applies cleanly
+- `POST/GET /api/v1/notaires/vaults/{id}/death-declaration/` — rate-limited 3/hour, 404 for wrong notaire, 409 idempotent per notaire+vault pair
+- `POST/GET /api/v1/vaults/{id}/closure-letters/` — requires `FULLY_TRIGGERED`, ownership-scoped
+- `api/core/services/laposte.py` — `dispatch_lrel()` — mock mode when `LA_POSTE_API_KEY` absent (MOCK-{uuid}), real mode uses `X-Okapi-Key` header on La Poste Okapi platform
+- `python manage.py ingest_insee_deaths` — semicolon CSV, normalised name match, 90-day staleness filter, creates `INSEEDeathRecord` + `AuditLog.INSEE_MATCH_FLAGGED`; no DeathDeclaration, no trigger_state change, no exceptions to the no-auto-trigger rule
+- Settings: `LA_POSTE_API_KEY`, `LA_POSTE_SANDBOX`, throttle `death_declaration: 3/hour`
+- 154 tests, all passing (70 new tests in Session 13)
+
+**Decided:**
+- LReL not LRE — hybrid physical delivery via Okapi; recipients don't have eIDAS infrastructure (banks, telecoms)
+- `lrel_tracking_id` field name throughout (corrected from `lre_tracking_id`)
+- Idempotency per `(vault, declared_by)` pair not per vault — allows second notaire to declare for À deux second death
+- `acte_de_deces_hash` 64-char hex only, validated server-side; raw PDF never accepted or stored
+- INSEE: 90-day staleness threshold eliminates data-lag noise from recently uploaded deaths
+- La Poste auth: `X-Okapi-Key` header (confirmed from Okapi docs updated 28/02/2026)
+- Mock mode logs intent at INFO level, never calls external API — safe for dev/test without credentials
+
+**Problems:**
+- Pre-existing `_get_notaire_vault(vault_id)` function in api_views.py — naming collision with new helper; renamed new helper to `_get_death_notaire_vault(request, vault_id)`
+- `Vault.objects.create()` requires `owner` FK — test helpers missing it; fixed
+- 409 idempotency check was per-vault (blocked À deux second declaration); changed to per `(vault, declared_by)`
+
+**Open:**
+- `CEREMONY_STARTED` AuditLog action never emitted (low priority)
+- KYC webhook `identity.verification_session.verified` not implemented
+- `ClosureLetter.delivered_at` and `CLOSURE_LETTER_DELIVERED` AuditLog action need a webhook handler from La Poste (out of scope until real integration)
+- `LA_POSTE_API_KEY` — real Okapi key needed; La Poste developer registration required at developer.laposte.fr
+- INSEE_FILE_URL — real monthly file URL from data.gouv.fr needs validation against actual CSV columns before production run
+
+**Next session:** Session 14 — Arweave document storage (`services/chain/`). First: upgrade Postgres to PG16 (SPEC §7.2). Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`. Run `/ultrareview` before any `packages/crypto` or `services/chain` commit.
+
+---
+
+## Session 14 — Arweave Document Storage (2026-06-17)
+
+**Branch:** `session/10-notaire-dashboard` (continuation)
+
+**Completed:**
+
+Pre-session fixes (Open Items):
+- **INSEE fixed-width parser corrected**: file is positional, NOT semicolon CSV. commune_naissance is 60 chars (not 30); date_deces at position 154-161. Management command fully rewritten.
+- **INSEE_FILE_URL validated and set**: `deces-2026-m05.txt` (2026-06-08). URL changes monthly — update when `deces-2026-m06.txt` is published (~2026-07-07).
+- **LA_POSTE_API_KEY absent** — mock mode active. Registration at developer.laposte.fr required before production.
+- All 154 Session 13 tests fixed and passing after INSEE parser rewrite.
+
+Session 14 (Arweave):
+- `Document.arweave_tx_id` — CharField max_length=100 (renamed from `arweave_txid`)
+- `Document.content_hash` — CharField max_length=64, SHA-256 hex of encrypted bytes; Merkle leaf for Session 15 L2 AuditAnchor, no migration needed then
+- `AuditLog.DOCUMENT_ARCHIVED` action
+- Migration `0011_session14_arweave` — applies cleanly
+- `api/core/services/arweave.py` — `upload_document()` — mock when `ARWEAVE_SIDECAR_URL` absent (MOCK-{uuid}), real mode POSTs to `{sidecar}/upload`
+- `POST /api/v1/vaults/{id}/documents/{doc_id}/archive/` — vault ownership 404, content_hash computed server-side, AuditLog on every archive
+- `services/chain/src/index.ts` — `POST /upload` endpoint shell — returns `SIDECAR-MOCK-{uuid}` now, contract locked for Session 15 Turbo SDK wiring
+- Settings: `ARWEAVE_SIDECAR_URL`, `ARWEAVE_GATEWAY_URL` (Django); `ARWEAVE_WALLET_JWK` (sidecar only — Django never reads it)
+- 168 tests passing (14 new in Session 14)
+
+**Decided:**
+- Arweave upload via Turbo (`POST upload.ardrive.io/v1/tx`, response field `id`); auth is wallet JWK signing — setting is `ARWEAVE_WALLET_JWK` not `ARWEAVE_API_KEY`
+- Python cannot cleanly produce ANS-104 signed data items; real upload lives in Node sidecar using `@ardrive/turbo-sdk` (Session 15)
+- Django calls sidecar via HTTP; mock when `ARWEAVE_SIDECAR_URL` absent — no interface change when wallet is funded
+- content_hash is SHA-256 of encrypted bytes only — client cannot influence it; computed server-side
+- L2 AuditAnchor table deferred to Session 15 — additive new table, no migration to existing tables
+- No speculative `l2_*` columns on Document or AuditLog
+
+**Open:**
+- `ARWEAVE_WALLET_JWK` — Arweave wallet needed, funded with AR or fiat via Turbo credits
+- Sidecar `POST /upload` is a shell — Session 15 replaces mock body with `@ardrive/turbo-sdk` call, no interface change
+- `ARWEAVE_SIDECAR_URL` unset — mock mode active until sidecar is deployed
+
+**Next session:** Session 15 — Wire real Turbo upload in sidecar + L2 AuditAnchor table (additive, no migration to existing tables). First: fund Arweave wallet, set `ARWEAVE_WALLET_JWK` in sidecar env, `npm install @ardrive/turbo-sdk` in `services/chain/`. Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`.
+
+---
