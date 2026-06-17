@@ -1,21 +1,18 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { LocaleToggle } from "./LocaleToggle";
 
 const NAV_LINKS = [
-  { href: "/#comment-ca-marche", key: "howItWorks" },
-  { href: "/coffres",            key: "coffres" },
-  { href: "/notaires",           key: "notaires" },
-  { href: "/partenaires/mjpm",   key: "mjpm" },
-  { href: "/equipe",             key: "equipe" },
+  { href: "/#comment-ca-marche", label: "Comment ça marche" },
+  { href: "/coffres",           label: "Coffres" },
+  { href: "/notaires",           label: "Notaires" },
+  { href: "/partenaires/mjpm",   label: "MJPM" },
+  { href: "/equipe",             label: "Équipe" },
 ] as const;
 
 export function Nav() {
-  const t = useTranslations("nav");
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
 
@@ -50,61 +47,58 @@ export function Nav() {
         Rest<span style={{ color: "#c4a050" }}>Assured</span>
       </Link>
 
-      {/* Nav links — centered, only at lg+ so French labels have room */}
-      <div className="flex-1 hidden lg:flex justify-center">
-        <div
-          className="pointer-events-auto flex items-center rounded-full px-5 py-2"
-          style={{ background: "rgba(15,26,10,0.85)", border: "0.5px solid rgba(196,160,80,0.15)" }}
+      {/* Desktop nav links — absolute center */}
+      <div
+        className="pointer-events-auto absolute left-1/2 -translate-x-1/2 hidden md:flex items-center rounded-full px-5 py-2"
+        style={{ background: "rgba(15,26,10,0.85)", border: "0.5px solid rgba(196,160,80,0.15)" }}
+      >
+        <nav
+          className="flex gap-5 text-xs font-medium"
+          style={{ color: "rgba(232,217,176,0.5)" }}
         >
-          <nav
-            className="flex gap-5 text-xs font-medium"
-            style={{ color: "rgba(232,217,176,0.5)" }}
-          >
-            {NAV_LINKS.map(({ href, key }) => (
-              <Link
-                key={href}
-                href={href}
-                className="transition-colors hover:text-ra-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm whitespace-nowrap"
-              >
-                {t(key)}
-              </Link>
-            ))}
-          </nav>
-        </div>
+          {NAV_LINKS.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              className="transition-colors hover:text-ra-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
       </div>
 
-      {/* Right side — always: LocaleToggle; lg+: CTA; below lg: hamburger */}
-      <div className="ml-auto flex items-center gap-3 pointer-events-auto">
-        <LocaleToggle />
-        <a
-          href="https://app.restassured.fr"
-          className="hidden lg:inline-flex rounded-full bg-ra-sky px-3 py-1.5 text-xs font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
-          style={{ letterSpacing: "0.04em" }}
-        >
-          {t("cta")}
-        </a>
-        <button
-          onClick={() => setOpen((v) => !v)}
-          aria-label={open ? t("closeMenu") : t("openMenu")}
-          aria-expanded={open}
-          className="flex h-8 w-8 flex-col items-center justify-center gap-1.5 rounded lg:hidden focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
-        >
-          <span
-            className="block h-0.5 w-5 transition-[transform,opacity] duration-200"
-            style={{ background: "#e8d9b0", transform: open ? "rotate(45deg) translate(3px,3px)" : "none" }}
-          />
-          <span
-            className="block h-0.5 transition-[width,opacity] duration-200"
-            style={{ background: "#e8d9b0", width: open ? "0" : "20px", opacity: open ? 0 : 1 }}
-          />
-          <span
-            className="block h-0.5 w-5 transition-[transform,opacity] duration-200"
-            style={{ background: "#e8d9b0", transform: open ? "rotate(-45deg) translate(3px,-3px)" : "none" }}
-          />
-        </button>
-      </div>
+      {/* Desktop CTA — far right, standalone */}
+      <a
+        href="https://app.restassured.fr"
+        className="ml-auto pointer-events-auto hidden md:block rounded-full bg-ra-sky px-3 py-1.5 text-xs font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
+        style={{ letterSpacing: "0.04em" }}
+      >
+        Préparer ma transmission
+      </a>
 
-      {/* Mobile/tablet dropdown — anchored to right edge */}
+      {/* Mobile: hamburger far right */}
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+        aria-expanded={open}
+        className="pointer-events-auto ml-auto flex h-8 w-8 flex-col items-center justify-center gap-1.5 rounded md:hidden focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
+      >
+        <span
+          className="block h-0.5 w-5 transition-[transform,opacity] duration-200"
+          style={{ background: "#e8d9b0", transform: open ? "rotate(45deg) translate(3px,3px)" : "none" }}
+        />
+        <span
+          className="block h-0.5 transition-[width,opacity] duration-200"
+          style={{ background: "#e8d9b0", width: open ? "0" : "20px", opacity: open ? 0 : 1 }}
+        />
+        <span
+          className="block h-0.5 w-5 transition-[transform,opacity] duration-200"
+          style={{ background: "#e8d9b0", transform: open ? "rotate(-45deg) translate(3px,-3px)" : "none" }}
+        />
+      </button>
+
+      {/* Mobile dropdown — anchored to right edge */}
       <AnimatePresence>
         {open && (
           <motion.div
@@ -116,7 +110,7 @@ export function Nav() {
             style={{ background: "#0f1a0a", border: "0.5px solid rgba(196,160,80,0.2)", overflow: "hidden" }}
           >
             <nav className="flex flex-col p-2 gap-1">
-              {NAV_LINKS.map(({ href, key }) => (
+              {NAV_LINKS.map(({ href, label }) => (
                 <Link
                   key={href}
                   href={href}
@@ -124,7 +118,7 @@ export function Nav() {
                   className="rounded-xl px-4 py-2.5 text-sm transition-colors hover:bg-ra-dark-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
                   style={{ color: "rgba(232,217,176,0.75)" }}
                 >
-                  {t(key)}
+                  {label}
                 </Link>
               ))}
               <a
@@ -132,7 +126,7 @@ export function Nav() {
                 onClick={() => setOpen(false)}
                 className="mt-1 rounded-xl bg-ra-sky px-4 py-2.5 text-center text-sm font-semibold text-white transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
               >
-                {t("cta")}
+                Préparer ma transmission
               </a>
             </nav>
           </motion.div>

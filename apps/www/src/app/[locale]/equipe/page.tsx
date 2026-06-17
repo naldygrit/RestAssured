@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { setRequestLocale, getTranslations } from "next-intl/server";
+import { setRequestLocale } from "next-intl/server";
 
 export const metadata: Metadata = {
   title: "L'équipe",
@@ -17,7 +17,7 @@ const TEAM = [
       "ISC2 Certified Cybersecurity Expert",
       "Behavioral Architect",
     ],
-    focusKey: "focusOO" as const,
+    focus: "Vision produit, architecture Zéro-Connaissance et protocoles de sécurité.",
   },
   {
     name:        "Larry Omoareghan",
@@ -28,7 +28,7 @@ const TEAM = [
       "The Pensions Regulator — Gouvernement britannique",
       "Product veteran · Interswitch (licorne fintech africaine)",
     ],
-    focusKey: "focusLO" as const,
+    focus: "Stratégie produit, roadmap et cadres réglementaires.",
   },
   {
     name:        "Oluwabunmi Balogun",
@@ -39,7 +39,7 @@ const TEAM = [
       "Pipeline B2B construit : +12 M£",
       "Techstars & 500 Global — Batch 2024",
     ],
-    focusKey: "focusOB" as const,
+    focus: "Go-to-Market, partenariats notariaux « Zéro-CAC » et relations investisseurs.",
   },
 ] as const;
 
@@ -50,27 +50,28 @@ export default async function EquipePage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("equipe");
 
   return (
     <>
       <section className="bg-ra-forest text-ra-ivory">
         <div className="mx-auto max-w-4xl px-4 py-20 text-center sm:px-6 sm:py-28">
           <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-ra-amber">
-            {t("eyebrow")}
+            L'équipe
           </p>
           <h1
             className="text-4xl font-medium tracking-tight sm:text-5xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            {t("heroTitle")}
-            <br className="hidden sm:block" /> {t("heroTitleLine2")}
+            Construire ce que le notariat français
+            <br className="hidden sm:block" /> ne peut pas faire seul.
           </h1>
           <p
             className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed"
             style={{ color: "rgba(232,217,176,0.65)" }}
           >
-            {t("heroSub")}
+            RestAssured est fondé par une équipe franco-africaine qui n'a pas
+            hérité de relations institutionnelles — et qui construit le produit
+            précisément pour cette raison. La difficulté est notre avantage concurrentiel.
           </p>
         </div>
       </section>
@@ -78,7 +79,7 @@ export default async function EquipePage({
       <section className="bg-white py-20 sm:py-28">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-3">
-            {TEAM.map(({ name, role, initials, credentials, focusKey }) => (
+            {TEAM.map(({ name, role, initials, credentials, focus }) => (
               <div
                 key={name}
                 className="rounded-sm border bg-ra-parchment p-8"
@@ -106,8 +107,8 @@ export default async function EquipePage({
                   ))}
                 </ul>
                 <p className="mt-4 text-sm leading-relaxed text-slate-600">
-                  <span className="font-medium text-ra-forest">{t("focusLabel")}</span>
-                  {t(focusKey)}
+                  <span className="font-medium text-ra-forest">Focus : </span>
+                  {focus}
                 </p>
               </div>
             ))}
@@ -122,10 +123,12 @@ export default async function EquipePage({
             className="text-2xl font-medium tracking-tight text-ra-forest"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            {t("incubateurTitle")}
+            Incubé par Paris&amp;Co
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-slate-600">
-            {t("incubateurBody")}
+            Paris&amp;Co est l'agence d'innovation économique de la Ville de Paris.
+            RestAssured est intégré dans la cohorte 2026 — une validation institutionnelle
+            indépendante du produit et de l'équipe.
           </p>
         </div>
       </section>
@@ -137,14 +140,19 @@ export default async function EquipePage({
             className="text-center text-2xl font-medium tracking-tight text-ra-forest"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            {t("companyTitle")}
+            L'entreprise
           </h2>
           <div
             className="mt-8 rounded-sm border bg-ra-parchment p-8 text-sm"
             style={{ borderColor: "rgba(196,160,80,0.2)" }}
           >
             <dl className="grid gap-4 sm:grid-cols-2">
-              {(t.raw("companyFields") as Array<{ dt: string; dd: string }>).map(({ dt, dd }) => (
+              {[
+                { dt: "Forme juridique", dd: "SAS RestAssured" },
+                { dt: "Siège social",    dd: "Paris, France" },
+                { dt: "Incubateur",      dd: "Paris&Co — Cohorte 2026" },
+                { dt: "Contact général", dd: "contact@restassured.fr" },
+              ].map(({ dt, dd }) => (
                 <div key={dt}>
                   <dt className="text-xs font-semibold uppercase tracking-widest text-slate-400">
                     {dt}

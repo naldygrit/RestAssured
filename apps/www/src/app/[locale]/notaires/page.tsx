@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { setRequestLocale, getTranslations } from "next-intl/server";
+import { setRequestLocale } from "next-intl/server";
 import { RoiCalculator } from "@/components/notaires/RoiCalculator";
 
 export const metadata: Metadata = {
@@ -7,6 +7,15 @@ export const metadata: Metadata = {
   description:
     "RestAssured réduit la collecte de documents de 4-6 heures à moins de 30 minutes par dossier. Devenez notaire partenaire.",
 };
+
+const CASE_FILE_ITEMS = [
+  "Déclaration de succession pré-remplie (formulaire 2705-SD, cerfa n°11277)",
+  "Inventaire des actifs avec IBAN et références de contrat",
+  "Registre des bénéficiaires avec identités hachées et règles de libération",
+  "Copie numérique du testament avec avertissement légal (l'original papier fait foi)",
+  "Référence FCDDV si enregistrement demandé par le client",
+  "Export compatible Genapi / iNot (format structuré JSON/XML)",
+] as const;
 
 const CICLADE_DEMO = [
   {
@@ -32,45 +41,43 @@ export default async function NotairesPage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("notaires");
-
-  const roiBenefits = t.raw("roiBenefits") as string[];
-  const caseFileItems = t.raw("caseFileItems") as string[];
 
   return (
     <>
       <section className="bg-ra-forest text-ra-ivory">
         <div className="mx-auto max-w-4xl px-4 py-20 text-center sm:px-6 sm:py-28">
           <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-ra-amber">
-            {t("eyebrow")}
+            Pour les notaires partenaires
           </p>
           <h1
             className="text-4xl font-medium tracking-tight sm:text-5xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            {t("heroTitle")}
+            4 à 6 heures de collecte.
             <br className="hidden sm:block" />
-            <span style={{ color: "#c4a050" }}>{t("heroHighlight")}</span>
+            <span style={{ color: "#c4a050" }}>Moins de 30 minutes avec RestAssured.</span>
           </h1>
           <p
             className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed"
             style={{ color: "rgba(232,217,176,0.65)" }}
           >
-            {t("heroSub")}
+            À l'ouverture d'une succession, votre client RestAssured vous remet
+            un dossier pré-rempli : déclaration 2705-SD, inventaire des actifs,
+            références Ciclade, export Genapi. Vous relisez, vous signez.
           </p>
           <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
             <a
               href="#devenir-partenaire"
               className="rounded bg-ra-amber px-8 py-3.5 text-sm font-semibold text-ra-forest transition-opacity hover:opacity-90"
             >
-              {t("ctaPartner")}
+              Devenir partenaire
             </a>
             <a
               href="#calculateur"
               className="rounded border px-8 py-3.5 text-sm font-semibold transition-colors"
               style={{ borderColor: "rgba(232,217,176,0.2)", color: "rgba(232,217,176,0.6)" }}
             >
-              {t("ctaCalculate")}
+              Calculer mon gain de temps
             </a>
           </div>
         </div>
@@ -84,13 +91,21 @@ export default async function NotairesPage({
                 className="text-3xl font-medium tracking-tight text-ra-forest"
                 style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
               >
-                {t("roiTitle")}
+                Combien de temps gagnez-vous par mois ?
               </h2>
               <p className="mt-4 text-lg text-slate-600">
-                {t("roiBody")}
+                La collecte de documents représente aujourd'hui 4 à 6 heures de
+                travail par dossier de succession. RestAssured réduit ce temps à
+                moins de 30 minutes — le dossier arrive pré-rempli dans votre
+                tableau de bord.
               </p>
               <div className="mt-8 space-y-4 text-sm text-slate-600">
-                {roiBenefits.map((item) => (
+                {[
+                  "Dossier de succession pré-rempli à l'ouverture",
+                  "Déclaration 2705-SD générée avec les données du client",
+                  "Export Genapi / iNot inclus dès le dossier initial",
+                  "Vos honoraires Plénitude perçus directement via votre compte Stripe",
+                ].map((item) => (
                   <p key={item} className="flex items-start gap-3">
                     <span className="mt-0.5 flex-shrink-0 font-bold text-ra-amber">✓</span>
                     {item}
@@ -106,8 +121,8 @@ export default async function NotairesPage({
             className="mt-10 rounded-sm border px-5 py-3"
             style={{ borderColor: "rgba(196,160,80,0.2)", background: "#ffffff" }}
           >
-            <span className="text-sm font-semibold text-ra-forest">{t("dashboardLabel")}</span>
-            <span className="ml-2 text-xs text-slate-500">{t("dashboardSub")}</span>
+            <span className="text-sm font-semibold text-ra-forest">Tableau de bord</span>
+            <span className="ml-2 text-xs text-slate-500">inclus dans le partenariat · gratuit jusqu'à 5 coffres actifs · €10/coffre/an au-delà</span>
           </div>
         </div>
       </section>
@@ -119,13 +134,14 @@ export default async function NotairesPage({
             className="text-3xl font-medium tracking-tight text-ra-forest sm:text-4xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            {t("caseFileTitle")}
+            Le dossier de succession que vous recevez
           </h2>
           <p className="mt-4 max-w-2xl text-lg text-slate-600">
-            {t("caseFileSub")}
+            À la confirmation du décès dans votre tableau de bord, le dossier
+            suivant est immédiatement disponible en téléchargement et en export.
           </p>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2">
-            {caseFileItems.map((item) => (
+            {CASE_FILE_ITEMS.map((item) => (
               <li
                 key={item}
                 className="flex items-start gap-3 rounded-sm border bg-ra-parchment p-4 text-sm text-slate-700"
@@ -147,28 +163,28 @@ export default async function NotairesPage({
               className="text-3xl font-medium tracking-tight text-ra-forest"
               style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
             >
-              {t("cicladeTitle")}
+              Comptes dormants identifiés via Ciclade
             </h2>
             <span
               className="rounded px-3 py-1 text-xs font-semibold"
               style={{ background: "rgba(196,160,80,0.12)", color: "#78350f", border: "0.5px solid rgba(196,160,80,0.3)" }}
             >
-              {t("cicladeBadge")}
+              Démonstration — données fictives
             </span>
           </div>
           <p className="mt-3 text-slate-600">
-            {t("cicladeDesc")}
+            Exemple de résultat pour un dossier fictif : Durand Jean, décédé le 15 mars 2026.
           </p>
           <div className="mt-8 overflow-x-auto rounded-sm border bg-white"
             style={{ borderColor: "rgba(196,160,80,0.2)" }}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-ra-parchment text-left text-xs font-semibold uppercase tracking-widest text-slate-500">
-                  <th className="px-6 py-4">{t("cicladeColInstitution")}</th>
-                  <th className="px-6 py-4">{t("cicladeColType")}</th>
-                  <th className="px-6 py-4">{t("cicladeColRef")}</th>
-                  <th className="px-6 py-4">{t("cicladeColSolde")}</th>
-                  <th className="px-6 py-4">{t("cicladeColStatus")}</th>
+                  <th className="px-6 py-4">Établissement</th>
+                  <th className="px-6 py-4">Type</th>
+                  <th className="px-6 py-4">Référence</th>
+                  <th className="px-6 py-4">Solde estimé</th>
+                  <th className="px-6 py-4">Statut</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -185,7 +201,7 @@ export default async function NotairesPage({
               <tfoot>
                 <tr className="bg-ra-parchment">
                   <td colSpan={3} className="px-6 py-3 text-sm font-semibold text-ra-forest">
-                    {t("cicladeTotal")}
+                    Total récupérable
                   </td>
                   <td className="px-6 py-3 text-sm font-bold text-ra-forest">4 150 €</td>
                   <td />
@@ -194,7 +210,8 @@ export default async function NotairesPage({
             </table>
           </div>
           <p className="mt-3 text-xs text-slate-400">
-            {t("cicladeNote")}
+            Démonstration avec données fictives. L'intégration live avec la Caisse des Dépôts
+            (Ciclade) est prévue en v2 après signature du partenariat CDC.
           </p>
         </div>
       </section>
@@ -206,36 +223,42 @@ export default async function NotairesPage({
             className="text-center text-3xl font-medium tracking-tight text-ra-forest sm:text-4xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            {t("honoraireTitle")}
+            Votre honoraire Plénitude — transparent et direct
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-center text-lg text-slate-600">
-            {t("honoraireSub")}
+            RestAssured ne prélève rien sur vos honoraires. Zéro.
           </p>
           <div className="mt-10 rounded-sm border bg-ra-parchment p-8"
             style={{ borderColor: "rgba(196,160,80,0.2)" }}>
             <p className="text-sm leading-relaxed text-slate-700">
-              {t("honoraireBody")}
+              Le tarif Plénitude du Coffre Solo est de <strong>249 €</strong> pour le client.
+              Il comprend deux composantes distinctes :
             </p>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <div className="rounded-sm border bg-white p-6"
                 style={{ borderColor: "rgba(196,160,80,0.15)" }}>
                 <p className="text-2xl font-bold text-ra-sky">149 €</p>
-                <p className="mt-1 text-sm font-semibold text-ra-forest">{t("honoraireRA")}</p>
+                <p className="mt-1 text-sm font-semibold text-ra-forest">Prestation RestAssured</p>
                 <p className="mt-2 text-xs text-slate-500">
-                  {t("honoraireRADesc")}
+                  Coordination du rendez-vous, binder certifié physique,
+                  infrastructure plateforme. RestAssured conserve cette partie.
                 </p>
               </div>
               <div className="rounded-sm border bg-white p-6"
                 style={{ borderColor: "rgba(196,160,80,0.15)" }}>
                 <p className="text-2xl font-bold text-ra-amber">100 €</p>
-                <p className="mt-1 text-sm font-semibold text-ra-forest">{t("honoraireNotaire")}</p>
+                <p className="mt-1 text-sm font-semibold text-ra-forest">Votre honoraire de conseil</p>
                 <p className="mt-2 text-xs text-slate-500">
-                  {t("honoraireNotaireDesc")}
+                  Votre conseil patrimonial lors du rendez-vous Plénitude,
+                  facturé sous votre propre convention d'honoraires. Versé à 100 %
+                  sur votre compte Stripe Connect. RestAssured ne touche rien.
                 </p>
               </div>
             </div>
             <p className="mt-4 text-xs text-slate-400">
-              {t("honoraireDisclaimer")}
+              Structure validée au regard des règles déontologiques notariales
+              (Décret 2023-1297, apporteur d'affaires). Confirmation juridique
+              en cours avant déploiement commercial.
             </p>
           </div>
         </div>
@@ -248,10 +271,12 @@ export default async function NotairesPage({
             className="text-center text-3xl font-medium tracking-tight sm:text-4xl"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            {t("joinTitle")}
+            Rejoindre le réseau partenaire
           </h2>
           <p className="mt-4 text-center" style={{ color: "rgba(232,217,176,0.65)" }}>
-            {t("joinSub")}
+            Nous constituons notre réseau pilote de 5 à 10 études.
+            L'intégration est gratuite. Le partenariat comprend le tableau de bord
+            notaire, les dossiers de succession pré-remplis, et vos honoraires Plénitude.
           </p>
           <form
             action="mailto:partenaires@restassured.fr"
@@ -262,48 +287,48 @@ export default async function NotairesPage({
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-widest text-ra-amber/40">
-                  {t("formName")}
+                  Prénom et nom
                 </label>
                 <input
                   type="text" name="nom"
                   className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
                   style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
-                  placeholder={t("formNamePlaceholder")}
+                  placeholder="Maître Marie Dupont"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-widest text-ra-amber/40">
-                  {t("formEtude")}
+                  Nom de l'étude
                 </label>
                 <input
                   type="text" name="etude"
                   className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
                   style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
-                  placeholder={t("formEtudePlaceholder")}
+                  placeholder="SCP Dupont &amp; Associés"
                 />
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-widest text-ra-amber/40">
-                  {t("formEmail")}
+                  E-mail professionnel
                 </label>
                 <input
                   type="email" name="email"
                   className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
                   style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
-                  placeholder={t("formEmailPlaceholder")}
+                  placeholder="contact@etude-dupont.fr"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-widest text-ra-amber/40">
-                  {t("formVille")}
+                  Ville
                 </label>
                 <input
                   type="text" name="ville"
                   className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
                   style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
-                  placeholder={t("formVillePlaceholder")}
+                  placeholder="Paris, Lyon, Bordeaux…"
                 />
               </div>
             </div>
@@ -311,10 +336,10 @@ export default async function NotairesPage({
               type="submit"
               className="w-full rounded bg-ra-sky py-3.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2"
             >
-              {t("formSubmit")}
+              Envoyer ma candidature
             </button>
             <p className="text-center text-xs" style={{ color: "rgba(232,217,176,0.35)" }}>
-              {t("formNote")}
+              Ce formulaire ouvre votre client e-mail. Intégration API en Session 6.
             </p>
           </form>
         </div>
