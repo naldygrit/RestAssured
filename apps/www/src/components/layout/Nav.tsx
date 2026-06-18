@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { useLocale } from "next-intl";
 
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
@@ -25,8 +25,8 @@ function localHref(href: string, isEn: boolean): string {
 export function Nav() {
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
-  const pathname = usePathname();
-  const isEn = pathname === "/en" || pathname.startsWith("/en/");
+  const locale = useLocale();
+  const isEn = locale === "en";
 
   useEffect(() => {
     const el = headerRef.current;

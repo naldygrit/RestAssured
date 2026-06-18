@@ -1,18 +1,13 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useLocale } from "next-intl";
 
 export function LocaleSwitcher() {
-  const pathname = usePathname();
-  const isEn = pathname === "/en" || pathname.startsWith("/en/");
+  const locale = useLocale();
+  const isEn = locale === "en";
 
   function toggle() {
-    const target = isEn
-      ? pathname.replace(/^\/en/, "") || "/"
-      : `/en${pathname}`;
-    // Full navigation required: locale switch must flush the root layout tree.
-    // router.push() inside startTransition skips usePathname updates in shared layouts.
-    window.location.assign(target);
+    window.location.assign(isEn ? "/" : "/en");
   }
 
   return (

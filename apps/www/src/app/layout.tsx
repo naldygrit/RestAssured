@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Cormorant_Garamond, Playfair_Display } from "next/font/google";
 import { getLocale } from "next-intl/server";
-import { Nav }            from "@/components/layout/Nav";
 import { Footer }          from "@/components/layout/Footer";
 import { MotionProvider }  from "@/components/motion/MotionProvider";
 import "./globals.css";
@@ -58,8 +57,7 @@ export default async function RootLayout({
     >
       <body className="flex min-h-screen flex-col bg-ra-parchment text-ra-forest">
         <MotionProvider>
-          <Nav />
-          <main className="flex-1">{children}</main>
+          {children}
           <Footer />
         </MotionProvider>
       </body>
