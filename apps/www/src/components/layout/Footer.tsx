@@ -30,7 +30,7 @@ export async function Footer() {
     <footer className="bg-ra-forest" style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}>
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
 
-        <div className="grid gap-10 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
 
           {/* Brand column */}
           <div>
