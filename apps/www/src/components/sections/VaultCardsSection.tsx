@@ -1,5 +1,6 @@
 "use client";
 import { motion, useReducedMotion } from "motion/react";
+import { useTranslations } from "next-intl";
 import { VaultCardsMobile } from "./VaultCardsMobile";
 
 interface coffre {
@@ -20,6 +21,7 @@ interface coffre {
 
 export function VaultCardsSection({ vaults, cols = 4 }: { vaults: readonly coffre[]; cols?: 2 | 3 | 4 }) {
   const reducedMotion = useReducedMotion();
+  const t = useTranslations("shared");
   const gridCols =
     cols === 2 ? "sm:grid-cols-2" :
     cols === 3 ? "sm:grid-cols-3" :
@@ -77,15 +79,14 @@ export function VaultCardsSection({ vaults, cols = 4 }: { vaults: readonly coffr
                 {price}
               </p>
               {priceSub && <p className="mt-0.5 text-xs text-ra-ivory/60">{priceSub}</p>}
-              {!isMjpm && !priceSub && <p className="mt-0.5 text-xs text-ra-ivory/50">à vie · transmission incluse</p>}
+              {!isMjpm && !priceSub && <p className="mt-0.5 text-xs text-ra-ivory/50">{t("lifeLabel")}</p>}
               <div className="my-3 h-px bg-ra-amber/20" />
               <p className="mb-3 text-xs leading-relaxed text-ra-ivory/65 flex-1">{desc}</p>
               {addOns
                 ? <div className="space-y-1">{addOns.map((line) => <p key={line} className="text-xs text-ra-ivory/50">{line}</p>)}</div>
                 : extra && <p className="text-xs text-ra-ivory/50">{extra}</p>
               }
-              
-                <a href={isMjpm ? "/partenaires/mjpm" : "https://app.restassured.fr"}
+              <a href={isMjpm ? "/partenaires/mjpm" : "https://app.restassured.fr"}
                 className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a2410]"
                 style={
                   isMjpm
@@ -95,7 +96,7 @@ export function VaultCardsSection({ vaults, cols = 4 }: { vaults: readonly coffr
                     : { border: "0.5px solid rgba(196,160,80,0.4)", color: "#e8d9b0" }
                 }
               >
-                {isMjpm ? "Découvrir l'offre →" : (cta ?? `Choisir ${name}`)}
+                {isMjpm ? t("mjpmCta") : (cta ?? t("vaultChoose", { name }))}
               </a>
             </div>
           </motion.div>

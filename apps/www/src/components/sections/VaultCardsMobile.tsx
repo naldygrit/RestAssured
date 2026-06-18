@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { motion } from "motion/react";
+import { useTranslations } from "next-intl";
 
 interface coffre {
   tier: string;
@@ -21,6 +22,7 @@ interface coffre {
 }
 
 export function VaultCardsMobile({ vaults }: { vaults: readonly coffre[] }) {
+  const t = useTranslations("shared");
   const [emblaRef, emblaApi] = useEmblaCarousel({
     align: "start",
     loop: false,
@@ -41,7 +43,6 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly coffre[] }) {
 
   return (
     <div className="mt-8">
-      {/* Carousel viewport */}
       <div ref={emblaRef} className="overflow-hidden">
         <div className="flex gap-4">
           {vaults.map(({ tier, name, tagline, pricePrefix, price, priceSub, extra, addOns, hideName, cta, desc, urgent, isMjpm }) => (
@@ -83,7 +84,7 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly coffre[] }) {
                 {price}
               </p>
               {priceSub && <p className="mt-0.5 text-xs text-ra-ivory/60">{priceSub}</p>}
-              {!isMjpm && !priceSub && <p className="mt-0.5 text-xs text-ra-ivory/50">à vie · transmission incluse</p>}
+              {!isMjpm && !priceSub && <p className="mt-0.5 text-xs text-ra-ivory/50">{t("lifeLabel")}</p>}
               <div className="my-3 h-px bg-ra-amber/20" />
               <p className="mb-3 text-xs leading-relaxed text-ra-ivory/65 flex-1">{desc}</p>
               {addOns
@@ -101,21 +102,20 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly coffre[] }) {
                     : { border: "0.5px solid rgba(196,160,80,0.4)", color: "#e8d9b0" }
                 }
               >
-                {isMjpm ? "Parler à un conseiller →" : (cta ?? `Ouvrir mon coffre ${name}`)}
+                {isMjpm ? t("mjpmCtaMobile") : (cta ?? t("vaultOpen", { name }))}
               </a>
             </motion.div>
           ))}
         </div>
       </div>
 
-      {/* Pagination dots */}
       <div className="mt-4 flex justify-center gap-1.5">
         {vaults.map((_, i) => (
           <button
             key={i}
             type="button"
             onClick={() => emblaApi?.scrollTo(i)}
-            aria-label={`Aller à la carte ${i + 1}`}
+            aria-label={t("paginationLabel", { n: i + 1 })}
             className="h-1.5 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-forest focus-visible:ring-offset-2"
             style={{
               width: i === selectedIndex ? "20px" : "6px",

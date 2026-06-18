@@ -8,19 +8,12 @@ import Link from "next/link";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 
 const NAV_LINKS = [
-  { href: "/#comment-ca-marche", labelFr: "Comment ça marche", labelEn: "How it works" },
-  { href: "/coffres",            labelFr: "Coffres",            labelEn: "Vaults"        },
-  { href: "/notaires",           labelFr: "Notaires",           labelEn: "Notaires"      },
-  { href: "/partenaires/mjpm",   labelFr: "MJPM",               labelEn: "MJPM"          },
-  { href: "/equipe",             labelFr: "Équipe",             labelEn: "Team"          },
+  { href: "/coffres",          labelFr: "Coffres",   labelEn: "Vaults"    },
+  { href: "/familles",         labelFr: "Succession", labelEn: "Succession" },
+  { href: "/notaires",         labelFr: "Notaires",  labelEn: "Notaires"  },
+  { href: "/partenaires/mjpm", labelFr: "MJPM",      labelEn: "MJPM"      },
+  { href: "/equipe",           labelFr: "À propos",  labelEn: "About"     },
 ] as const;
-
-function localHref(href: string, isEn: boolean): string {
-  if (!isEn) return href;
-  // /#anchor → /en#anchor, /path → /en/path
-  if (href.startsWith("/#")) return `/en${href.slice(1)}`;
-  return `/en${href}`;
-}
 
 export function Nav() {
   const [open, setOpen] = useState(false);
@@ -52,7 +45,7 @@ export function Nav() {
     >
       {/* Wordmark — far left */}
       <Link
-        href={isEn ? "/en" : "/"}
+        href="/"
         className="pointer-events-auto text-sm font-semibold tracking-wide transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm"
         style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "#e8d9b0", letterSpacing: "0.04em" }}
       >
@@ -71,7 +64,7 @@ export function Nav() {
           {NAV_LINKS.map(({ href, labelFr, labelEn }) => (
             <Link
               key={href}
-              href={localHref(href, isEn)}
+              href={href}
               className="whitespace-nowrap transition-colors hover:text-ra-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm"
             >
               {isEn ? labelEn : labelFr}
@@ -125,7 +118,7 @@ export function Nav() {
               {NAV_LINKS.map(({ href, labelFr, labelEn }) => (
                 <Link
                   key={href}
-                  href={localHref(href, isEn)}
+                  href={href}
                   onClick={() => setOpen(false)}
                   className="rounded-xl px-4 py-2.5 text-sm transition-colors hover:bg-ra-dark-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
                   style={{ color: "rgba(232,217,176,0.75)" }}

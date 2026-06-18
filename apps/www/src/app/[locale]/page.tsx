@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { HeroHeadline }      from "@/components/sections/HeroHeadline";
 import { HowItWorksCards }   from "@/components/sections/HowItWorksCards";
@@ -151,11 +152,13 @@ export default async function HomePage({
           className="relative flex min-h-96 items-center justify-center lg:min-h-0 overflow-hidden"
           style={{ background: "var(--ra-parchment)" }}
         >
-          <img
+          <Image
             src="/images/couple-notaire.jpg"
             alt="Un couple signe leur coffre-fort testamentaire chez le notaire"
-            className="absolute inset-0 w-full h-full object-cover"
+            fill
+            className="object-cover"
             style={{ objectPosition: "center 70%", opacity: 0.65 }}
+            sizes="(max-width: 1024px) 100vw, 50vw"
           />
           <div className="relative z-10 w-52 p-5 rounded-sm mt-8" style={{ background: "var(--ra-forest)", border: "0.5px solid rgba(196,160,80,0.2)" }}>
             <div className="mb-3.5 flex items-center gap-2.5">
