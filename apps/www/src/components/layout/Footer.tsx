@@ -2,9 +2,13 @@ import { getTranslations } from "next-intl/server";
 
 const PRODUCT_HREFS = [
   { href: "/coffres",          key: "coffres"  },
-  { href: "/familles",         key: "familles" },
   { href: "/notaires",         key: "notaires" },
   { href: "/partenaires/mjpm", key: "mjpm"     },
+] as const;
+
+const COMPANY_HREFS = [
+  { href: "/familles", key: "familles" },
+  { href: "/equipe",   key: "equipe"   },
 ] as const;
 
 const LEGAL_HREFS = [
@@ -26,7 +30,7 @@ export async function Footer() {
     <footer className="bg-ra-forest" style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}>
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
 
-        <div className="grid gap-10 md:grid-cols-3">
+        <div className="grid gap-10 md:grid-cols-4">
 
           {/* Brand column */}
           <div>
@@ -54,6 +58,23 @@ export async function Footer() {
             </p>
             <ul className="space-y-2 text-sm" style={{ color: "rgba(232,217,176,0.5)" }}>
               {PRODUCT_HREFS.map(({ href, key }) => (
+                <li key={href}>
+                  <a href={href} className="transition-colors hover:text-ra-ivory">
+                    {t(key)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Company links */}
+          <div>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-widest"
+              style={{ color: "rgba(232,217,176,0.3)" }}>
+              {t("companyLabel")}
+            </p>
+            <ul className="space-y-2 text-sm" style={{ color: "rgba(232,217,176,0.5)" }}>
+              {COMPANY_HREFS.map(({ href, key }) => (
                 <li key={href}>
                   <a href={href} className="transition-colors hover:text-ra-ivory">
                     {t(key)}
@@ -92,10 +113,6 @@ export async function Footer() {
           <p className="text-xs" style={{ color: "rgba(232,217,176,0.3)" }}>
             {t("copyright")}
           </p>
-          <div className="flex items-center gap-4">
-            <a href="/equipe" className="text-xs transition-colors hover:text-ra-ivory" style={{ color: "rgba(232,217,176,0.3)" }}>
-              {t("equipe")}
-            </a>
           <div className="flex gap-1.5">
             {CHIPS.map(({ label, style }) => (
               <span
@@ -106,7 +123,6 @@ export async function Footer() {
                 {label}
               </span>
             ))}
-          </div>
           </div>
         </div>
 
