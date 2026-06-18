@@ -92,13 +92,8 @@ export function Nav() {
         </a>
       </div>
 
-      {/* md–lg: locale toggle centered, hamburger hidden — no pill but switcher always visible */}
-      <div className="ml-auto pointer-events-auto hidden md:flex lg:hidden items-center">
-        <LocaleSwitcher />
-      </div>
-
-      {/* Mobile (<md): locale switcher + hamburger */}
-      <div className="ml-auto pointer-events-auto flex items-center gap-2 md:hidden">
+      {/* Below lg: locale switcher + hamburger (toggle stays outside burger) */}
+      <div className="ml-auto pointer-events-auto flex items-center gap-2 lg:hidden">
         <LocaleSwitcher />
         <button
           onClick={() => setOpen((v) => !v)}
