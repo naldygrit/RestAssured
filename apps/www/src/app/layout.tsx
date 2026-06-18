@@ -33,7 +33,7 @@ const playfair = Playfair_Display({
 
 export const metadata: Metadata = {
   title: {
-    default: "RestAssured — Coffre-fort testamentaire intelligent",
+    default: "RestAssured | Coffre-fort testamentaire intelligent",
     template: "%s · RestAssured",
   },
   description:

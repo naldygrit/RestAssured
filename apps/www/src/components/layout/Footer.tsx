@@ -1,9 +1,10 @@
 import { getTranslations } from "next-intl/server";
 
 const PRODUCT_HREFS = [
+  { href: "/coffres",          key: "coffres"  },
   { href: "/familles",         key: "familles" },
   { href: "/notaires",         key: "notaires" },
-  { href: "/equipe",           key: "equipe" },
+  { href: "/partenaires/mjpm", key: "mjpm"     },
 ] as const;
 
 const LEGAL_HREFS = [
@@ -91,6 +92,10 @@ export async function Footer() {
           <p className="text-xs" style={{ color: "rgba(232,217,176,0.3)" }}>
             {t("copyright")}
           </p>
+          <div className="flex items-center gap-4">
+            <a href="/equipe" className="text-xs transition-colors hover:text-ra-ivory" style={{ color: "rgba(232,217,176,0.3)" }}>
+              {t("equipe")}
+            </a>
           <div className="flex gap-1.5">
             {CHIPS.map(({ label, style }) => (
               <span
@@ -101,6 +106,7 @@ export async function Footer() {
                 {label}
               </span>
             ))}
+          </div>
           </div>
         </div>
 

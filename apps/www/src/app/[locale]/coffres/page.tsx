@@ -5,7 +5,7 @@ import { VaultCardsSection } from "@/components/sections/VaultCardsSection";
 
 export const metadata: Metadata = {
   title: "RestAssured — Vaults",
-  description: "Solo, Together, Protection — three plans anchored in the French notarial system.",
+  description: "Solo, À deux, Proche. Three vaults anchored in the French notarial system.",
 };
 
 type Vault = { tier: string; name: string; tagline?: string; pricePrefix?: string; price: string; priceSub?: string; extra: string; desc: string; urgent: boolean; isMjpm: boolean };
