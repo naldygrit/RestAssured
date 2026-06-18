@@ -1,13 +1,15 @@
-const PRODUCT_LINKS = [
-  { href: "/familles",  label: "Familles" },
-  { href: "/notaires",  label: "Notaires" },
-  { href: "/equipe",    label: "Équipe" },
+import { getTranslations } from "next-intl/server";
+
+const PRODUCT_HREFS = [
+  { href: "/familles",         key: "familles" },
+  { href: "/notaires",         key: "notaires" },
+  { href: "/equipe",           key: "equipe" },
 ] as const;
 
-const LEGAL_LINKS = [
-  { href: "/mentions-legales",             label: "Mentions légales" },
-  { href: "/conditions-generales",         label: "CGU" },
-  { href: "/politique-de-confidentialite", label: "Politique de confidentialité" },
+const LEGAL_HREFS = [
+  { href: "/mentions-legales",             key: "mentions" },
+  { href: "/conditions-generales",         key: "cgu" },
+  { href: "/politique-de-confidentialite", key: "privacy" },
 ] as const;
 
 const CHIPS = [
@@ -16,7 +18,9 @@ const CHIPS = [
   { label: "SAS",       style: { color: "rgba(14,165,233,0.5)", border: "0.5px solid rgba(14,165,233,0.2)" } },
 ] as const;
 
-export function Footer() {
+export async function Footer() {
+  const t = await getTranslations("footer");
+
   return (
     <footer className="bg-ra-forest" style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}>
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
@@ -32,13 +36,12 @@ export function Footer() {
               Rest<span style={{ color: "#c4a050" }}>Assured</span>
             </p>
             <p className="mt-2 text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.55)" }}>
-              Coffre-fort testamentaire ancré dans le notariat français.
-              Vos volontés, cryptographiquement scellées.
+              {t("tagline")}
             </p>
             <p className="mt-4 text-xs" style={{ color: "rgba(232,217,176,0.3)" }}>
-              SAS RestAssured · Paris, France
+              {t("address")}
               <br />
-              Incubé par Paris&amp;Co — Cohorte 2026
+              {t("incubator")}
             </p>
           </div>
 
@@ -46,13 +49,13 @@ export function Footer() {
           <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-widest"
               style={{ color: "rgba(232,217,176,0.3)" }}>
-              Produit
+              {t("productLabel")}
             </p>
             <ul className="space-y-2 text-sm" style={{ color: "rgba(232,217,176,0.5)" }}>
-              {PRODUCT_LINKS.map(({ href, label }) => (
+              {PRODUCT_HREFS.map(({ href, key }) => (
                 <li key={href}>
                   <a href={href} className="transition-colors hover:text-ra-ivory">
-                    {label}
+                    {t(key)}
                   </a>
                 </li>
               ))}
@@ -63,20 +66,19 @@ export function Footer() {
           <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-widest"
               style={{ color: "rgba(232,217,176,0.3)" }}>
-              Légal
+              {t("legalLabel")}
             </p>
             <ul className="space-y-2 text-sm" style={{ color: "rgba(232,217,176,0.5)" }}>
-              {LEGAL_LINKS.map(({ href, label }) => (
+              {LEGAL_HREFS.map(({ href, key }) => (
                 <li key={href}>
                   <a href={href} className="transition-colors hover:text-ra-ivory">
-                    {label}
+                    {t(key)}
                   </a>
                 </li>
               ))}
             </ul>
             <p className="mt-6 text-xs leading-relaxed" style={{ color: "rgba(232,217,176,0.35)" }}>
-              RestAssured ne fournit pas de conseil juridique.
-              La transmission légale est effectuée par votre notaire.
+              {t("disclaimer")}
             </p>
           </div>
 
@@ -87,7 +89,7 @@ export function Footer() {
           style={{ borderColor: "rgba(196,160,80,0.2)" }}
         >
           <p className="text-xs" style={{ color: "rgba(232,217,176,0.3)" }}>
-            © 2026 SAS RestAssured. Tous droits réservés.
+            {t("copyright")}
           </p>
           <div className="flex gap-1.5">
             {CHIPS.map(({ label, style }) => (

@@ -1,41 +1,16 @@
 "use client";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { motion, useReducedMotion } from "motion/react";
-const STEPS = [
-  {
-    label: "Coffre créé",
-    title: "Vous créez votre coffre-fort",
-    desc:  "15 minutes, entièrement en ligne. Votre notaire partenaire est sélectionné par proximité. Vos volontés sont structurées, vos bénéficiaires désignés.",
-  },
-  {
-    label: "Notaire ancre",
-    title: "Votre notaire ancre la transmission",
-    desc:  "Votre notaire enregistre vos volontés au FCDDV et conserve sa part de la clé dans l'étude. Sans lui, personne ne peut ouvrir votre coffre.",
-  },
-  {
-    label: "Coffre vivant",
-    title: "Votre coffre-fort reste à jour",
-    desc:  "Veille Testamentaire maintient l'inventaire vivant. Vérification mensuelle en 30 secondes. Vos proches héritent de la réalité d'aujourd'hui, pas d'une photo d'il y a deux ans.",
-  },
-  {
-    label: "Le moment venu",
-    title: "Le moment venu, votre notaire est notifié",
-    desc:  "Automatiquement, sans démarche de vos proches. Votre notaire télécharge l'acte de décès et confirme le déclenchement. Seul acte humain requis.",
-  },
-  {
-    label: "Clé reconstituée",
-    title: "La clé est reconstituée",
-    desc:  "RestAssured et votre notaire partenaire reconstituent ensemble l'accès au coffre. Vos documents se déchiffrent automatiquement.",
-  },
-  {
-    label: "Proches reçoivent",
-    title: "Vos proches reçoivent leur part",
-    desc:  "Chaque bénéficiaire reçoit un lien sécurisé unique. Vérification d'identité, puis accès à son dossier uniquement. Votre notaire reçoit le 2705-SD pré-rempli. Si Concierge souscrit, les lettres de clôture sont envoyées automatiquement.",
-  },
-] as const;
+
+type Step = { label: string; title: string; desc: string };
+
 export function TimelineSection() {
+  const t = useTranslations("timeline");
+  const steps = t.raw("steps") as Step[];
   const [active, setActive] = useState(0);
   const reducedMotion = useReducedMotion();
+
   return (
     <section
       className="bg-ra-forest py-20 sm:py-28"
@@ -46,10 +21,10 @@ export function TimelineSection() {
           className="text-2xl font-medium text-ra-ivory sm:text-3xl"
           style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
         >
-          De la création à la transmission.
+          {t("heading")}
         </h2>
         <p className="mt-1 text-sm" style={{ color: "rgba(232,217,176,0.4)" }}>
-          Cliquez sur chaque étape.
+          {t("hint")}
         </p>
         <div className="relative mt-8">
           <svg
@@ -72,9 +47,9 @@ export function TimelineSection() {
             />
           </svg>
           <div className="relative flex justify-between">
-            {STEPS.map(({ label }, i) => (
+            {steps.map(({ label }, i) => (
               <motion.button
-                key={label}
+                key={i}
                 onClick={() => setActive(i)}
                 className="flex flex-col items-center gap-1.5 px-1 sm:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest rounded"
                 initial={reducedMotion ? false : { opacity: 0, y: 10 }}
@@ -118,10 +93,10 @@ export function TimelineSection() {
             className="mb-2 text-sm font-medium text-ra-ivory sm:text-base"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
-            {STEPS[active].title}
+            {steps[active].title}
           </p>
           <p className="text-xs leading-relaxed sm:text-sm" style={{ color: "rgba(232,217,176,0.65)" }}>
-            {STEPS[active].desc}
+            {steps[active].desc}
           </p>
         </motion.div>
       </div>

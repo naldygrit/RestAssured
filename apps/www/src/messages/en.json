@@ -115,5 +115,67 @@
     "closeText": "Transfer what you have built.",
     "closeAccent": "15 minutes. Once.",
     "closeCta": "Prepare my estate"
+  },
+  "timeline": {
+    "heading": "From creation to transfer.",
+    "hint": "Click each step.",
+    "steps": [
+      {
+        "label": "Vault created",
+        "title": "You create your vault",
+        "desc": "15 minutes, fully online. Your partner notaire is matched by proximity. Your wishes are structured, your beneficiaries designated."
+      },
+      {
+        "label": "Notaire anchors",
+        "title": "Your notaire anchors the transfer",
+        "desc": "Your notaire registers your wishes with the FCDDV and keeps their key fragment in the office. Without them, no one can open your vault."
+      },
+      {
+        "label": "Living vault",
+        "title": "Your vault stays current",
+        "desc": "Veille Testamentaire keeps the inventory current. Monthly check-in in 30 seconds. Your loved ones inherit today's reality, not a two-year-old snapshot."
+      },
+      {
+        "label": "When the time comes",
+        "title": "When the time comes, your notaire is notified",
+        "desc": "Automatically, with no steps from your loved ones. Your notaire downloads the death certificate and confirms the trigger. The only human act required."
+      },
+      {
+        "label": "Key reconstructed",
+        "title": "The key is reconstructed",
+        "desc": "RestAssured and your partner notaire jointly restore access to the vault. Your documents decrypt automatically."
+      },
+      {
+        "label": "Loved ones receive",
+        "title": "Your loved ones receive their share",
+        "desc": "Each beneficiary receives a unique secure link. Identity verified, then access to their file only. Your notaire receives the pre-filled 2705-SD. If Concierge is subscribed, closure letters are sent automatically."
+      }
+    ]
+  },
+  "heartbeat": {
+    "heading": "30 seconds a month. Not a death detector.",
+    "tapLine1": "Tap",
+    "tapLine2": "to verify",
+    "statusPending": "Awaiting",
+    "statusVerifying": "Verifying...",
+    "statusVerified": "Vault verified",
+    "msgPending": "Your vault is awaiting its monthly check-in.",
+    "msgVerifying": "Reading biometrics...",
+    "msgVerified": "Inventory current. Beneficiaries reachable. See you in 30 days. 28 seconds."
+  },
+  "footer": {
+    "tagline": "Testament vault anchored in the French notarial system. Your wishes, cryptographically sealed.",
+    "address": "SAS RestAssured · Paris, France",
+    "incubator": "Incubated by Paris&Co — Cohort 2026",
+    "productLabel": "Product",
+    "legalLabel": "Legal",
+    "disclaimer": "RestAssured does not provide legal advice. Legal transfer is carried out by your notaire.",
+    "copyright": "© 2026 SAS RestAssured. All rights reserved.",
+    "familles": "Families",
+    "notaires": "Notaires",
+    "equipe": "Team",
+    "mentions": "Legal notice",
+    "cgu": "Terms of use",
+    "privacy": "Privacy policy"
   }
 }

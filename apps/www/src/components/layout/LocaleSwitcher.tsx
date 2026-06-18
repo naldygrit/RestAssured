@@ -7,7 +7,9 @@ export function LocaleSwitcher() {
   const isEn = locale === "en";
 
   function toggle() {
-    window.location.assign(isEn ? "/" : "/en");
+    const next = isEn ? "fr" : "en";
+    document.cookie = `NEXT_LOCALE=${next}; path=/; max-age=31536000`;
+    window.location.reload();
   }
 
   return (

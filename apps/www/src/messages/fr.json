@@ -115,5 +115,67 @@
     "closeText": "Transmettez ce que vous avez construit.",
     "closeAccent": "15 minutes. Une fois.",
     "closeCta": "Préparer ma transmission"
+  },
+  "timeline": {
+    "heading": "De la création à la transmission.",
+    "hint": "Cliquez sur chaque étape.",
+    "steps": [
+      {
+        "label": "Coffre créé",
+        "title": "Vous créez votre coffre-fort",
+        "desc": "15 minutes, entièrement en ligne. Votre notaire partenaire est sélectionné par proximité. Vos volontés sont structurées, vos bénéficiaires désignés."
+      },
+      {
+        "label": "Notaire ancre",
+        "title": "Votre notaire ancre la transmission",
+        "desc": "Votre notaire enregistre vos volontés au FCDDV et conserve sa part de la clé dans l'étude. Sans lui, personne ne peut ouvrir votre coffre."
+      },
+      {
+        "label": "Coffre vivant",
+        "title": "Votre coffre-fort reste à jour",
+        "desc": "Veille Testamentaire maintient l'inventaire vivant. Vérification mensuelle en 30 secondes. Vos proches héritent de la réalité d'aujourd'hui, pas d'une photo d'il y a deux ans."
+      },
+      {
+        "label": "Le moment venu",
+        "title": "Le moment venu, votre notaire est notifié",
+        "desc": "Automatiquement, sans démarche de vos proches. Votre notaire télécharge l'acte de décès et confirme le déclenchement. Seul acte humain requis."
+      },
+      {
+        "label": "Clé reconstituée",
+        "title": "La clé est reconstituée",
+        "desc": "RestAssured et votre notaire partenaire reconstituent ensemble l'accès au coffre. Vos documents se déchiffrent automatiquement."
+      },
+      {
+        "label": "Proches reçoivent",
+        "title": "Vos proches reçoivent leur part",
+        "desc": "Chaque bénéficiaire reçoit un lien sécurisé unique. Vérification d'identité, puis accès à son dossier uniquement. Votre notaire reçoit le 2705-SD pré-rempli. Si Concierge souscrit, les lettres de clôture sont envoyées automatiquement."
+      }
+    ]
+  },
+  "heartbeat": {
+    "heading": "30 secondes par mois. Pas une détection de décès.",
+    "tapLine1": "Toucher",
+    "tapLine2": "pour vérifier",
+    "statusPending": "En attente",
+    "statusVerifying": "Vérification en cours...",
+    "statusVerified": "Coffre vérifié",
+    "msgPending": "Votre coffre-fort attend sa vérification mensuelle.",
+    "msgVerifying": "Lecture biométrique...",
+    "msgVerified": "Inventaire à jour. Bénéficiaires joignables. À dans 30 jours. 28 secondes."
+  },
+  "footer": {
+    "tagline": "Coffre-fort testamentaire ancré dans le notariat français. Vos volontés, cryptographiquement scellées.",
+    "address": "SAS RestAssured · Paris, France",
+    "incubator": "Incubé par Paris&Co — Cohorte 2026",
+    "productLabel": "Produit",
+    "legalLabel": "Légal",
+    "disclaimer": "RestAssured ne fournit pas de conseil juridique. La transmission légale est effectuée par votre notaire.",
+    "copyright": "© 2026 SAS RestAssured. Tous droits réservés.",
+    "familles": "Familles",
+    "notaires": "Notaires",
+    "equipe": "Équipe",
+    "mentions": "Mentions légales",
+    "cgu": "CGU",
+    "privacy": "Politique de confidentialité"
   }
 }
