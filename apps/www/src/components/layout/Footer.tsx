@@ -28,7 +28,7 @@ export async function Footer() {
 
   return (
     <footer className="bg-ra-forest" style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}>
-      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+      <div className="px-6 py-14 sm:px-10 lg:px-16">
 
         <div className="grid grid-cols-2 gap-x-10 gap-y-10 md:grid-cols-[2fr_1fr_1fr] lg:grid-cols-[2fr_1fr_1fr_1fr]">
 
