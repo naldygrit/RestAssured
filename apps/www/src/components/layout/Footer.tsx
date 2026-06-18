@@ -30,7 +30,7 @@ export async function Footer() {
     <footer className="bg-ra-forest" style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}>
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
 
-        <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-10 gap-y-10 md:grid-cols-[2fr_1fr_1fr] lg:grid-cols-[2fr_1fr_1fr_1fr]">
 
           {/* Brand column */}
           <div>
@@ -84,8 +84,8 @@ export async function Footer() {
             </ul>
           </div>
 
-          {/* Legal links — at md (3 col) wraps to row 2; col-span-2 fills it sensibly */}
-          <div className="md:col-span-2 lg:col-span-1">
+          {/* Legal links */}
+          <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-widest"
               style={{ color: "rgba(232,217,176,0.3)" }}>
               {t("legalLabel")}
