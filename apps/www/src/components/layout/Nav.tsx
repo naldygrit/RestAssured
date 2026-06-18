@@ -1,24 +1,27 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
+import { useLocale } from "next-intl";
+
 import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
+import { LocaleSwitcher } from "./LocaleSwitcher";
 
 const NAV_LINKS = [
-  { href: "/#comment-ca-marche", label: "Comment ça marche" },
-  { href: "/coffres",            label: "Coffres" },
-  { href: "/notaires",           label: "Notaires" },
-  { href: "/partenaires/mjpm",   label: "MJPM" },
-  { href: "/equipe",             label: "Équipe" },
+  { href: "/coffres",          labelFr: "Coffres",   labelEn: "Vaults"    },
+  { href: "/familles",         labelFr: "Succession", labelEn: "Succession" },
+  { href: "/notaires",         labelFr: "Notaires",  labelEn: "Notaires"  },
+  { href: "/partenaires/mjpm", labelFr: "MJPM",      labelEn: "MJPM"      },
+  { href: "/equipe",           labelFr: "À propos",  labelEn: "About"     },
 ] as const;
 
 export function Nav() {
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
+  const locale = useLocale();
+  const isEn = locale === "en";
 
   useEffect(() => {
-    // PERF NOTE (Session 3): Scroll backdrop uses direct DOM mutation via
-    // headerRef to avoid useState re-renders on every scroll tick.
     const el = headerRef.current;
     if (!el) return;
     const onScroll = () => {
@@ -31,6 +34,8 @@ export function Nav() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  const ctaLabel = isEn ? "Prepare my estate" : "Préparer ma transmission";
 
   return (
     <header
@@ -47,58 +52,58 @@ export function Nav() {
         Rest<span style={{ color: "#c4a050" }}>Assured</span>
       </Link>
 
-      {/* Desktop nav links — absolute center */}
+      {/* Desktop nav pill — centered, lg+ only (pill is ~500px; below lg it overlaps right controls) */}
       <div
-        className="pointer-events-auto absolute left-1/2 -translate-x-1/2 hidden md:flex items-center rounded-full px-5 py-2"
+        className="pointer-events-auto absolute left-1/2 -translate-x-1/2 hidden lg:flex items-center rounded-full px-5 py-2"
         style={{ background: "rgba(15,26,10,0.85)", border: "0.5px solid rgba(196,160,80,0.15)" }}
       >
         <nav
           className="flex gap-5 text-xs font-medium"
           style={{ color: "rgba(232,217,176,0.5)" }}
         >
-          {NAV_LINKS.map(({ href, label }) => (
+          {NAV_LINKS.map(({ href, labelFr, labelEn }) => (
             <Link
               key={href}
               href={href}
-              className="transition-colors hover:text-ra-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm"
+              className="whitespace-nowrap transition-colors hover:text-ra-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm"
             >
-              {label}
+              {isEn ? labelEn : labelFr}
             </Link>
           ))}
         </nav>
       </div>
 
-      {/* Desktop CTA — far right, standalone */}
-      <a
-        href="https://app.restassured.fr"
-        className="ml-auto pointer-events-auto hidden md:block rounded-full bg-ra-sky px-3 py-1.5 text-xs font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
-        style={{ letterSpacing: "0.04em" }}
-      >
-        Commencer mon coffre
-      </a>
+      {/* lg+ right: locale switcher + CTA */}
+      <div className="ml-auto pointer-events-auto hidden lg:flex items-center gap-2 shrink-0">
+        <LocaleSwitcher />
+        <a
+          href="https://app.restassured.fr"
+          className="rounded-full bg-ra-sky px-3 py-1.5 text-xs font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
+          style={{ letterSpacing: "0.04em" }}
+        >
+          {ctaLabel}
+        </a>
+      </div>
 
-      {/* Mobile: hamburger far right */}
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
-        aria-expanded={open}
-        className="pointer-events-auto ml-auto flex h-8 w-8 flex-col items-center justify-center gap-1.5 rounded md:hidden focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
-      >
-        <span
-          className="block h-0.5 w-5 transition-[transform,opacity] duration-200"
-          style={{ background: "#e8d9b0", transform: open ? "rotate(45deg) translate(3px,3px)" : "none" }}
-        />
-        <span
-          className="block h-0.5 transition-[width,opacity] duration-200"
-          style={{ background: "#e8d9b0", width: open ? "0" : "20px", opacity: open ? 0 : 1 }}
-        />
-        <span
-          className="block h-0.5 w-5 transition-[transform,opacity] duration-200"
-          style={{ background: "#e8d9b0", transform: open ? "rotate(-45deg) translate(3px,-3px)" : "none" }}
-        />
-      </button>
+      {/* Below lg: locale switcher + hamburger (toggle stays outside burger) */}
+      <div className="ml-auto pointer-events-auto flex items-center gap-2 lg:hidden">
+        <LocaleSwitcher />
+        <button
+          onClick={() => setOpen((v) => !v)}
+          aria-label={open ? (isEn ? "Close menu" : "Fermer le menu") : (isEn ? "Open menu" : "Ouvrir le menu")}
+          aria-expanded={open}
+          className="flex h-8 w-8 flex-col items-center justify-center gap-1.5 rounded focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
+        >
+          <span className="block h-0.5 w-5 transition-[transform,opacity] duration-200"
+            style={{ background: "#e8d9b0", transform: open ? "rotate(45deg) translate(3px,3px)" : "none" }} />
+          <span className="block h-0.5 transition-[width,opacity] duration-200"
+            style={{ background: "#e8d9b0", width: open ? "0" : "20px", opacity: open ? 0 : 1 }} />
+          <span className="block h-0.5 w-5 transition-[transform,opacity] duration-200"
+            style={{ background: "#e8d9b0", transform: open ? "rotate(-45deg) translate(3px,-3px)" : "none" }} />
+        </button>
+      </div>
 
-      {/* Mobile dropdown — anchored to right edge */}
+      {/* Mobile dropdown */}
       <AnimatePresence>
         {open && (
           <motion.div
@@ -110,7 +115,7 @@ export function Nav() {
             style={{ background: "#0f1a0a", border: "0.5px solid rgba(196,160,80,0.2)", overflow: "hidden" }}
           >
             <nav className="flex flex-col p-2 gap-1">
-              {NAV_LINKS.map(({ href, label }) => (
+              {NAV_LINKS.map(({ href, labelFr, labelEn }) => (
                 <Link
                   key={href}
                   href={href}
@@ -118,7 +123,7 @@ export function Nav() {
                   className="rounded-xl px-4 py-2.5 text-sm transition-colors hover:bg-ra-dark-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
                   style={{ color: "rgba(232,217,176,0.75)" }}
                 >
-                  {label}
+                  {isEn ? labelEn : labelFr}
                 </Link>
               ))}
               <a
@@ -126,7 +131,7 @@ export function Nav() {
                 onClick={() => setOpen(false)}
                 className="mt-1 rounded-xl bg-ra-sky px-4 py-2.5 text-center text-sm font-semibold text-white transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
               >
-                Commencer mon coffre
+                {ctaLabel}
               </a>
             </nav>
           </motion.div>

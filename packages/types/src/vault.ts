@@ -1,18 +1,34 @@
 /**
- * Vault type and state enums — mirrors Django models.py (Session 5).
+ * Consumer vault types — values match Django Vault.VaultType choices exactly.
  * VaultOwnership join table (1-N owners) is the critical schema decision:
  * Solo is a special case of multi-owner, NOT a separate architecture.
+ * FAMILY is deprecated (merged into SOLO). Do not use in new code.
  * See SPEC.md §3.7 forward-compatibility audit and §5 vault types.
  */
-
-/** Consumer tiers: Solo, À deux (JOINT), Protection (GUARDIAN). FAMILY deprecated. */
 export enum VaultType {
   SOLO = "solo",
-  JOINT = "joint",
-  FAMILY = "family", // Deprecated as consumer tier. Merged into SOLO configuration.
-                     // Keep for backward compat with existing Django model.
-  GUARDIAN = "guardian",
+  JOINT = "a_deux",       // Django: a_deux
+  FAMILY = "famille",     // Deprecated. Django: famille
+  GUARDIAN = "gardien_family", // Django: gardien_family (family guardian / protection)
 }
+
+/** Condition types for ConditionalPermission — values match Django choices exactly. */
+export enum ConditionType {
+  IMMEDIATE = "immediate",
+  AFTER_SECOND_DEATH = "after_second_death",
+  AFTER_DELAY_DAYS = "after_delay_days",
+  ON_INCAPACITY = "on_incapacity",
+}
+
+/**
+ * Default condition per vault type — canonical source of truth for both wizard
+ * and API. Python mirror: api/core/serializers.py _CONDITION_DEFAULT.
+ */
+export const CONDITION_DEFAULTS = {
+  [VaultType.SOLO]: ConditionType.IMMEDIATE,
+  [VaultType.JOINT]: ConditionType.AFTER_SECOND_DEATH,
+  [VaultType.GUARDIAN]: ConditionType.ON_INCAPACITY,
+} as const;
 
 /**
  * Vault lifecycle state machine (SPEC §3.7 forward-compat).

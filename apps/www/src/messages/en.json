@@ -1,0 +1,293 @@
+{
+  "hero": {
+    "line1": "Leave it to",
+    "name": "Loulou.",
+    "line3": "It's time."
+  },
+  "nav": {
+    "coffres": "Vaults",
+    "notaires": "Notaires",
+    "mjpm": "MJPM",
+    "equipe": "About",
+    "cta": "Prepare my estate",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "shared": {
+    "lifeLabel": "for life · transfer included",
+    "mjpmCta": "Learn more →",
+    "mjpmCtaMobile": "Talk to an advisor →",
+    "vaultChoose": "Choose {name}",
+    "vaultOpen": "Open my vault {name}",
+    "paginationLabel": "Go to card {n}"
+  },
+  "home": {
+    "eyebrow": "Digital vault · Lifelong estate transfer",
+    "heroSub": "Your notaire guarantees it. For life.",
+    "cta1": "Prepare my estate",
+    "cta2": "See the vaults →",
+    "badge": "Notarial deed · FCDDV · Zero-access encryption · Paris & Co 2026 · 15 minutes",
+    "howTitle": "Three steps. Once.",
+    "how": [
+      { "n": "01", "title": "Create your vault", "body": "15 minutes, fully online. We guide you step by step: who is involved, which documents, who receives what. Your notaire is matched by proximity.", "tag": "15 minutes", "tagType": "sky" },
+      { "n": "02", "title": "Your notaire anchors the transfer", "body": "Your notaire registers your wishes with the FCDDV and keeps their key fragment in the office. Without them, no one can open your vault.", "tag": "Notarial deed", "tagType": "amber" },
+      { "n": "03", "title": "Your loved ones receive their share", "body": "Upon your death, your notaire confirms. Each beneficiary receives only the file intended for them.", "tag": "Automatic", "tagType": "sky" }
+    ],
+    "coupleEyebrow": "For both of you",
+    "coupleHeading": "And your partner?",
+    "coupleBody": "A joint vault means two co-holders configuring together. Your partner does not automatically inherit, regardless of your union.",
+    "coupleCta": "Invite my partner",
+    "coupleCardSub": "Joint vault",
+    "coupleCardRows": [
+      { "k": "Documents", "v": "7", "status": false },
+      { "k": "Beneficiaries", "v": "3", "status": false },
+      { "k": "Notaire", "v": "Confirmed", "status": true },
+      { "k": "Status", "v": "Active", "status": true }
+    ],
+    "securityTitle": "Your vault outlives you.",
+    "securitySub": "This is our commitment, not a promise.",
+    "securityBody": "Even we cannot read your will. Two keys. Your notaire holds one. Neither of us can act alone.",
+    "securityPoints": [
+      { "title": "Local encryption.", "sub": "Three-key encryption · WebCrypto AES-GCM" },
+      { "title": "Notarial key.", "sub": "FCDDV · Consulted at every succession" },
+      { "title": "Zero access.", "sub": "Arweave 200 years · verifiable anchor" }
+    ],
+    "pricingEyebrow": "Pricing",
+    "pricingTitle": "One-time purchase. Transfer included for life.",
+    "pricingSub": "À deux or Proche?",
+    "pricingLink": "See all vaults →",
+    "vaults": [
+      { "tier": "Individual(s)", "name": "solo", "hideName": true, "cta": "Prepare my estate", "pricePrefix": "from", "price": "€149", "extra": "", "addOns": ["+ Plénitude €100 · paid directly to your notaire", "+ Veille Testamentaire €49/yr · living inventory", "+ Concierge €99 · administrative closure, no burden on your loved ones"], "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "isMjpm": false },
+      { "tier": "For professionals", "name": "MJPM", "price": "€25", "priceSub": "/ month · guardian access", "extra": "+ €2.50 per ward / month · Veille Testamentaire included", "desc": "One vault per protected adult. Multi-file dashboard, Veille Testamentaire and notarial transfer orchestrated at closure.", "isMjpm": true }
+    ],
+    "faq": [
+      { "q": "Does my digital will have legal standing?", "a": "RestAssured equips your notaire, it does not replace them. Your will is registered with the FCDDV by your partner notaire, which gives it its full legal standing." },
+      { "q": "Can anyone read my documents?", "a": "No. Your documents are encrypted in your browser before any transmission. Reconstruction requires the key kept by your notaire in the office. RestAssured cannot read your content." },
+      { "q": "What exactly do my loved ones receive?", "a": "Each designated person receives only the file intended for them. Your notaire separately receives the complete file with the pre-filled 2705-SD." },
+      { "q": "Do I need an appointment with a notaire?", "a": "No. The Standard plan is fully online. Plénitude (+€100, paid entirely to your notaire) adds an in-office appointment and a certified physical binder." }
+    ],
+    "closeText": "Transfer what you have built.",
+    "closeAccent": "15 minutes. Once.",
+    "closeCta": "Prepare my estate"
+  },
+  "timeline": {
+    "heading": "From creation to transfer.",
+    "hint": "Click each step.",
+    "steps": [
+      { "label": "Vault created", "title": "You create your vault", "desc": "15 minutes, fully online. Your partner notaire is matched by proximity. Your wishes are structured, your beneficiaries designated." },
+      { "label": "Notaire anchors", "title": "Your notaire anchors the transfer", "desc": "Your notaire registers your wishes with the FCDDV and keeps their key fragment in the office. Without them, no one can open your vault." },
+      { "label": "Living vault", "title": "Your vault stays current", "desc": "Vigil keeps the inventory current. Monthly check-in in 30 seconds. Your loved ones inherit today's reality, not a two-year-old snapshot." },
+      { "label": "When the time comes", "title": "When the time comes, your notaire is notified", "desc": "Automatically, with no steps from your loved ones. Your notaire downloads the death certificate and confirms the trigger. The only human act required." },
+      { "label": "Key reconstructed", "title": "The key is reconstructed", "desc": "RestAssured and your partner notaire jointly restore access to the vault. Your documents decrypt automatically." },
+      { "label": "Loved ones receive", "title": "Your loved ones receive their share", "desc": "Each beneficiary receives a unique secure link. Identity verified, then access to their file only. Your notaire receives the pre-filled 2705-SD. If Concierge is subscribed, closure letters are sent automatically." }
+    ]
+  },
+  "heartbeat": {
+    "heading": "30 seconds a month. Not a death detector.",
+    "tapLine1": "Tap",
+    "tapLine2": "to verify",
+    "statusPending": "Awaiting",
+    "statusVerifying": "Verifying...",
+    "statusVerified": "Vault verified",
+    "msgPending": "Your vault is awaiting its monthly check-in.",
+    "msgVerifying": "Reading biometrics...",
+    "msgVerified": "Inventory current. Beneficiaries reachable. See you in 30 days. 28 seconds."
+  },
+  "footer": {
+    "tagline": "Testament vault anchored in the French notarial system. Your wishes, cryptographically sealed.",
+    "address": "SAS RestAssured · Paris, France",
+    "incubator": "Incubated by Paris&Co · Cohort 2026",
+    "companyLabel": "Company",
+    "productLabel": "Products",
+    "legalLabel": "Legal",
+    "disclaimer": "RestAssured does not provide legal advice. Legal transfer is carried out by your notaire.",
+    "copyright": "© 2026 SAS RestAssured. All rights reserved.",
+    "coffres": "Vaults",
+    "familles": "Succession",
+    "notaires": "Notaires",
+    "mjpm": "MJPM",
+    "equipe": "About",
+    "mentions": "Legal notice",
+    "cgu": "Terms of use",
+    "privacy": "Privacy policy"
+  },
+  "coffres": {
+    "eyebrow": "RestAssured Vaults",
+    "heading": "Three plans.",
+    "headingAccent": "One notaire. For life.",
+    "sub": "Every vault is anchored in the French notarial system from day one. Your notaire keeps their key. Transfer executes with no additional steps.",
+    "vaults": [
+      { "tier": "For you alone", "name": "Solo", "pricePrefix": "from", "price": "€149", "extra": "+ Plénitude €249", "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "urgent": false, "isMjpm": false },
+      { "tier": "Co-holders", "name": "À deux", "tagline": "Your estate, transferred together.", "price": "€250", "priceSub": "co-holders · for life", "extra": "+ Plénitude +€100 per vault", "desc": "Your partner does not automatically inherit, regardless of your union. Two separate vaults, registered with the FCDDV, linked to the same notaire.", "urgent": true, "isMjpm": false },
+      { "tier": "Guardianship · Curatorship · FPM", "name": "Proche", "price": "€220", "extra": "+ Plénitude €320", "desc": "Manage the affairs of a loved one who can no longer do so alone, serenely and in compliance. Guardianship, curatorship, future protection mandate, each regime is configured to its own rules at creation.", "urgent": false, "isMjpm": false }
+    ],
+    "plenitudeDesc": "Your notaire receives you in office, reviews your file and generates your security key in person. You leave with a certified printed binder. Physical proof that your transfer is in order.",
+    "plenitudeNote": "paid to your notaire",
+    "vigilDesc": "Your vault stays current automatically. Monthly verification, alerts if a beneficiary becomes unreachable, bank sync via open banking. Your notaire is notified if you stop responding.",
+    "vigilPrice": "€49",
+    "vigilUnit": "/yr",
+    "conciergeDesc": "At your death, your subscriptions and contracts are cancelled without your loved ones having to intervene. Registered letters sent via La Poste, receipts tracked to full closure.",
+    "conciergeNote": "prepaid at creation",
+    "legalLabel": "Legal note · À deux",
+    "legalBody": "Article 968 of the Civil Code prohibits joint wills: each will must be a separate unilateral act, signed by one person alone. The Together vault creates two separate vaults, each bearing one partner's testamentary act. Both vaults are linked to the same notaire and the same transfer rule, but they do not form a joint instrument. This structure applies equally to married, civil-partnered, and cohabiting couples.",
+    "ctaText": "Transfer what you have built.",
+    "ctaAccent": "15 minutes. Once.",
+    "ctaButton": "Prepare my estate"
+  },
+  "familles": {
+    "eyebrow": "Your succession",
+    "heading": "Whatever your situation, your succession deserves a clear answer.",
+    "sub": "Solo, couple, blended, self-employed. RestAssured adapts to your real situation, not a theoretical one. Your partner notaire is included from day one.",
+    "cta1": "Prepare my estate",
+    "cta2": "Find my situation",
+    "situationsTitle": "Your situation, your vault",
+    "situationsSub": "These four situations represent the majority of pending files at French notaire offices.",
+    "situations": [
+      { "tag": "Blended family", "headline": "You have children from two unions. Or your partner does.", "body": "This is the most complex situation in French succession law, and the most often left without a clear answer. RestAssured lets you configure who receives what, in which order, in your own words, before tensions arise.", "cta": "Solo or À deux" },
+      { "tag": "Unmarried couple, homeowners", "headline": "You just bought together, or you already own property.", "body": "Without a will, your partner could end up co-owner with your parents or siblings. RestAssured protects what you have built together, legally, starting today.", "cta": "À deux" },
+      { "tag": "Recent divorce, outdated beneficiaries", "headline": "Your situation has changed. Your will may not have followed.", "body": "After a divorce, your ex-partner often remains the beneficiary of your life insurance, one of the most frequently overlooked points. RestAssured helps you identify and update all your beneficiaries in one place, with your notaire to validate.", "cta": "Solo vault" },
+      { "tag": "Self-employed, business owner", "headline": "Your business is also your estate. Who takes over?", "body": "Without clear instructions, your heirs will face ongoing contracts, professional debts and employees with no answers. RestAssured lets you include operational instructions alongside the will, so your work keeps its value.", "cta": "Solo vault" }
+    ],
+    "recommended": "Recommended:",
+    "heartbeatTitle": "30 seconds a month. Not a death detector.",
+    "heartbeatBody": "The monthly check-in confirms your vault is current, not that you're alive. Are your beneficiaries still the right ones? Is your inventory accurate? An annual reminder is enough for seniors via Plénitude.",
+    "faqTitle": "Frequently asked questions",
+    "faq": [
+      { "q": "Is a digital will legally valid in France?", "a": "No. RestAssured makes no such claim. A holographic will must be entirely handwritten, dated and signed by you (Civil Code article 970). RestAssured keeps a digital copy of your paper will for reference. The original paper document remains the only legally binding instrument." },
+      { "q": "Who legally has access to my vault?", "a": "You, during your lifetime. Your designated beneficiaries, only after your death is confirmed by your notaire. Your partner notaire receives the succession file. RestAssured cannot read your documents. They are client-side encrypted." },
+      { "q": "What happens if RestAssured closes in 20 years?", "a": "Your documents are stored on Arweave, a decentralised network designed for 200 years of preservation, independent of RestAssured. Your notaire physically keeps their key in their office safe, protected by French notarial law. If RestAssured closed, your notaire and your personal key are sufficient to reconstruct your vault. We publish the reconstruction tools as open source on GitHub. We commit to establishing an endowment fund before reaching €1M in annual revenue." },
+      { "q": "What is the notaire's role in RestAssured?", "a": "The partner notaire is linked to your vault from creation. At your death, they receive a pre-filled succession file, confirm the death in the RestAssured dashboard, and orchestrate the transfer. Their fees for the succession remain theirs. RestAssured does not take any." },
+      { "q": "What happens if I do nothing for years?", "a": "RestAssured sends you a monthly 30-second reminder to confirm your vault is current. If you do not respond several times in a row, your notaire is alerted. RestAssured never triggers a transfer on the basis of silence alone. Only confirmation of death by an official act counts." }
+    ],
+    "ctaTitle": "You know what you're protecting.",
+    "ctaSub": "Three vaults. One notaire. Find the one that fits your situation.",
+    "ctaButton": "See the vaults →",
+    "ctaHref": "/coffres"
+  },
+  "notaires": {
+    "eyebrow": "For partner notaires",
+    "heading": "4 to 6 hours of collection.",
+    "headingAccent": "Under 30 minutes with RestAssured.",
+    "sub": "When a succession opens, your RestAssured client hands you a pre-filled file: 2705-SD declaration, asset inventory, Ciclade references, Genapi export. You review, you sign.",
+    "cta1": "Become a partner",
+    "cta2": "Calculate my time savings",
+    "calcTitle": "How much time do you save per month?",
+    "calcBody": "Document collection currently takes 4 to 6 hours of work per succession file. RestAssured reduces this to under 30 minutes. The file arrives pre-filled in your dashboard.",
+    "calcPoints": [
+      "Pre-filled succession file at opening",
+      "2705-SD declaration generated with client data",
+      "Genapi / iNot export included from the initial file",
+      "Your Plénitude fees collected directly via your Stripe account"
+    ],
+    "dashboardLabel": "Dashboard",
+    "dashboardNote": "included in the partnership · free up to 5 active vaults · €10/vault/yr beyond",
+    "caseFileTitle": "The succession file you receive",
+    "caseFileSub": "Upon death confirmation in your dashboard, the following file is immediately available for download and export.",
+    "caseFileItems": [
+      "Pre-filled succession declaration (form 2705-SD, cerfa n°11277)",
+      "Asset inventory with IBAN and contract references",
+      "Beneficiary register with hashed identities and release rules",
+      "Digital copy of the will with legal disclaimer (original paper document prevails)",
+      "FCDDV reference if registration requested by the client",
+      "Genapi / iNot compatible export (structured JSON/XML format)"
+    ],
+    "cicladeSectionTitle": "Dormant accounts identified via Ciclade",
+    "cicladeDemoLabel": "Demonstration · fictitious data",
+    "cicladeExample": "Example result for a fictitious file: Durand Jean, deceased 15 March 2026.",
+    "cicladeHeaders": { "institution": "Institution", "type": "Type", "reference": "Reference", "balance": "Estimated balance", "status": "Status" },
+    "cicladeRows": [
+      { "institution": "Société Générale", "type": "Livret A", "reference": "LVA-**-**42", "solde": "€2,200", "statut": "Transferred to CDC since 15 Sept. 2024" },
+      { "institution": "BNP Paribas", "type": "Life insurance", "reference": "AV-2018-**17", "solde": "€1,950", "statut": "Unclaimed, heirs not identified" }
+    ],
+    "cicladeTotal": "Total recoverable",
+    "cicladeTotalAmount": "€4,150",
+    "cicladeDemoNote": "Demonstration with fictitious data. Live integration with the Caisse des Dépôts (Ciclade) is planned for v2 after signing the CDC partnership.",
+    "honoraireTitle": "Your Plénitude fee, transparent and direct",
+    "honoraireSub": "RestAssured takes nothing from your fees. Zero.",
+    "honoraireBody": "The Plénitude price for the Solo vault is €249 for the client. It comprises two distinct components:",
+    "raAmount": "€149",
+    "raLabel": "RestAssured service",
+    "raDesc": "Appointment coordination, certified physical binder, platform infrastructure. RestAssured keeps this part.",
+    "notaireAmount": "€100",
+    "notaireLabel": "Your advisory fee",
+    "notaireDesc": "Your estate advice during the Plénitude appointment, billed under your own fee agreement. Paid 100% to your Stripe Connect account. RestAssured takes nothing.",
+    "honoraireLegal": "Structure validated against notarial ethics rules (Decree 2023-1297, referral agent). Legal confirmation in progress before commercial deployment.",
+    "partnerTitle": "Join the partner network",
+    "partnerSub": "We are building our pilot network of 5 to 10 offices. Integration is free. The partnership includes the notaire dashboard, pre-filled succession files, and your Plénitude fees.",
+    "formName": "First and last name",
+    "formNamePlaceholder": "Maître Marie Dupont",
+    "formEtude": "Office name",
+    "formEtudePlaceholder": "SCP Dupont & Associates",
+    "formEmail": "Professional email",
+    "formEmailPlaceholder": "contact@office-dupont.fr",
+    "formVille": "City",
+    "formVillePlaceholder": "Paris, Lyon, Bordeaux…",
+    "formSubmit": "Send my application",
+    "formNote": "This form opens your email client. API integration in Session 6."
+  },
+  "equipe": {
+    "eyebrow": "The team",
+    "heading": "Building what the French notarial system cannot do alone.",
+    "sub": "RestAssured is founded by a Franco-African team that did not inherit institutional relationships, and builds the product precisely for that reason. The difficulty is our competitive advantage.",
+    "focusLabel": "Focus:",
+    "team": [
+      { "name": "Oluwatobi Oladapo", "role": "Founder & CEO", "initials": "OO", "credentials": ["ex-Head of Product · myCircle (70,000+ users)", "ISC2 Certified Cybersecurity Expert", "Behavioral Architect"], "focus": "Product vision, Zero-Knowledge architecture and security protocols." },
+      { "name": "Larry Omoareghan", "role": "Co-Founder & CPO", "initials": "LO", "credentials": ["ex-Product Lead · Beternal.life (Digital Legacy & Death Tech)", "The Pensions Regulator, UK Government", "Product veteran · Interswitch (African fintech unicorn)"], "focus": "Product strategy, roadmap and regulatory frameworks." },
+      { "name": "Oluwabunmi Balogun", "role": "Co-Founder & CGO", "initials": "OB", "credentials": ["Growth Lead · Zunoma (Security SaaS) & Pocketfood", "B2B pipeline built: +£12M", "Techstars & 500 Global, Batch 2024"], "focus": "Go-to-Market, 'Zero-CAC' notarial partnerships and investor relations." }
+    ],
+    "incubatorTitle": "Incubated by Paris&Co",
+    "incubatorBody": "Paris&Co is the City of Paris's economic innovation agency. RestAssured is part of the 2026 cohort, an independent institutional validation of the product and team.",
+    "companyTitle": "The company",
+    "companyInfo": [
+      { "dt": "Legal form", "dd": "SAS RestAssured" },
+      { "dt": "Registered office", "dd": "Paris, France" },
+      { "dt": "Incubator", "dd": "Paris&Co · Cohort 2026" },
+      { "dt": "General contact", "dd": "contact@restassured.fr" }
+    ]
+  },
+  "mjpm": {
+    "eyebrow": "Partners · Adult protection",
+    "heading": "The protected person's vault. The guardian's access.",
+    "sub": "RestAssured creates a vault in the name of the protected person, with access rights scoped exactly to your mandate. No more, no less. Your partner notaire validates the mandate at creation and keeps their key in the office.",
+    "pricingTitle": "Simple pricing. Active for the duration of the measure.",
+    "accessLabel": "Guardian access",
+    "accessPrice": "€25",
+    "accessUnit": "/ month",
+    "accessDesc": "Dashboard, alerts, multi-file access. One subscription per office or independent guardian.",
+    "wardLabel": "Per ward",
+    "wardPrice": "€2.50",
+    "wardUnit": "/ month",
+    "wardDesc": "Active for the full duration of the measure. Includes Vigil and Concierge. Automatic subscription cancellation at death. Ceases automatically at closure or file withdrawal. No setup fees, no minimum commitment.",
+    "pricingExample": "Example: 20 wards → €25 + 20 × €2.50 = €75/month.",
+    "pricingBulk": "For associations managing 500+ measures, volume pricing on request.",
+    "mandateSupportedLabel": "Supported mandates",
+    "mandateTypes": [
+      "Family enablement (habilitation familiale)",
+      "Guardianship (tutelle)",
+      "Curatorship (curatelle)",
+      "Future protection mandate (MPF)",
+      "Judicial representative for adult protection (MJPM)",
+      "Judicial safeguard (sauvegarde de justice)"
+    ],
+    "features": [
+      { "title": "The protected person remains vault holder", "body": "Your mandate grants you delegated access, not ownership of the vault. Rights are configured at creation according to the regime (enablement, guardianship, curatorship, FPM) and cannot exceed your legal authority." },
+      { "title": "The mandate, legal basis for access", "body": "The founding document (guardianship decision, FPM agreement, family enablement ruling) is uploaded to the vault at creation. Your partner notaire confirms its validity before any delegated access is activated." },
+      { "title": "Guardianship: key release on court authorisation", "body": "When the person is wholly unable to act, the guardian may request a temporary key release on presentation of the court order and after notaire authorisation. Every access is logged in the audit trail. No exception falls outside the judicial framework." },
+      { "title": "Multi-file dashboard. Orchestrated transfer.", "body": "One dashboard for all your measures: each file's status, mandate expiry alerts, access history per vault. At closure or death, the designated notaire automatically receives the succession file." }
+    ],
+    "ctaTitle": "Join the pilot network.",
+    "ctaSub": "We are building an initial network of professional guardians and partner notaire offices. Pilot phase places are limited. Present your situation by email.",
+    "ctaButton": "Contact us →",
+    "ctaEmail": "partenaires@restassured.fr"
+  },
+  "roiCalc": {
+    "title": "Calculate your time savings",
+    "sub": "Document collection time before RestAssured: 4 to 6 h per file. With RestAssured: under 30 minutes.",
+    "dossiersLabel": "Succession files per month",
+    "hoursLabel": "Collection hours per file (today)",
+    "rateLabel": "Your office's hourly rate (€/h)",
+    "savedHours": "saved per month",
+    "savedValue": "in time value recovered",
+    "calcNote": "Indicative calculation based on {minutes} min per file with RestAssured vs {hours} h today."
+  }
+}

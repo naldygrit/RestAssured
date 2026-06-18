@@ -343,3 +343,829 @@ MJPM product scoping decision:
   transmission vault is a distinct value from case management; revisit once
   pilot data available
 - Session 7: Vault onboarding wizard (`/coffre/nouveau` in `apps/app`)
+
+---
+
+## Session 4c — Homepage Design Refinements + Couple Section Redesign (2026-06-06)
+
+**Commits:** `cdb1a07`, `babdcda`, `3b8ecac` + current uncommitted
+**Branch:** `session/4-crypto-vault-selector`
+
+### P1-P11 Homepage Design Pass (commit `cdb1a07`)
+
+**Homepage (`apps/www/src/app/[locale]/page.tsx`):**
+- P3/P5: Security cards — Ledger-pattern one-sentence titles (`Chiffrement local.` / `Clé notariale.` / `Zéro accès.`) with single credential sub-line each; no body copy
+- P4: Security section intro — H2 `"Votre coffre vous survive."` as primary pledge; current H2 demoted to supporting italic text
+- P7: Conversion close strip added above FAQ — `"Transmettez ce que vous avez construit. 15 minutes. Une fois."` + amber CTA; bg-ra-forest full-width
+- P8: Plénitude + MJPM add-on rows below tier cards (later replaced by inline format — see below)
+- P9: Couple section body cut from 3 sentences to 2 institutional lines
+- P11: À deux tagline `"Votre patrimoine, transmis ensemble."` added to `VaultCardsSection` + `VaultCardsMobile` interfaces/renders
+
+**Cross-page duplicate audit:**
+- `familles/page.tsx`: `"10 minutes"` → `"15 minutes"` (consistency with homepage)
+- `familles/page.tsx`: `"Shard C"` removed from consumer Plénitude footnote (technical jargon)
+- `familles/page.tsx`: closure FAQ answer shortened to one sentence
+- `notaires/page.tsx`: Ciclade duplicate disclaimer removed from section body (kept in footnote only)
+
+### P8 Architecture Restructure (commits `babdcda`, `3b8ecac`)
+
+**Architecture decision:** Homepage vault section = conversion (2-col: Solo + MJPM). `/coffres` page = differentiation (3-col: Solo · À deux · Protection). The homepage's job is conversion; the Coffres page's job is self-identification and education.
+
+**New `/coffres` page:**
+- 3-column `VaultCardsSection` (Solo · À deux · Protection)
+- À deux desc broadened to cover married/pacsés/union libre
+- Protection desc extended with regime specificity (tutelle/curatelle/MPF)
+- Add-on section: Plénitude + Surveillance active (€39/an)
+- À deux legal note: Article 968 Code civil — testaments conjonctifs prohibited; two separate coffres linked at notaire level; applies to all couple statuses
+- CTA strip
+
+**Homepage vault section:**
+- 2-col: Solo (`"Individuel(s)"`) + MJPM (`"Pour les professionnels"`)
+- MJPM now full tier column (P8c copy: `"Là où Proxima s'arrête."`, dashboard multi-pupilles)
+
+**Nav:** `Coffres` link added between `Comment ça marche` and `Notaires`
+
+**Maintenance label fix (commit `3b8ecac`):**
+- `"Maintenance annuelle"` → `"Surveillance active"` across homepage, `/coffres`, `/familles`
+- Description corrected: `"Heartbeat mensuel · Alertes notaire en cas d'inactivité · Mises à jour bénéficiaires"`
+- Context: AISP/banking sync (v1.1 feature, legally unsettled) was incorrectly listed; product at €39/an is the live monitoring heartbeat, not open banking
+
+**Notaire dashboard pricing row:**
+- Format: `"Tableau de bord · inclus dans le partenariat · gratuit jusqu'à 5 coffres actifs · €10/coffre/an au-delà"` (single line, no card)
+
+### This context window — Vault Card + Couple Section Refinements
+
+**VaultCardsSection + VaultCardsMobile interface additions:**
+- `addOns?: readonly string[]` — renders as stacked lines after desc, bypasses `extra` field
+- `hideName?: boolean` — suppresses the product name `<p>` (tier label alone is enough for homepage 2-col)
+
+**Homepage vault cards:**
+- Solo tier label: `"Pour vous seul(e)"` → `"Individuel(s)"` (contrast with MJPM `"Pour les professionnels"`)
+- Solo name hidden (`hideName: true`) — `"Individuel(s)"` is the primary label on homepage
+- Solo pricePrefix: `"à partir de"` restored (dropped previously, restored per user intent)
+- Solo inline add-ons: `["+ Plénitude €100 · versé à votre notaire", "+ Maintenance €39/an"]`
+  (replaces the now-deleted separate add-on section below the vault cards)
+- MJPM price: `"Sur devis"` → `"€29"` with `priceSub: "/mesure/an"` (concrete pricing converts better)
+- MJPM extra: `"Facturation annuelle · tableau de bord inclus"`
+
+**Architecture rationale (inline vs separate add-on section):**
+The separate P8b add-on section (Clerk/Resend pattern) was removed. On the homepage 2-col layout, every Solo buyer is a candidate for both add-ons — there's no segmentation. Inline keeps the full cost picture on the card. The three lines (`€149` → `à vie · transmission incluse` → `+ Plénitude €100` → `+ Maintenance €39/an`) read as a sequential financial commitment story: permanent base → notarial anchoring event → ongoing monitoring. The Coffres page retains the separate add-on section because it serves three tiers with different Plénitude pricing.
+
+**Couple section redesign (Qonto split-panel pattern):**
+Previous design: full-forest-green section, 2-col grid, Mercury mock card floating on right (hidden at desktop < lg).
+Problem: section was effectively invisible below the fold at desktop (~2800px scroll depth); the previous design only showed content at < lg viewport.
+
+New design (`q-photo-sec` pattern from Qonto analysis):
+- **Section**: `overflow-hidden grid grid-cols-1 lg:grid-cols-2` (no outer padding; panels fill the section)
+- **Left dark panel** (`background: #0f1a0a`): content `justify-end`
+  - Kicker: `"9 personnes sur 10 ne font pas ça seules"` (`rgba(196,160,80,0.55)`)
+  - H2: `"Et votre conjoint(e) ?"` (3xl/4xl, Playfair, tracking-tight, lh 1.1)
+  - Body: `"Un coffre À deux, c'est deux co-titulaires qui configurent ensemble. La transmission est une décision de couple — pas un document qu'on signe seul un dimanche soir."` (`rgba(232,217,176,0.5)`)
+  - CTA: `"Inviter mon conjoint(e)"` — ivory button (`bg-ra-ivory text-ra-forest`), `width: fit-content`
+- **Right panel** (`background: #1a2410`): `relative flex items-center justify-center min-h-72`
+  - Photo placeholder: `absolute inset-0`, `pointer-events-none`, amber/20 copy (awaiting real photo)
+  - Mock vault card: white (`bg-white`), `w-52 rounded-lg p-5`, `box-shadow: 0 8px 40px rgba(0,0,0,0.35)`
+    - Avatar: dark forest green (#0f1a0a) circle, "SB" initials
+    - Header: `"Sophie & Bruno Bertin"` + `"Coffre À deux · Actif"`
+    - 4 data rows: Formule/Notaire/Bénéficiaires/FCDDV; FCDDV gets dark badge (`background: #0f1a0a`)
+    - Last row: no bottom border (conditional `borderBottom`)
+
+**Design principles applied:**
+- Section is now visible at ALL viewport widths (left panel always renders, right panel stacks below at mobile)
+- White card on dark right panel creates maximum focal-point contrast
+- Content `justify-end` on left panel: copy is gravity-anchored to bottom, creates premium whitespace above
+- Kicker delivers the social proof / urgency hook before the headline
+- CTA label `"Inviter mon conjoint(e)"` is product-specific (invites co-owner flow), not generic
+
+### Key product/copy decisions
+- **À deux ≠ joint testament**: Section no longer says "co-détenus" (implies one instrument); says "deux co-titulaires qui configurent ensemble" — two separate coffres, one decision, both notarially anchored
+- **"Inviter mon conjoint(e)"**: CTA implies the product supports inviting a co-owner from inside the app — this must be wired in Session 7 vault onboarding wizard
+- **MJPM €29/mesure/an**: Confirmed pricing now shown on homepage card (replaces "Sur devis"); links to `/partenaires/mjpm` for detail
+
+### Open items going into Session 7
+- Real couple photo needed for the right panel placeholder (`/coffres` and homepage couple section both use the same placeholder copy)
+- `"Inviter mon conjoint(e)"` CTA routes to `app.restassured.fr` — Session 7 must wire the co-owner invite flow inside the vault onboarding wizard
+- Session 7: Vault onboarding wizard (`/coffre/nouveau` in `apps/app`): composable across Solo / À deux / Protection / MJPM with the co-owner invite step for À deux
+
+---
+
+## Session 4d — Pricing Council Verdict (2026-06-06)
+
+**Method:** Full /council protocol — 5 advisors (GPT-5.2 Contrarian, DeepSeek R1 First-Principles, Gemini 2.5 Pro Expansionist, o3 Regulator-Researcher, GPT-5.2 + Claude Executor), one round of anonymous peer review (GPT-5.2 + Gemini), Dignity Veto passed, Claude committed call.
+
+**Research gate findings:**
+- Wishbook France current pricing: **€90/an subscription or ~€580 lifetime** — NOT the previously cited €74. The competitive ceiling is materially higher than assumed.
+- Notaire 1h advisory honoraire (market rate, clotere.fr confirmed): **€100–300 HT** (€120–360 TTC). €100 is the floor.
+- Testament authentique tariff: **€135.83 TTC** confirmed 2025.
+- INSEE 2024 patrimoine brut médian: €205,100 all households. Age-specific net medians: 40–49 ~€127,200; 50–59 ~€178,500.
+- Farewill: £100/£160 UK only, no France. Trust & Will: $49/yr + $199–299 one-time (US, no notarial anchor).
+
+**Committed pricing schedule (confirmed or set):**
+
+| SKU | Price | Verdict |
+|---|---|---|
+| Solo | €149 à vie | CONFIRMED — at ceiling for cost-sensitive segment; land-grab entry price for France v1 |
+| À deux | €250 à vie | CONFIRMED — 1.67× Solo, within first-principles range |
+| Famille | €299 à vie | CONFIRMED — add explicit entitlement statement (jusqu'à 6 co-titulaires) |
+| Gardien consumer | €189 à vie | SET — 27% premium over Solo for mandate/liability complexity; not in v1 wizard |
+| MJPM B2B | €29/mesure/an | CONFIRMED — correct B2B volume pricing; verify vs professional LegalTech benchmarks at launch |
+| Plénitude | €100 HT = €120 TTC | SET — floor of notaire advisory market; **legal structure required** (mandat d'encaissement) before money moves |
+| Surveillance Active Standard | €39/an | CONFIRMED — correct; Farewill comparison is apples-to-oranges |
+| Surveillance Active Plus | €69/an | SET — 1.77× Standard; catalog placeholder, not in v1 |
+| Concierge pre-paid | €149 | SET — protective pricing, locked-in, auto-dispatch |
+| Concierge pay-at-need | €249 | SET — 40% premium for on-demand execution |
+| Notaire Pro solo notaire | €49/an | SET — channel retention tool, not revenue line |
+| Notaire Pro cabinet (≤10) | €149/an | SET |
+| Memory Capsule (v2) | €9.99/mo or €99/yr | SET — roadmap only, revisit with Arweave cost data at v2 |
+
+**European price index (directional, not locked):**
+Belgium +10% | Spain −15% | Italy −10% | Germany +20% vs France base.
+
+**Blended ARR model:**
+- Blended one-time per vault: ~€240 (mix + Plénitude 20% attach + Concierge 15% attach)
+- Surveillance Active ARR: €13.65/vault/yr at 35% attach
+- Blended 10-year LTV: ~€329 per vault
+- ARR target (€360–590M) requires European scale + asset recovery commission (2% of recovered estate assets — the primary revenue engine, not vault subscriptions)
+
+**WTP alignment:**
+- Camille (34, €100–150 WTP): Solo at €149 is at her ceiling — do NOT raise Solo
+- Mathieu (43, €300–400): Solo + Plénitude + Surveillance Active = ~€308 TTC Year 1 ✓
+- Thierry (51, €500–700): Famille + Plénitude + Surveillance Active + Concierge = ~€607 TTC ✓
+
+**Billing type decision (unblocks Session 5):**
+**One-time fees for all base vault plans (Solo/À deux/Famille).** Recurring only for Surveillance Active (annual subscription). Plénitude is a one-time add-on. This must be locked before Session 5 Django models — it determines whether the model is `Purchase` or `Subscription`, and which Stripe Checkout mode (`payment` vs `subscription`) is used.
+
+**Critical legal actions required before Session 10 (HARD STOPS):**
+
+1. **French avocat — Plénitude structure:** Validate that RA's Plénitude checkout does not violate Ord. 1945 art. 4/5/8 (partage d'honoraires prohibition). Draft mandat d'encaissement + auto-facturation template. Get CSN informal view.
+
+2. **TVA counsel — Plénitude €100:** Is RA the principal or agent? If RA is deemed principal, 20% TVA applies at RA level AND notaire level (double-TVA). The mandat structure avoids this — but needs formal French tax advice before checkout goes live.
+
+3. **eIDAS / NF Z42-013 qualified archivage:** Before marketing as "legally valid succession vault," determine whether a partnership with a certified PEA (prestataire d'archivage électronique) is needed, or whether RA must pursue its own NF Z42-013 certification. Documents stored without qualified archiving may lack probative force in French courts after 30+ years.
+
+4. **ACPR guidance:** Informal guidance on describing the Surveillance Active v1.1 AISP roadmap without triggering premature registration requirements. Current copy ("connexion bancaire automatisée, fonctionnalité future") is adequate stop-gap.
+
+**Peer review consensus:**
+- Strongest advisor: Regulator-Researcher (legal compliance = gatekeeper — the price of a legally impotent product is zero)
+- Weakest advisor: First-Principles (brittle value-component math, underweights trust signaling)
+- Unanimous omission: notaire channel economics — the pricing schedule must also make sense from the notaire's perspective as distribution channel
+
+**MVPS for Sessions 5–7 (minimum viable price schedule to unblock architecture):**
+5 SKUs: Solo (€149 one-time), À deux (€250 one-time), Famille (€299 one-time), Plénitude (€120 TTC one-time, held pending legal structure), Surveillance Active Standard (€39/yr recurring). Everything else is catalog placeholder (inactive in Stripe).
+
+---
+
+## Session 5 — Django Models (2026-06-06)
+
+**Branch:** `session/4-crypto-vault-selector`
+
+**Completed:**
+
+### MJPM page pricing fix (`apps/www/src/app/[locale]/partenaires/mjpm/page.tsx`)
+- Replaced incorrect "29 € par personne protégée et par an" with the correct pricing model
+- New h2: "Facturé à la clôture, pas à l'ouverture."
+- Pricing copy now correctly states: €29/mesure — uniquement à la clôture par décès. Aucun abonnement. Aucun frais sur les dossiers actifs.
+- Added comparison box: 30-ward example (3-5 deaths/year = €87-145/year) vs subscription tools (~€85/month). "Moins de 10 % du coût d'abonnement, pour une fonction que ces outils ne couvrent pas."
+- Added at-scale note for associations (500+ measures → convention tarifaire)
+
+### Session 5 Django models (`api/core/models.py` + `api/core/admin.py`)
+
+**New models (Session 5):**
+
+| Model | Purpose |
+|---|---|
+| `UserProfile.Role` | Added `MJPM_PRACTITIONER` role |
+| `Identity` | Stripe Identity KYC record |
+| `NotairePartner` | Partner notaire profile (Stripe Connect wired Session 10) |
+| `MJPMOrganisation` | B2B MJPM org (association or individual practitioner) |
+| `Vault` | Primary vault entity — UUID PK, vault_type, owner, notaire FK, ward_name |
+| `VaultOwnership` | Multi-role through table (primary_owner, co_owner, collaborator, guardian, protected_person) |
+| `VaultPurchase` | One-time vault payment — Stripe checkout mode: "payment" |
+| `PlenitudePurchase` | Plénitude add-on (€100 HT) — payout_status=HELD pending Session 10 legal structure |
+| `MaintenanceSubscription` | Surveillance Active annual — Stripe checkout mode: "subscription" |
+| `Document` | Encrypted document (encryption_key_id + encrypted_storage_ref; arweave_txid deferred to Session 14) |
+| `Beneficiary` | Designated heir with share fraction (numerator/denominator) |
+| `ConditionalPermission` | Access condition rules (immediate, after_second_death, delay, incapacity) |
+| `ShareEscrow` | Shamir shard delivery tracking — shard_hash only, NEVER shard content |
+| `AuditLog` | Append-only event log — save/delete overridden to enforce immutability; L2 fields deferred Session 15 |
+| `MJPMMeasure` | Individual ward measure — billing trigger: closure_invoice_sent flips true on CLOSED_DEATH |
+
+**Key design decisions:**
+- `Vault.owner` = billing owner (for Gardien = mandataire, not ward). Ward captured via `ward_name` or VaultOwnership(role=protected_person)
+- `PlenitudePurchase.payout_status` starts `HELD` — no Stripe Connect transfers until Session 10 mandat d'encaissement structure is live
+- `ShareEscrow` stores SHA-256 hash of shard only — actual shard content never touches the DB (CLAUDE.md security non-negotiable)
+- `MJPMMeasure.closure_amount_cents = 2900` (€29) — B2B invoice generated on CLOSED_DEATH only, not on active measures
+
+**Migration:** `core/0003_alter_userprofile_role_beneficiary_and_more.py` — generated, `manage.py check` passes 0 issues.
+
+**Pending:** `manage.py migrate` — run from a shell where the real `.env` is sourced:
+```bash
+cd /home/grit/code/restassured-s2/api
+set -a && source /home/grit/code/restassured/api/.env && set +a
+/home/grit/code/restassured/api/.venv/bin/python3.12 manage.py migrate
+```
+
+**Next:** Session 6 — Auth flow (JWT, registration, login, Resend email, Stripe Identity KYC, Stripe Connect notaire onboarding)
+
+---
+
+## Session 4c/4d + Audit — Pricing Council, www Copy Pass, SPEC Sync (2026-06-15)
+
+**Branch:** `session/4-crypto-vault-selector`
+**Commits:** `11fd1ce` (checkpoint), `1635ffc` (MJPM rewrite + em dashes), `42f0bd5` (SPEC sync)
+
+---
+
+### What was audited
+
+**Council session (5 questions, multi-model deliberation):**
+
+1. **Notaire Pro pricing structure** — verdict: flat monthly subscription (free tier + Pro Solo + Pro Cabinet), not per-dossier. Free tier up to 5 active vaults (no time limit) creates a genuine upgrade path without a paywall at the door.
+2. **"Surveillance Active" product name** — verdict: rename to **Veille Testamentaire**. Surveillance Active carries connotations of surveillance/tracking that conflict with the product's dignity posture. Veille Testamentaire is institutionally grounded (veille = watchful care, testamentaire = testamentary).
+3. **Primary CTA copy** — verdict: **"Préparer ma transmission"**. Frames the action as preparing something, not opening a product. Outcome-first, lower regret risk than "Créer mon coffre-fort."
+4. **MJPM pricing model** — verdict: **€25/mois per guardian organisation + €2,50/pupille/mois per active ward**. Monthly subscription model, not per-mesure billing at clôture. Guardian org fee continues even when wards removed (platform access), ward fee stops on removal (no billing for closed measures).
+5. **Fonds de pérennité timing** — verdict: deferred to €1M ARR. Fonds de dotation preferred vehicle. Continuity & Trust Charter to be published before launch.
+
+**Cross-file audit of MJPM pricing and positioning across all www surfaces:**
+- `apps/www/src/app/[locale]/page.tsx` — MJPM vault card: phantom €29/mesure price + "billed at death" model + stale competitor comparison removed
+- `apps/www/src/app/[locale]/partenaires/mjpm/page.tsx` — full page review against locked model
+- `apps/www/src/app/[locale]/coffres/page.tsx` — confirmed MJPM absent (correct: B2B channel, not D2C tier)
+- `apps/www/src/app/[locale]/familles/page.tsx` — Protection D2C coffre in pricing table is distinct from MJPM channel (correct)
+- `VaultCardsSection.tsx`, `VaultCardsMobile.tsx` — `isMjpm` routing logic confirmed correct (links to /partenaires/mjpm)
+
+**Em dash audit — both changed files:**
+- 8 em dashes removed across `page.tsx` and `partenaires/mjpm/page.tsx`
+- Meta titles: `—` → `|` (standard separator)
+- Parenthetical lists: `—X, Y, Z—` → `(X, Y, Z)`
+- Sentence breaks: `text — clause` → `text. Clause.`
+- Comma: `automatically — quelle que` → `automatically, quelle que`
+
+---
+
+### What was decided (locked)
+
+| Decision | Locked value |
+|---|---|
+| Product name | Veille Testamentaire (was: Surveillance Active) |
+| Internal code key | `VEILLE_TESTAMENTAIRE` (stable enum, decoupled from display label) |
+| Veille Testamentaire price at launch | €49/year |
+| Veille Testamentaire price post-DSP2/AISP | €79/year |
+| Primary CTA | "Préparer ma transmission" |
+| Solo Standard / Plénitude | €149 / €249 |
+| À deux Standard / Plénitude | €250 / €350 (flat for the pair, NOT per coffre) |
+| Protection Standard / Plénitude | €220 / €320 |
+| MJPM guardian org fee | €25/mois flat, ongoing |
+| MJPM per-ward fee | €2,50/pupille/mois, stops at ward removal |
+| MJPM associations 500+ mesures | Convention tarifaire sur devis |
+| Notaire free tier | Up to 5 active vaults, no time limit |
+| Notaire Pro Solo | €99/month (€990/year annual) |
+| Notaire Pro Cabinet | €299/month (€2,990/year annual) |
+| Notaire founding partner | €49/€149 per month, first 6 months, first 20 études |
+| Fonds de pérennité | Deferred to €1M ARR; fonds de dotation vehicle; Continuity & Trust Charter before launch |
+| Em dashes in www copy | Zero. Replaced with commas, colons, parentheses, or split sentences. |
+
+---
+
+### What was built
+
+**`apps/www/src/app/[locale]/page.tsx`**
+- Homepage section reorder: Hero → How It Works → Couple split → Timeline → Heartbeat → Security → Pricing → FAQ → Conversion close
+- FAQ section background changed from `bg-white` to `bg-ra-parchment` (colour rhythm fix: avoids White → White adjacency)
+- Veille Testamentaire add-on price: €39 → €49
+- CTA copy: "Créer mon coffre-fort" → "Préparer ma transmission" (all occurrences, Nav desktop + mobile + hero + bottom strip)
+- MJPM vault card: price `€29` → `€25`, priceSub corrected to `/ mois · accès mandataire`, extra updated to `+ €2,50 par pupille / mois`, stale competitor phrase removed from desc
+- Meta title: `—` → `|`
+
+**`apps/www/src/app/[locale]/partenaires/mjpm/page.tsx`** — full rewrite
+- H1: "Le coffre du majeur. L'accès du mandataire." (was: "Un coffre conçu pour les mandataires.")
+- Hero subtext: states mandate-scoped access model + notaire holds Shard C + "ni plus, ni moins"
+- Pricing section heading: "Un tarif simple. Actif pendant toute la mesure." (was: "La Veille Testamentaire incluse.")
+- Two-tier pricing cards: Accès mandataire €25/mois + Par pupille €2,50/mois with worked example (20 pupilles → €75/mois)
+- Feature grid rewritten (`WHAT_IS_INCLUDED` → `FEATURES`): ownership model leads, mandate-as-legal-foundation, tutelle key-release case (modified Shamir, time-limited, full audit trail), dashboard + transmission
+- CTA: "Rejoindre le réseau pilote." (was: "Devenir partenaire.") + pilot scarcity framing
+
+**`apps/www/src/app/[locale]/coffres/page.tsx`**
+- Veille Testamentaire add-on row: €39 → €49
+- CTA: "Préparer ma transmission"
+
+**`apps/www/src/app/[locale]/familles/page.tsx`**
+- SITUATIONS const: rewritten with trigger-moment framing (4 life situations with concrete headline sentences)
+- FAQ "que se passe-t-il dans 20 ans" answer: three-layer answer (Arweave 200 ans + notaire physical key + open-source GitHub + fonds de dotation before €1M ARR)
+- Veille Testamentaire: €39 → €49
+- CTAs: "Préparer ma transmission"
+
+**`apps/www/src/app/[locale]/notaires/page.tsx`**
+- Notaire Pro pricing updated to locked schedule
+
+**`apps/www/src/components/layout/Nav.tsx`**
+- Both CTA instances: "Créer mon coffre-fort" → "Préparer ma transmission"
+
+**`apps/www/src/components/sections/TimelineSection.tsx`**
+- "Surveillance Active maintient l'inventaire vivant." → "Veille Testamentaire maintient l'inventaire vivant."
+
+**`apps/www/src/components/sections/VaultCardsMobile.tsx` + `VaultCardsSection.tsx`**
+- Type error fix: `{ vaults: readonly Vault[] }` → `{ vaults: readonly coffre[] }` (VaultCardsMobile)
+- `cta?: string` added to `coffre` interface; CTA logic updated
+
+**`apps/www/next.config.ts`**
+- `allowedDevOrigins: ["172.17.*.*", "172.18.*.*", "10.*.*.*"]` — fixes WSL2 cross-origin dev block
+
+**`apps/www/src/app/globals.css`**
+- Ring animation keyframes for homepage hexagon SVG
+
+**`.gitignore`**
+- `*.Zone.Identifier` added (WSL2 Windows metadata files)
+
+**`SPEC.md`** — surgical updates only
+- `Active Monitoring` → `Veille Testamentaire` (§1, §4)
+- `€39/year maintenance` → `Veille Testamentaire €49/year at launch, €79/year post-DSP2`
+- `VEILLE_TESTAMENTAIRE` code key documented
+- MJPM pricing: `Sur devis` / `€50-100/ward/year` → subscription model
+- Notaire Pro: `€99-149/€299-499/mo` → locked schedule with free tier + founding partner
+- New §6 locked pricing schedule table (14 rows)
+- §10.6: CASF Art. L471-5 pending confirmation note
+- §10 item 15: fonds de dotation + Continuity & Trust Charter commitment
+- §11 launch definition: `€20/year` → `Veille Testamentaire €49/year`
+
+**`api/core/models.py` + `api/core/admin.py` + migration `0003`** — carried forward from Session 5 (included in checkpoint commit)
+
+**`apps/www/public/images/`** — `couple-notaire.jpg` + `couple-planning.jpg` added
+
+---
+
+### What was committed
+
+| Hash | Message |
+|---|---|
+| `11fd1ce` | `chore: checkpoint Sessions 4c/4d/5 — homepage redesign + Django models + pricing + copy pass` |
+| `1635ffc` | `fix(www): MJPM pricing model, page rewrite, no em dashes` |
+| `42f0bd5` | `docs(spec): pricing delta + Veille Testamentaire rename — session locked decisions` |
+
+All commits on branch `session/4-crypto-vault-selector`. typecheck + build passed clean before each commit.
+
+---
+
+### What's next (Session 6)
+
+Session 6 scope per SPEC.md §8:
+- Registration + login + email verification (Resend)
+- Password reset flow
+- Stripe Identity KYC integration
+- Stripe Connect onboarding for notaires (so they can receive Plénitude honoraires)
+- Role-based routing: family user → `/coffre`, notaire → `/dossiers`
+
+Pre-Session 6 prerequisite: `manage.py migrate` for migration 0003 (see Session 5 entry above for the exact command — requires the real `.env` from the main worktree).
+
+---
+
+## Session 7 — Vault Onboarding Wizard (2026-06-15)
+
+**Commit:** `1adcb4a`
+**Branch:** `session/4-crypto-vault-selector`
+
+**Completed:**
+
+- `apps/app/src/app/[locale]/coffre/nouveau/page.tsx`: 4-step vault onboarding wizard
+  - Step 1: vault type selector (Solo / À deux / Protection — MJPM routes to `/partenaires/mjpm`)
+  - Step 2: vault name + summary (zod min-length validation)
+  - Step 3: notaire selection (stub — notaire search in Session 10)
+  - Step 4: beneficiary designation — `useFieldArray` + `condition_type` select with smart defaults per vault type
+  - `AnimatePresence` + `motion.div` for step slide transitions (`x: ±30 → 0`)
+  - `react-hook-form` + `zodResolver`, `STEP_FIELDS` trigger pattern for progressive per-step validation
+  - Submit: POST `/api/v1/vaults/` with `beneficiaries[]` including `condition_type`
+
+- `api/core/api_views.py` — `VaultCreateView` (POST `/api/v1/vaults/`):
+  - `IsFamilyUser` permission guard
+  - `VaultCreateSerializer.create()`: atomic transaction, `Vault` + `VaultOwnership(PRIMARY_OWNER)` + `Beneficiary` + `ConditionalPermission` + `AuditLog` all in one `transaction.atomic()`
+  - `_default_condition()` selects vault-type defaults: solo→immediate, a_deux→after_second_death, gardien_family→on_incapacity
+
+- `api/core/serializers.py`: `BeneficiaryInputSerializer`, `VaultCreateSerializer`, `ConditionalPermissionSerializer`, `BeneficiaryDetailSerializer`, `BeneficiaryCreateSerializer`
+
+**Bug fixes:**
+- `AuditLog` UUID PK guard: `if self.pk` always truthy for UUID PKs → replaced with `if not self._state.adding` (correct for immutability enforcement)
+- Postgres test CREATEDB permission: added SQLite in-memory override when `"test" in sys.argv` to bypass `restassured` user lacking CREATEDB
+
+**CONDITION_DEFAULTS in wizard:**
+```typescript
+const CONDITION_DEFAULTS: Record<ConsumerVaultType, ConditionType> = {
+  solo: "immediate",
+  a_deux: "after_second_death",
+  gardien_family: "on_incapacity",
+};
+```
+
+---
+
+## Session 8 — Beneficiary Endpoint + Pre-commit Fixes (2026-06-15)
+
+**Commit:** `02c6b03`
+**Branch:** `session/4-crypto-vault-selector`
+
+**Completed:**
+
+### Beneficiary API endpoints
+
+- `GET /api/v1/vaults/{id}/beneficiaries/` — list beneficiaries with nested `ConditionalPermission`; `prefetch_related("permissions")`
+- `POST /api/v1/vaults/{id}/beneficiaries/` — create beneficiary + condition + audit log in one atomic transaction
+- Defence-in-depth: `_get_vault()` checks `VaultOwnership` — non-owners get 404 (not 403, to avoid leaking vault existence)
+- 32 tests total passing (4 new ConditionalPermission default tests + 11 `BeneficiaryEndpointTest`)
+
+### Pre-commit model + pricing fixes (same commit)
+
+- `api/core/models.py` — `MaintenanceSubscription`:
+  - Renamed to Veille Testamentaire (`€49/an`)
+  - `Plan.PLUS` tier removed (v1 catalog: Standard only)
+  - `amount_cents` default: 3900 → 4900
+- `api/core/migrations/0004_veille_testamentaire_rename.py` — generated and applied to Postgres
+- `apps/www/src/app/[locale]/page.tsx` — Concierge price: €199 → €99
+- `apps/www/src/app/[locale]/coffres/page.tsx` — add-on section rewritten:
+  - 3 rows: Plénitude (+€100 versé au notaire), Veille Testamentaire (€49/an), Concierge (€99 prépayé)
+  - All `items-start`, full descriptions, no em dashes
+- `apps/www/src/app/[locale]/partenaires/mjpm/page.tsx` — per-ward description: Veille Testamentaire + Concierge bundled, "sans engagement minimum"
+- `SPEC.md` — Phase 4b reframed as Concierge add-on (€99, pre-paid); Maintenance Plus row removed; Phase 4d scoped to post-Series A; MJPM bundle note; Session 10 = shared `/dossiers` dashboard (notaire + MJPM, role-based rendering)
+
+**Concierge product decisions (locked):**
+- Concierge = €99 pre-paid add-on at vault creation. NOT covered by base vault.
+- Phase 4b (closure letters via La Poste API) ships under Concierge.
+- Phase 4d (full Estate Settlement Pack) → post-Series A only.
+- MJPM per-ward (€2,50/mois) includes Veille Testamentaire + Concierge bundled. Plénitude does NOT apply as uplift for MJPM guardian vaults.
+
+**Design reference library:**
+- 10 design system DESIGN.md files reviewed and saved to memory (`design-reference-library.md`)
+- Tier 1 (direct apply): Cedar Lodges (palette identical to RA, gradient border shell, Playfair Display, GSAP parallax), SourceFuse Archival (elevated card surface, SFMono micro-copy, archival/legal register)
+- Tier 2 (specific techniques): Transform Imagination (pricing card depth), Omni (JetBrains Mono dashboard labels)
+- Tier 3 (not applicable): AERIS, NEUS, Faraway, NEUS Enterprise, Aura, NeuroSync
+
+**Next:** Session 9 — Shamir key ceremony + first crypto integration (`packages/crypto` + vault onboarding ceremony step)
+
+---
+
+## Session 9 — Shamir Key Ceremony (2026-06-16)
+
+**Branch:** `session/4-crypto-vault-selector`
+
+**Built:**
+- `packages/crypto/src/index.ts` — added `sha256()` (WebCrypto SHA-256), `hkdf()` (HKDF-SHA-256 via WebCrypto), `deriveDakFromPrf()` (PRF output → HKDF → 32-byte DAK); full domain separation via info string `"restassured-dak-v1"`
+- `packages/crypto/src/__tests__/crypto.test.ts` — 29 tests total; covers sha256, hkdf, deriveDakFromPrf, PRF→AES-GCM round-trip, RangeError on bad PRF length, 64-char hex for shard_hash
+- `api/requirements.txt` — added `cryptography>=43.0,<45.0` (AESGCM server-side)
+- `api/core/models.py` — 4 new AuditLog.Action choices: MEK_GENERATED, SHARD_A_STORED, SHARD_B_ESCROWED, SHARD_C_TRANSMITTED
+- `api/restassured_api/settings.py` — DEFAULT_THROTTLE_RATES (shard_ceremony: 5/hour, shard_release: 3/hour); SHARD_STORAGE_DIR env var (default: `{BASE_DIR}/dev-shards`)
+- `api/core/serializers.py` — ShardCustodySerializer: accepts shard_b64 + shard_hash, verifies hash via `hmac.compare_digest` (constant-time), exposes `_shard_bytes` to view
+- `api/core/api_views.py` — shard helpers (_derive_shard_key via PBKDF2, _encrypt_shard, _decrypt_shard, _store_shard, _load_shard); ShardCeremonyThrottle + ShardReleaseThrottle (DRF UserRateThrottle); `get_owned_vault()` shared helper (ORM + VaultOwnership, always 404); ShardBCustodyView, ShardCCustodyView, ShardBReleaseView — all with audit logs, throttle, defence-in-depth
+- `api/core/urls.py` — 3 shard routes: POST /shards/B/, POST /shards/C/, POST /shards/B/release/
+- `api/core/migrations/0005_session9_audit_log_actions.py` — migration for new Action choices
+- `api/core/tests.py` — 15 new tests: ShardBCustodyTest × 9, ShardCCustodyTest × 2, ShardBReleaseTest × 5; setUp() cache.clear() to prevent throttle bleed-across
+- `apps/app/package.json` — added `@restassured/crypto: workspace:*`
+- `apps/app/src/lib/shardStore.ts` (new) — IndexedDB CRUD: openDB, storeShardA, retrieveShardA, deleteShardA (DB: restassured-keys, key: shard-A-{vaultId}, value: {iv: base64, ciphertext: base64})
+- `apps/app/src/lib/webauthn.ts` (new) — `isPrfSupported()`, `getPrfOutput(credentialId, evalFirstInput)` via WebAuthn PRF extension
+- `apps/app/src/lib/ceremony.ts` (new) — `runKeyCeremony(params)`: randomBytes(32) → split(3,2) → deriveDak → encrypt(shardA) → storeShardA → sha256(shardB)+POST → sha256(shardC)+POST; `reconstructVaultKey(vaultId, dak, shardB)`: retrieveShardA → decrypt → combine; fill(0) zeroization in all finally blocks
+
+**Test results:** 48 Django tests OK, 29 crypto tests OK, TypeScript typecheck clean, lint clean, apps/app build passes.
+
+**Decided:**
+- **Filesystem shard storage (placeholder):** PBKDF2(SECRET_KEY, fixed-salt) → AES-256-GCM, stored at {SHARD_STORAGE_DIR}/{shard_hash}.enc. KMS swap deferred to Session 24. Filesystem with env-configurable path allows dev/staging without cloud setup.
+- **DRF UserRateThrottle over django-ratelimit:** No new dependency; built-in throttle sufficient for ceremony (5/hour) and release (3/hour) endpoints.
+- **`get_owned_vault()` module-level helper:** Enforces ORM lookup + VaultOwnership check in one place, always 404. Replaces private `_get_vault()` in BeneficiaryListView.
+- **Shard C delivery_method="pending_notaire_push", delivered_at=None:** Records ceremony intent without implementing push. Session 13 (La Poste) populates delivered_at.
+- **DakMaterial discriminated union in ceremony.ts:** `{ kind: 'prf' } | { kind: 'argon2id' }` forces explicit DAK path selection; prevents silent fallback to wrong path.
+
+**Problems:**
+- `cryptography` not installed in main worktree venv — pip-installed manually. Fixed.
+- s2 worktree has no api/.venv — always use `/home/grit/code/restassured/api/.venv/bin/python3.12`.
+- Throttle state bleeding across Django tests: DRF LocMemCache persists; SQLite auto-increments can reset to same PK after savepoint rollback → multiple test users share throttle bucket. Fixed: setUp() calling cache.clear() in all three shard test classes.
+
+**Open:**
+- **MEK_GENERATED + SHARD_A_STORED not emitted** — choices exist in model, nothing calls them yet (MEK is browser-side ephemeral). Decide in Session 10 or 12 whether to add a "ceremony started" endpoint.
+- **/ultrareview required before committing packages/crypto** — sha256, hkdf, deriveDakFromPrf were added. CLAUDE.md non-negotiable: user must invoke /ultrareview before commit.
+- **Shard C push deferred** — delivered_at=None, Session 13 handles it.
+- **Filesystem shard encryption is a placeholder** — replace with KMS before Session 24.
+- **ceremony.ts not wired to wizard UI** — Session 7 vault onboarding wizard needs a ceremony step calling runKeyCeremony().
+- **vault.notaire FK not set from any UI/API** — ShardBReleaseView checks it but no endpoint assigns it. Session 10 adds this.
+
+**Next session:**
+```
+NEXT SESSION BRIEF
+Project: RestAssured
+Session number: 10
+Current state: Sessions 1–9 complete. Full Shamir ceremony: browser-side
+ceremony.ts (split→encrypt→IndexedDB→escrow), three Django shard endpoints,
+packages/crypto exports sha256/hkdf/deriveDakFromPrf/split/combine/encrypt/
+decrypt. 48 Django + 29 crypto tests green. Shard storage = filesystem
+placeholder at {BASE_DIR}/dev-shards/. vault.notaire FK not set by any UI.
+Primary objective: Notaire onboarding dashboard. Notaires register with
+RestAssured, see assigned vaults, begin Stripe Connect payout onboarding.
+Populates vault.notaire FK (enables ShardBReleaseView) and satisfies the
+notaire partner relationship per SPEC §8.
+First action: Run /plan-eng-review. Read SPEC.md §8 (Notaire Partner), read
+api/core/models.py NotairePartner, run git log --oneline -5.
+Watch out for: (1) /ultrareview must pass on packages/crypto before commit.
+(2) Always use /home/grit/code/restassured/api/.venv/bin/python3.12.
+(3) Shard C records have delivered_at=None — dashboard can show "awaiting
+delivery". (4) Stripe Connect real money flows blocked until Session 19.
+```
+
+**PRF caveat (post-session verification):** Firefox/macOS silently drops PRF
+output with no error (Bugzilla #1985777, unresolved June 2026). PBKDF2 fallback
+is the real production path for this platform. DakMaterial discriminated union
+is doing real work, not just defensive coding. Session 12 (heir access) must
+not assume PRF availability.
+
+---
+
+## /ultrareview gate — packages/crypto/src/index.ts (2026-06-16)
+
+**Scope:** Three Session 9 exports: `sha256`, `hkdf`, `deriveDakFromPrf`.
+**Method:** Local max-effort review (9 finder angles × up to 8 candidates, verify pass, gap sweep).
+**Verdict: BLOCKED — 2 confirmed bugs require fixes before commit.**
+
+### CONFIRMED bugs (must fix before commit)
+
+**[C-1] Empty HKDF salt interop — line 182** _(HIGH)_
+`deriveDakFromPrf` passes `new Uint8Array(0)` as the HKDF salt. Safari ≤ 15.3
+and Firefox/macOS ≤ 111 throw `DataError` when given a zero-length ArrayBuffer
+as HKDF salt. RFC 5869 §2.2 says a *missing* salt is replaced with HashLen zeros
+— it does not say a zero-length explicit buffer is equivalent. Chrome/Node
+(BoringSSL) silently promote the zero-length buffer to 32 zero-bytes (matching
+RFC intent); Safari/WebKit reject it outright. DAK derivation silently fails for
+a non-trivial Safari user segment.
+**Fix:** Replace `new Uint8Array(0)` with `new Uint8Array(32)` (32 explicit zero
+bytes). RFC-compliant and universally accepted.
+
+**[C-2] RFC 5869 §2.2 comment is wrong — line 182** _(HIGH, same line)_
+Comment reads "empty salt is RFC 5869 compliant". This is false for an explicit
+zero-length buffer — the RFC's HashLen-zeros default applies only when salt is
+*omitted*. Any cross-platform HKDF reimplementation applying the RFC default will
+derive a different PRK than this code produces (where the "salt" sent to
+HMAC-SHA-256 is an empty key, not a 32-byte zero key — different HMAC outputs).
+This breaks cross-platform DAK determinism. **Fixed by [C-1] fix + updated comment.**
+
+**[C-3] `hkdf()` length parameter unguarded — line 156** _(MEDIUM)_
+No validation for `length < 1`, non-integer, or `length > 8160` (HKDF-SHA-256
+max per RFC 5869 §2.3 is 255 × 32 = 8160 bytes). `length=0` silently returns a
+zero-byte Uint8Array on some engines; non-integer produces an opaque
+`OperationError` from WebCrypto with no stack trace pointing to the call site;
+`length > 8160` throws `DataError`. All should be caught at the function boundary.
+**Fix:** Add `if (!Number.isInteger(length) || length < 1 || length > 8160) throw new RangeError(...)` before `importKey`.
+
+**[C-4] No KAT against NIST FIPS 180-4 vector in sha256 tests** _(MEDIUM)_
+The test suite checks output is 64 hex chars matching `/^[0-9a-f]{64}$/` but
+never asserts a known-answer value. A misconfigured digest algorithm (wrong
+algorithm string, polyfill bug) passes all tests. `sha256` is the sole mechanism
+computing `shard_hash` for ShareEscrow integrity — a single NIST vector is the
+minimum bar.
+**Fix:** Add `expect(toHex(await sha256(new TextEncoder().encode('test')))).toBe('9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08')`.
+
+**[C-5] HKDF tests use empty salt without skip annotation** _(MEDIUM)_
+Tests at lines ~176 and ~183 exercise `hkdf` with `new Uint8Array(0)` as salt —
+the exact path rejected by Safari ≤ 15.3. Tests pass in Node and Chrome/Firefox,
+giving false green CI confidence while masking a real Safari regression. No
+`@vitest-environment browser` config targets Safari.
+**Fix:** Update those two tests to use `new Uint8Array(32)` (consistent with [C-1] fix).
+
+### PLAUSIBLE findings (address now or log as known debt)
+
+**[P-1] All-zeros PRF output not guarded — line 178** _(MEDIUM)_
+A failing soft authenticator returning `new Uint8Array(32)` (all zeros) passes
+the `length === 32` check and produces a deterministic, publicly-known DAK (HKDF
+of zeros with fixed salt and fixed info). Should add:
+`if (prfOutput.every(b => b === 0)) throw new RangeError('PRF output is all zeros — authenticator error')`.
+
+**[P-2] `hkdf()` zero-length IKM silently succeeds — line 141** _(LOW-MEDIUM)_
+`importKey` accepts a 0-byte raw key for HKDF; `deriveBits` runs with zero
+entropy. No analogous guard to `split()`'s `threshold < 2` check. Direct callers
+of `hkdf()` (not `deriveDakFromPrf`) have no protection.
+
+**[P-3] `sha256()` accepts empty input → well-known constant hash — line 114** _(LOW)_
+`sha256(new Uint8Array(0))` returns `e3b0c44298fc1c…` (publicly known). If stored
+as `shard_hash` in `ShareEscrow`, provides no integrity. A guard surfacing this
+as a callsite error is cheap insurance.
+
+**[P-4] WebAuthn PRF returns `ArrayBuffer`, ceremony.ts expects `Uint8Array`** _(LOW)_
+`credential.getClientExtensionResults().prf.results.first` is `ArrayBuffer` per
+the WebAuthn spec. Session 9's `ceremony.ts` wraps it correctly today, but
+`deriveDakFromPrf`'s `prfOutput.length` check would silently fail if a future
+caller passes the raw `ArrayBuffer` (`.length` is `undefined` → `RangeError`).
+Document the wrapping requirement at the function boundary.
+
+### Low / design notes
+
+- **[L-1] sha256 for shard_hash lacks domain separation:** No HMAC, no prefix. Fine
+  for Sessions 1–10 (no known exploit path) but growing design debt. Consider
+  `HMAC-SHA-256(server_secret, shard_bytes)` before Session 14 when Arweave adds
+  more content-addressed data flows.
+- **[L-2] No secure-context guard for `crypto.subtle`:** Unhelpful `TypeError` on
+  insecure origins. Consider module-level assertion.
+- **[L-3] `info` accepts empty string:** No domain separation if `info = ""`. Add
+  `if (!info)` guard for API hygiene.
+- **[L-4] No subarray (byteOffset > 0) test:** `toArrayBuffer` handles it correctly
+  but correctness is unverified by any test case.
+
+### Decision
+
+Must fix [C-1] through [C-5] before merging Session 9/10 commits. [P-1] fix
+recommended (1 line). [P-2], [P-3] can be addressed now or tracked as Session
+9 debt. [P-4] is a comment/doc fix. [L-1] through [L-4] deferred to Session
+14 or later.
+
+### Resolution — /ultrareview RESOLVED (2026-06-16)
+
+Four fixes applied:
+- **[C-1/C-2]** `new Uint8Array(0)` → `new Uint8Array(32)` in `deriveDakFromPrf`; comment updated to document Safari ≤ 15.3 incompatibility and correct RFC 5869 §2.2 semantics.
+- **[C-3]** `hkdf()` length guard added: `!Number.isInteger(length) || length < 1 || length > 8160` → `RangeError`.
+- **[P-1]** All-zeros PRF output guard added to `deriveDakFromPrf`.
+- **[C-4/C-5]** NIST FIPS 180-4 known-answer test added for `sha256`; two empty-salt hkdf tests updated to `new Uint8Array(32)`.
+
+30/30 tests pass. TypeScript typecheck clean. `packages/crypto` committed.
+
+---
+
+## Session 12 — Auth Hardening + Key Ceremony + KYC Scaffold (2026-06-16)
+
+**Built:**
+- `api/restassured_api/settings.py` — JWT 15min access tokens, `SameSite=Strict`, `BLACKLIST_AFTER_ROTATION=True`, `rest_framework_simplejwt.token_blacklist` in INSTALLED_APPS, throttle scopes `auth_register/password_reset/kyc_session`
+- `api/core/models.py` — `email_verified: BooleanField` on `UserProfile`; new `AuditLog.Action` choices: `EMAIL_VERIFIED`, `PASSWORD_RESET_REQUESTED`, `PASSWORD_RESET_COMPLETED`, `KYC_INITIATED`, `KYC_COMPLETED`, `CEREMONY_STARTED`
+- `api/core/migrations/0009_session12_email_verified.py` — generated and applied; token_blacklist tables applied via `migrate`
+- `api/core/serializers.py` — `_send_email()` Resend helper (lazy import); `RegisterSerializer` (creates User + UserProfile, fires 24h TimestampSigner link); `PasswordResetRequestSerializer` (silent on unknown email); `PasswordResetConfirmSerializer` (1h token, Django password validators)
+- `api/core/api_views.py` — `RegisterView`, `EmailVerifyView` (GET + TimestampSigner), `EmailVerifyResendView`, `PasswordResetRequestView`, `PasswordResetConfirmView`, `CeremonyCompleteView` (verifies B+C escrows → emits `MEK_GENERATED` + `SHARD_A_STORED`), `KycSessionView` (Stripe Identity, stores sha256(session_id) only); `VaultCreateView` gated on `email_verified`
+- `api/core/urls.py` — 7 new auth/vault endpoints wired
+- `api/core/tests.py` — all existing UserProfile fixtures updated to `email_verified=True`; 6 new test classes (RegisterTest, EmailVerifyTest, PasswordResetTest, VaultCreateEmailGateTest, CeremonyCompleteTest, KycSessionTest) — 125 total, all passing
+- `apps/app/src/lib/shardStore.ts` — `salt?: string` added to `ShardARecord`
+- `apps/app/src/lib/ceremony.ts` — argon2id salt stored in IndexedDB record; `ReconstructDakMaterial` type (salt read from stored record, not from caller); `reconstructVaultKey` uses stored salt
+- `apps/app/src/app/[locale]/coffre/nouveau/page.tsx` — Step 5 (key ceremony): real password + confirm inputs (12-char minimum), goBack blocked at step 5, 5-step progress bar
+- `apps/app/src/components/vault/KycVerificationWidget.tsx` — NEW — Stripe Identity scaffold (lazy `loadStripe`, `POST /kyc/session/`, `stripe.verifyIdentity()`)
+- `apps/app/package.json` — `@stripe/stripe-js` added
+
+**Decided:**
+- `MEK_GENERATED` + `SHARD_A_STORED` emitted server-side by `CeremonyCompleteView` after verifying B+C escrows exist — server-implied attestations, not browser-side crypto verification. Alternative (browser-emitted) rejected: untrusted.
+- `TimestampSigner` (no DB) for email/password tokens: 24h email verification, 1h password reset. Alternative (DB token table) rejected: overhead, cleanup needed, no benefit.
+- Password reset always returns HTTP 200 regardless of email existence — OWASP user enumeration prevention. AuditLog only created when email matched.
+- Argon2id salt stored in `ShardARecord.salt` in IndexedDB — `reconstructVaultKey` reads it; caller only needs the password. `ReconstructDakMaterial` type has no `salt` field. Alternative (user stores salt) rejected: breaks UX.
+- Step 5 cannot navigate back — vault already exists after step 4; orphan vault would result. Disabled.
+- KYC AuditLog stores only `sha256(session_id)` hex — no PII from Stripe Identity in RA database. Non-negotiable.
+
+**Problems:**
+- 30 test failures after email_verified gate: all existing `UserProfile.objects.create()` calls missing `email_verified=True`. Fixed with `replace_all=true`.
+- Throttle tests getting 429: shared test IP exhausts `5/hour` limit across test methods. Fixed with `cache.clear()` in `setUp()`.
+- KYC tests: `RuntimeError: STRIPE_SECRET_KEY not set` — `_stripe_secret_key()` fires before Stripe mock. Fixed by also mocking `core.api_views._stripe_secret_key`.
+- `@stripe/stripe-js` missing from `apps/app` package.json → typecheck fail. Fixed with `pnpm add`.
+- Step 5 generated random throwaway password (critical): vault key would be permanently inaccessible. Fixed by adding real password + confirm input fields.
+
+**Open:**
+- Email verify link in emails points to API JSON endpoint, not app frontend. Needs `APP_URL` env var + Next.js `/verify-email?token=` page before real users.
+- KYC webhook (`identity.verification_session.verified`) not implemented. `KYC_COMPLETED` action exists but never emitted.
+- `CEREMONY_STARTED` AuditLog action defined but never emitted. Low priority.
+- Step 5 password has no strength meter. Low priority before launch.
+
+**Next session:** Session 13 — Post-mortem trigger (death declaration) + INSEE bulk death file ingestion + La Poste closure letter dispatch. First action: read SPEC.md §4, run `pnpm typecheck && pnpm lint`, then run `/plan-eng-review` before touching any API architecture. Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`. Email verify link fix needed before any real users.
+
+---
+
+## Session 13-pre — EN/FR Locale + Email Verify Fix (2026-06-17)
+
+**Built:**
+- `apps/www` full EN/FR locale toggle: `routing.ts` (`localePrefix: "as-needed"`, `["fr","en"]`), `request.ts` (dynamic message import), `navigation.ts` (new), `en.json` (full English translations for all pages), `fr.json` (restructured with keys for all content)
+- `LocaleToggle.tsx` (new) — `useRouter` from `next/navigation` pushes `/en` or `/`; `Nav.tsx` and `Footer.tsx` use `useTranslations()`; `[locale]/layout.tsx` adds `locale={locale}` to `NextIntlClientProvider`
+- Section components updated to accept translated props: `HeroHeadline` (`line1/name/line3`), `TimelineSection` (`heading/hint/steps`), `HeartbeatSection` (`s` object)
+- `[locale]/page.tsx` restored with `getTranslations("home")` + `getTranslations("hero")`; all 5 nav pages wired: coffres, familles, notaires, equipe, partenaires/mjpm
+- `middleware.ts` deleted (conflict with `proxy.ts`)
+- Email verify link fix: `APP_URL` env var in `settings.py`; `serializers.py` + `api_views.py` verify/resend links point to `{APP_URL}/verify-email?token=…`; `apps/app/src/app/[locale]/verify-email/page.tsx` (new) — server-renders token call, redirects to `/connexion?verified=1` on success
+
+**Decided:**
+- `localePrefix: "as-needed"` not `"never"` — `"never"` keeps URL at `/` for all locales so Next.js caches RSC and server components never re-render on locale change; `"as-needed"` puts EN at `/en`, forcing real URL change and RSC re-fetch
+- `useRouter` from `next/navigation` in `LocaleToggle` not next-intl's router — next-intl's `router.replace` wasn't triggering RSC re-fetch (suspected next-intl v4.13 / Next.js 16 interaction); native router guarantees it
+- `Footer` as `"use client"` with `useTranslations` — lives in locale layout client subtree, updates without server round-trip
+- `APP_URL` separate from `SITE_URL` — different services on different ports/domains
+
+**Problems:**
+- `middleware.ts` + `proxy.ts` conflict — Next.js 16 rejects both; deleted `middleware.ts`
+- RSC caching with `localePrefix: "never"` — page content stayed French; fixed by switching prefix strategy
+- `useLocale()` returning unexpected value — missing `locale={locale}` prop on `NextIntlClientProvider` in next-intl v4; fixed
+- Hydration mismatch on `<html lang>` — root layout async `headers()` caused RSC/HTML divergence; removed, use `suppressHydrationWarning` + `useEffect`
+- All section components hardcoded in French despite page-level `getTranslations()` — component interfaces not updated; fixed each one
+
+**Open:**
+- `CEREMONY_STARTED` AuditLog action never emitted (low priority)
+- KYC webhook `identity.verification_session.verified` not implemented
+- Password step no strength meter (pre-launch UX debt)
+- Homepage couple mock card (`Sophie & Bruno Bertin`) intentionally hardcoded — fixture/demo UI
+
+**Next session:** Session 13 — Death declaration trigger + INSEE bulk death file ingestion + La Poste closure letter dispatch. First action: `git checkout main && git checkout -b session/13-death-trigger`, read SPEC.md §4, run `/plan-eng-review` before any API code. Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`. Check SPEC.md for INSEE file format before building ingestion. La Poste API needs sandbox credentials — scope mockable surface first. `/ultrareview` required before any `packages/crypto` commit.
+
+---
+
+## Session 13-pre (cont.) — Locale Toggle Bugfixes (2026-06-17)
+
+**Built:**
+- `apps/www/src/i18n/routing.ts` — switched back to `localePrefix: "never"` so URL stays at `localhost:3000` for both locales
+- `apps/www/src/components/layout/LocaleToggle.tsx` — full rewrite: body-lock scroll preservation (`position: fixed; top: -${y}px; width: 100%`), scrollbar-width compensation (`paddingRight = window.innerWidth - documentElement.clientWidth`), unlock trigger moved from `isPending` (unreliable) to `useEffect([locale])` (fires only after RSC commits new locale), safety unmount cleanup, `useState isLoading` guard against double-click
+- `apps/www/src/components/layout/Nav.tsx` — LocaleToggle always in header (removed from mobile dropdown), center nav changed from `absolute -translate-x-1/2` to `flex-1 justify-center` (flow-based, prevents overlap), breakpoints moved from `md` to `lg` (French labels are longer), CTA added to burger dropdown
+- `apps/www/src/app/[locale]/page.tsx` — couple mock card wired to translations: `t("couple.cardVaultStatus")` + `t.raw("couple.cardRows")`
+- `apps/www/src/messages/fr.json` + `apps/www/src/messages/en.json` — added `home.couple.cardVaultStatus` and `home.couple.cardRows` array keys
+
+**Decided:**
+- `localePrefix: "never"` + `router.refresh()` + direct `document.cookie` write — the only combination that keeps URL clean AND triggers RSC re-fetch AND reliably updates the locale cookie. `localePrefix: "as-needed"` (EN at `/en`) was tried and rejected; user explicitly requires clean URL.
+- Unlock on `locale` value change, not `isPending` — `router.refresh()` returns void; `startTransition` considers the transition complete immediately (synchronous return), so `isPending` goes `false` before RSC data arrives. `useEffect([locale])` is the authoritative signal that RSC committed the new locale.
+- Scrollbar `paddingRight` compensation — body `position: fixed` hides the OS scrollbar, widening the viewport ~15px on Windows, causing content and fixed header to shift right. Measuring and holding the gap before locking prevents the layout jump.
+- Flow-based center nav (`flex-1 justify-center`) over absolute positioning — avoids overlap with LocaleToggle on narrow windows where French nav labels are longer.
+
+**Problems:**
+- FR → EN worked; EN → FR toggle stuck: `NEXT_LOCALE` cookie was `en`, middleware redirected back; fixed by writing cookie directly before `router.refresh()`
+- URL becoming `/en` on EN locale: `localePrefix: "as-needed"` puts EN at `/en`; switched back to `"never"`
+- Scroll jumping to top on every toggle: `router.refresh()` triggers Next.js scroll-reset; fixed with body-lock technique
+- Wrong unlock timing: `isPending` from `useTransition` dropped `false` before RSC was committed; page content updated correctly but scroll reset still fired; switched unlock trigger to `locale` change
+- Scrollbar layout shift (the "buy" bug): body `position: fixed` removed scrollbar, content shifted ~15px right; fixed with `paddingRight` compensation
+
+**Open:**
+- `CEREMONY_STARTED` AuditLog action never emitted (low priority)
+- KYC webhook `identity.verification_session.verified` not implemented
+- Password step no strength meter (pre-launch UX debt)
+
+**Next session:** Session 13 — Death declaration trigger + INSEE bulk death file ingestion + La Poste closure letter dispatch. First action: `git checkout main && git checkout -b session/13-death-trigger`, read SPEC.md §4, run `/plan-eng-review` before any API code. Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`. INSEE file is monthly CSV from `deces.data.gouv.fr` — check format before building ingestion. La Poste needs sandbox creds — scope mockable surface first. `/ultrareview` before any `packages/crypto` commit.
+
+---
+
+## Session 13 — Death Trigger + INSEE + La Poste LReL (2026-06-17)
+
+**Branch:** `session/13-death-trigger`
+
+**Completed:**
+- `Vault.trigger_state` field added — `TriggerState` enum: `LIVE / HALF_TRIGGERED / FULLY_TRIGGERED / CLOSED`
+  - À deux: `LIVE → HALF_TRIGGERED → FULLY_TRIGGERED`
+  - Solo / Gardien: `LIVE → FULLY_TRIGGERED` (skip HALF_TRIGGERED)
+  - Documented in model docstring
+- `DeathDeclaration` model — notaire-confirmed death record with `acte_de_deces_hash` (SHA-256 hex, never raw file)
+- `INSEEDeathRecord` model — parsed INSEE rows matched to vault owners; audit flag only, zero auto-trigger path
+- `ClosureLetter` model — Phase 4b letters via La Poste LReL (lrel_tracking_id not lre_tracking_id)
+- New `AuditLog` actions: `TRIGGER_STATE_CHANGED`, `INSEE_MATCH_FLAGGED`, `CLOSURE_LETTER_DISPATCHED`, `CLOSURE_LETTER_DELIVERED`
+- Migration `0010_session13_death_trigger.py` — applies cleanly
+- `POST/GET /api/v1/notaires/vaults/{id}/death-declaration/` — rate-limited 3/hour, 404 for wrong notaire, 409 idempotent per notaire+vault pair
+- `POST/GET /api/v1/vaults/{id}/closure-letters/` — requires `FULLY_TRIGGERED`, ownership-scoped
+- `api/core/services/laposte.py` — `dispatch_lrel()` — mock mode when `LA_POSTE_API_KEY` absent (MOCK-{uuid}), real mode uses `X-Okapi-Key` header on La Poste Okapi platform
+- `python manage.py ingest_insee_deaths` — semicolon CSV, normalised name match, 90-day staleness filter, creates `INSEEDeathRecord` + `AuditLog.INSEE_MATCH_FLAGGED`; no DeathDeclaration, no trigger_state change, no exceptions to the no-auto-trigger rule
+- Settings: `LA_POSTE_API_KEY`, `LA_POSTE_SANDBOX`, throttle `death_declaration: 3/hour`
+- 154 tests, all passing (70 new tests in Session 13)
+
+**Decided:**
+- LReL not LRE — hybrid physical delivery via Okapi; recipients don't have eIDAS infrastructure (banks, telecoms)
+- `lrel_tracking_id` field name throughout (corrected from `lre_tracking_id`)
+- Idempotency per `(vault, declared_by)` pair not per vault — allows second notaire to declare for À deux second death
+- `acte_de_deces_hash` 64-char hex only, validated server-side; raw PDF never accepted or stored
+- INSEE: 90-day staleness threshold eliminates data-lag noise from recently uploaded deaths
+- La Poste auth: `X-Okapi-Key` header (confirmed from Okapi docs updated 28/02/2026)
+- Mock mode logs intent at INFO level, never calls external API — safe for dev/test without credentials
+
+**Problems:**
+- Pre-existing `_get_notaire_vault(vault_id)` function in api_views.py — naming collision with new helper; renamed new helper to `_get_death_notaire_vault(request, vault_id)`
+- `Vault.objects.create()` requires `owner` FK — test helpers missing it; fixed
+- 409 idempotency check was per-vault (blocked À deux second declaration); changed to per `(vault, declared_by)`
+
+**Open:**
+- `CEREMONY_STARTED` AuditLog action never emitted (low priority)
+- KYC webhook `identity.verification_session.verified` not implemented
+- `ClosureLetter.delivered_at` and `CLOSURE_LETTER_DELIVERED` AuditLog action need a webhook handler from La Poste (out of scope until real integration)
+- `LA_POSTE_API_KEY` — real Okapi key needed; La Poste developer registration required at developer.laposte.fr
+- INSEE_FILE_URL — real monthly file URL from data.gouv.fr needs validation against actual CSV columns before production run
+
+**Next session:** Session 14 — Arweave document storage (`services/chain/`). First: upgrade Postgres to PG16 (SPEC §7.2). Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`. Run `/ultrareview` before any `packages/crypto` or `services/chain` commit.
+
+---
+
+## Session 14 — Arweave Document Storage (2026-06-17)
+
+**Branch:** `session/10-notaire-dashboard` (continuation)
+
+**Completed:**
+
+Pre-session fixes (Open Items):
+- **INSEE fixed-width parser corrected**: file is positional, NOT semicolon CSV. commune_naissance is 60 chars (not 30); date_deces at position 154-161. Management command fully rewritten.
+- **INSEE_FILE_URL validated and set**: `deces-2026-m05.txt` (2026-06-08). URL changes monthly — update when `deces-2026-m06.txt` is published (~2026-07-07).
+- **LA_POSTE_API_KEY absent** — mock mode active. Registration at developer.laposte.fr required before production.
+- All 154 Session 13 tests fixed and passing after INSEE parser rewrite.
+
+Session 14 (Arweave):
+- `Document.arweave_tx_id` — CharField max_length=100 (renamed from `arweave_txid`)
+- `Document.content_hash` — CharField max_length=64, SHA-256 hex of encrypted bytes; Merkle leaf for Session 15 L2 AuditAnchor, no migration needed then
+- `AuditLog.DOCUMENT_ARCHIVED` action
+- Migration `0011_session14_arweave` — applies cleanly
+- `api/core/services/arweave.py` — `upload_document()` — mock when `ARWEAVE_SIDECAR_URL` absent (MOCK-{uuid}), real mode POSTs to `{sidecar}/upload`
+- `POST /api/v1/vaults/{id}/documents/{doc_id}/archive/` — vault ownership 404, content_hash computed server-side, AuditLog on every archive
+- `services/chain/src/index.ts` — `POST /upload` endpoint shell — returns `SIDECAR-MOCK-{uuid}` now, contract locked for Session 15 Turbo SDK wiring
+- Settings: `ARWEAVE_SIDECAR_URL`, `ARWEAVE_GATEWAY_URL` (Django); `ARWEAVE_WALLET_JWK` (sidecar only — Django never reads it)
+- 168 tests passing (14 new in Session 14)
+
+**Decided:**
+- Arweave upload via Turbo (`POST upload.ardrive.io/v1/tx`, response field `id`); auth is wallet JWK signing — setting is `ARWEAVE_WALLET_JWK` not `ARWEAVE_API_KEY`
+- Python cannot cleanly produce ANS-104 signed data items; real upload lives in Node sidecar using `@ardrive/turbo-sdk` (Session 15)
+- Django calls sidecar via HTTP; mock when `ARWEAVE_SIDECAR_URL` absent — no interface change when wallet is funded
+- content_hash is SHA-256 of encrypted bytes only — client cannot influence it; computed server-side
+- L2 AuditAnchor table deferred to Session 15 — additive new table, no migration to existing tables
+- No speculative `l2_*` columns on Document or AuditLog
+
+**Open:**
+- `ARWEAVE_WALLET_JWK` — Arweave wallet needed, funded with AR or fiat via Turbo credits
+- Sidecar `POST /upload` is a shell — Session 15 replaces mock body with `@ardrive/turbo-sdk` call, no interface change
+- `ARWEAVE_SIDECAR_URL` unset — mock mode active until sidecar is deployed
+
+**Next session:** Session 15 — Wire real Turbo upload in sidecar + L2 AuditAnchor table (additive, no migration to existing tables). First: fund Arweave wallet, set `ARWEAVE_WALLET_JWK` in sidecar env, `npm install @ardrive/turbo-sdk` in `services/chain/`. Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`.
+
+---

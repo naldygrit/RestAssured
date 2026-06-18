@@ -10,15 +10,22 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hookform/resolvers": "^5.4.0",
     "@openfeature/web-sdk": "^1.0.0",
+    "@restassured/crypto": "workspace:*",
     "@restassured/types": "workspace:*",
     "@restassured/ui": "workspace:*",
+    "@stripe/connect-js": "^3.4.5",
+    "@stripe/react-connect-js": "^3.4.3",
+    "@stripe/stripe-js": "^9.8.0",
     "jwt-decode": "^4.0.0",
     "motion": "^12.40.0",
     "next": "16.2.6",
     "next-intl": "^4.0.0",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "react-hook-form": "^7.79.0",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

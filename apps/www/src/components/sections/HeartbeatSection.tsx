@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { motion, useReducedMotion } from "motion/react";
 import { FingerprintIcon } from "@phosphor-icons/react";
 
 export function HeartbeatSection() {
+  const t = useTranslations("heartbeat");
   const [verified, setVerified] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const reducedMotion = useReducedMotion();
@@ -19,35 +21,34 @@ export function HeartbeatSection() {
   }
 
   const statusText = verified
-    ? "Coffre vérifié"
+    ? t("statusVerified")
     : verifying
-    ? "Vérification en cours..."
-    : "En attente";
+    ? t("statusVerifying")
+    : t("statusPending");
 
   const statusMsg = verified
-    ? "Inventaire à jour. Bénéficiaires joignables. À dans 30 jours. 28 secondes."
+    ? t("msgVerified")
     : verifying
-    ? "Lecture biométrique..."
-    : "Votre coffre attend sa vérification mensuelle.";
+    ? t("msgVerifying")
+    : t("msgPending");
 
   return (
     <section
       className="bg-ra-parchment py-20 sm:py-28"
-      style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}
+      style={{ borderTop: "0.5px solid rgba(196,160,80,0.35)" }}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <h2
           className="mb-6 text-2xl font-medium text-ra-forest sm:text-3xl"
           style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
         >
-          30 secondes par mois. Pas une détection de décès.
+          {t("heading")}
         </h2>
 
         <div className="flex items-center gap-6 sm:gap-10">
-          {/* Phone mock */}
           <motion.button
             onClick={handleTap}
-            aria-label="Toucher pour vérifier"
+            aria-label={`${t("tapLine1")} ${t("tapLine2")}`}
             className="flex h-36 w-24 flex-shrink-0 flex-col items-center justify-center gap-2 rounded-2xl sm:h-44 sm:w-28 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-forest focus-visible:ring-offset-2"
             whileTap={{ scale: 0.97 }}
             style={{
@@ -66,7 +67,6 @@ export function HeartbeatSection() {
                 : verified
                 ? { scale: [1, 1.06, 1], transition: { duration: 0.4 } }
                 : {
-                    // Idle: gentle continuous heartbeat (~2.4s). Off under reduced-motion.
                     scale: [1, 1.04, 1],
                     transition: { duration: 2.4, ease: "easeInOut", repeat: Infinity },
                   }
@@ -74,13 +74,12 @@ export function HeartbeatSection() {
           >
             <FingerprintIcon size={44} weight="thin" color="#c4a050" aria-hidden="true" />
             <span className="text-center text-xs leading-tight" style={{ color: "rgba(196,160,80,0.55)" }}>
-              Toucher
+              {t("tapLine1")}
               <br />
-              pour vérifier
+              {t("tapLine2")}
             </span>
           </motion.button>
 
-          {/* Status */}
           <div>
             <motion.p
               key={statusText}

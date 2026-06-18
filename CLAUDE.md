@@ -108,3 +108,104 @@ If a request builds any of the above before its named session, push back and ask
   Upgrade to PG16 before Session 14 (Arweave integration). See SPEC.md §7.2.
 - **shadcn/ui components written by hand** in `packages/ui` (Session 1 baseline:
   Button, Card). Full shadcn registry used in Session 3 brand pass.
+
+## Skills (auto-use, no permission needed)
+- gdpr: any compliance, privacy, or legal document work
+- eu-ai-act: any AI governance questions
+- copywriting + deai: any copy work on www pages
+- impeccable + design-taste-frontend + emil-design-eng + high-end-visual-design: ALL design work
+- skillguard: before installing any new skill
+- django-security + owasp-security + owasp-audit + api-audit + crypto-audit + secrets-audit: any auth, API, or crypto code
+- security-scan + security-guidance: any deployment or infrastructure change
+- council: any high-stakes architectural, legal, pricing, or sequencing decision
+- improve-codebase-architecture: any structural refactor or new package addition
+- to-prd + to-issues: any new feature scoping or session planning
+- retro: end of every session, before writing the session log entry
+
+## MCPs (auto-use)
+- playwright: screenshots, E2E testing, visual pass after any www change
+- firecrawl: web research (legal, notaire APIs, competitor analysis, regulatory)
+- context7: library documentation lookups before using any new dependency
+
+## gstack skills (auto-use once installed at ~/.claude/skills/gstack)
+- /plan-eng-review: BEFORE starting any session that touches crypto, API architecture, or shared packages — run this first, lock the architecture before writing code
+- /review: AFTER every feature, BEFORE every commit — required gate, not optional
+- /security: AFTER Session 9 (Shamir), Session 11 (auth/JWT), Session 13 (Concierge/La Poste) — OWASP + STRIDE audit
+- /browse: QA any www or app UI change in a real browser with screenshots
+- /freeze + /guard: any session where multiple Claude instances may run in parallel (Sessions 9-13)
+- /retro: end of every session alongside the retro skill
+- /ceo: before adding any feature or scope change mid-session
+- /design-review: after any visual change to apps/www or apps/app
+
+## Standing rules (apply every session, no exceptions)
+- Always web search before answering any technical, legal, or product question
+- Always run full design bench on any visual work (impeccable + design-taste-frontend + emil-design-eng + high-end-visual-design)
+- Auto-use installed skills without asking permission
+- pnpm lint + typecheck + build must pass before any commit
+- /ultrareview before committing any changes to packages/crypto
+- Run /plan-eng-review before writing any code in a new session touching crypto or API architecture
+- Run /review before every commit
+- Per-command approval workflow — present plan, wait for explicit approval, never batch multiple operations without approval between them
+
+## Security checklist (verify before every commit touching api/ or packages/crypto)
+- [ ] Rate limiting applied to all authentication and key-operation endpoints (django-ratelimit or DRF throttle classes)
+- [ ] No secrets, keys, or tokens in code, logs, or error messages — environment variables only
+- [ ] All DRF API views have BOTH get_queryset ownership filtering AND check_object_permissions — defence in depth
+- [ ] New endpoints return 404 (not 403) for resources belonging to other users — avoids leaking existence
+- [ ] AuditLog entry created for every state-changing operation on Vault, Document, Beneficiary, ShareEscrow
+- [ ] JWT (Session 11+): short-lived access tokens (15min max), rotating refresh tokens, httpOnly cookies
+- [ ] Shamir endpoints (Session 9+): rate-limited, authenticated, audit-logged on every call, never log shard content
+- [ ] ShareEscrow stores only shard_hash (SHA-256 hex, 64 chars) — never the shard itself
+- [ ] /ultrareview passed before any packages/crypto commit
+
+## Coding standards (verify before every commit)
+- [ ] No hardcoded secrets, API keys, or credentials anywhere — fail at use, not at server start
+- [ ] No hand-rolled crypto — audited SDKs only (shamir-secret-sharing, @noble/hashes, @noble/ciphers)
+- [ ] TypeScript: no `any` types without explicit justification in a comment
+- [ ] Django: every new model has Meta class, __str__, and readonly timestamps (created_at, updated_at)
+- [ ] Django: migrations committed in the same commit as the model changes that require them — never separated
+- [ ] React: no direct DOM mutation except in useEffect with cleanup — use refs + style for scroll handlers
+- [ ] Motion: always import from "motion/react" not "framer-motion" — they are different packages
+- [ ] CSS: use ra-* Tailwind tokens (ra-forest, ra-amber, ra-parchment, ra-ivory, ra-sky) — no raw hex in className, only in style prop where tokens don't exist
+- [ ] Tests: every new API endpoint gets at least: success case, authentication required case, ownership/404 case, audit log created case
+- [ ] Zone.Identifier files: never commit — add *.Zone.Identifier to .gitignore if found
+
+## Canonical folder structure (do not create directories outside this map without approval)
+apps/
+  www/src/
+    app/[locale]/          — page routes only, no business logic
+    components/
+      layout/              — Nav, Footer
+      motion/              — FadeUp, ScrollReveal, MotionProvider
+      sections/            — homepage + shared section components
+      notaires/            — notaire-specific components (RoiCalculator etc)
+  app/src/
+    app/[locale]/          — vault PWA routes
+    components/
+      vault/               — vault-specific components
+    providers/             — AuthContext, FeatureFlags
+api/
+  core/                    — models, views, api_views, serializers, tests, admin, permissions, urls, flags
+  restassured_api/         — Django project settings, wsgi, asgi, urls
+packages/
+  crypto/src/              — crypto primitives only (randomBytes, split, combine, derive, encrypt, decrypt) — no business logic here
+  types/src/               — shared TypeScript types and enums (vault.ts, user.ts, feature-flags.ts)
+  ui/                      — shared React component library
+services/
+  chain/src/               — Arweave/chain sidecar only
+docs/
+  legal/                   — legal research documents
+  marketing/               — marketing copy documents
+  session-log.md           — append-only session log
+
+## Blocked skills (do not install or reinstall)
+- gstack (garrytan/gstack) — skillguard CRITICAL: data exfiltration (line 903), privilege escalation (line 451), obfuscated payload (line 577). Do not reinstall.
+
+## Session discipline
+- Run /plan-eng-review at the start of every session before any code changes touching crypto or API architecture
+- Run /ultrareview before any commit touching packages/crypto
+- Run /review before every commit
+- Run /retro at the end of every session and append to docs/session-log.md
+- Use /fast for mechanical tasks (boilerplate, migrations, fixtures) to preserve token budget
+- On session start: read CLAUDE.md, read SPEC.md, read last 5 entries in docs/session-log.md, run git log --oneline -5
+- On session end: produce a concise session summary and append to docs/session-log.md

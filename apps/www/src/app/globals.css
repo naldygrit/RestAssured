@@ -2,7 +2,6 @@
 @import "@restassured/ui/styles/tokens.css";
 
 @theme inline {
-  /* ---- Session 3 forest-green palette ---- */
   --color-ra-forest:    var(--ra-forest);
   --color-ra-dark-1:    var(--ra-dark-1);
   --color-ra-dark-2:    var(--ra-dark-2);
@@ -10,25 +9,64 @@
   --color-ra-amber:     var(--ra-amber);
   --color-ra-sky:       var(--ra-sky);
   --color-ra-ivory:     var(--ra-ivory);
-
-  /* ---- Backward-compat aliases (Session 2 class names still work) ---- */
   --color-ra-navy:      var(--ra-forest);
   --color-ra-navy-2:    var(--ra-dark-1);
   --color-ra-cream:     var(--ra-parchment);
-
-  /* ---- Typography ---- */
   --font-sans:     var(--font-geist-sans);
   --font-mono:     var(--font-geist-mono);
   --font-display:  var(--font-playfair);
   --font-serif:    var(--font-cormorant);
 }
 
-html {
-  scroll-behavior: smooth;
-}
+html { scroll-behavior: smooth; }
 
 body {
   background: var(--ra-parchment);
   color: var(--ra-forest);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+@keyframes hb-r4 {
+  0%,100% { stroke-opacity: 0.55; }
+  5%      { stroke-opacity: 0.55; }
+  10%     { stroke-opacity: 0.95; }
+  16%     { stroke-opacity: 0.68; }
+  20%     { stroke-opacity: 0.92; }
+  28%     { stroke-opacity: 0.55; }
+}
+@keyframes hb-r3 {
+  0%,100% { stroke-opacity: 0.35; }
+  11%     { stroke-opacity: 0.35; }
+  16%     { stroke-opacity: 0.75; }
+  22%     { stroke-opacity: 0.50; }
+  26%     { stroke-opacity: 0.72; }
+  34%     { stroke-opacity: 0.35; }
+}
+@keyframes hb-r2 {
+  0%,100% { stroke-opacity: 0.18; }
+  17%     { stroke-opacity: 0.18; }
+  22%     { stroke-opacity: 0.55; }
+  28%     { stroke-opacity: 0.32; }
+  32%     { stroke-opacity: 0.52; }
+  40%     { stroke-opacity: 0.18; }
+}
+@keyframes hb-r1 {
+  0%,100% { stroke-opacity: 0.10; }
+  23%     { stroke-opacity: 0.10; }
+  28%     { stroke-opacity: 0.38; }
+  34%     { stroke-opacity: 0.20; }
+  38%     { stroke-opacity: 0.35; }
+  46%     { stroke-opacity: 0.10; }
+}
+
+.ra-ring { transform-box: fill-box; transform-origin: center; }
+.ra-ring-1 { animation: hb-r1 2.8s linear infinite; }
+.ra-ring-2 { animation: hb-r2 2.8s linear infinite; }
+.ra-ring-3 { animation: hb-r3 2.8s linear infinite; }
+.ra-ring-4 { animation: hb-r4 2.8s linear infinite; }
+
+.ra-dot { fill: #c4a050; opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ra-ring { animation: none; }
 }

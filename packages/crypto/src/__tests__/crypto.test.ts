@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { randomBytes, split, combine, derive, encrypt, decrypt } from '../index.js';
+import { randomBytes, split, combine, derive, encrypt, decrypt, sha256, hkdf, deriveDakFromPrf } from '../index.js';
 
 const SECRET = new Uint8Array(32).fill(7); // deterministic 32-byte vault key
 
@@ -127,6 +127,108 @@ describe('AES-256-GCM envelope encryption', () => {
     const reconstructed = await combine([shardB, shardC]);
 
     const out = await decrypt(reconstructed, blob);
+    expect(eq(out, plaintext)).toBe(true);
+  });
+});
+
+describe('sha256', () => {
+  it('returns 32 bytes', async () => {
+    expect((await sha256(new Uint8Array(64))).length).toBe(32);
+  });
+
+  it('is deterministic', async () => {
+    const data = new TextEncoder().encode('shard-content');
+    expect(eq(await sha256(data), await sha256(data))).toBe(true);
+  });
+
+  it('differs for different inputs', async () => {
+    const a = await sha256(new Uint8Array([1]));
+    const b = await sha256(new Uint8Array([2]));
+    expect(eq(a, b)).toBe(false);
+  });
+
+  it('produces correct 64-char hex (ShareEscrow format)', async () => {
+    const hash = await sha256(new TextEncoder().encode('test'));
+    const hex = Array.from(hash).map(b => b.toString(16).padStart(2, '0')).join('');
+    expect(hex).toHaveLength(64);
+    expect(/^[0-9a-f]{64}$/.test(hex)).toBe(true);
+  });
+
+  it('matches NIST FIPS 180-4 known vector for "test"', async () => {
+    const hash = await sha256(new TextEncoder().encode('test'));
+    const hex = [...hash]
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+    expect(hex).toBe(
+      '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
+    );
+  });
+});
+
+describe('hkdf', () => {
+  it('returns the requested length', async () => {
+    const ikm = randomBytes(32);
+    const salt = new Uint8Array(32);
+    expect((await hkdf(ikm, salt, 'test-info', 32)).length).toBe(32);
+    expect((await hkdf(ikm, salt, 'test-info', 16)).length).toBe(16);
+  });
+
+  it('is deterministic for same inputs', async () => {
+    const ikm = randomBytes(32);
+    const salt = new Uint8Array(16).fill(3);
+    const k1 = await hkdf(ikm, salt, 'restassured-dak-v1');
+    const k2 = await hkdf(ikm, salt, 'restassured-dak-v1');
+    expect(eq(k1, k2)).toBe(true);
+  });
+
+  it('produces different keys for different info strings (domain separation)', async () => {
+    const ikm = randomBytes(32);
+    // Salt: 32 zero bytes (empty salt breaks Safari ≤ 15.3)
+    const salt = new Uint8Array(32);
+    const k1 = await hkdf(ikm, salt, 'purpose-a');
+    const k2 = await hkdf(ikm, salt, 'purpose-b');
+    expect(eq(k1, k2)).toBe(false);
+  });
+
+  it('produces different keys for different IKM', async () => {
+    // Salt: 32 zero bytes (empty salt breaks Safari ≤ 15.3)
+    const salt = new Uint8Array(32);
+    const k1 = await hkdf(randomBytes(32), salt, 'info');
+    const k2 = await hkdf(randomBytes(32), salt, 'info');
+    expect(eq(k1, k2)).toBe(false);
+  });
+});
+
+describe('deriveDakFromPrf', () => {
+  it('returns 32 bytes', async () => {
+    const prfOutput = randomBytes(32);
+    expect((await deriveDakFromPrf(prfOutput)).length).toBe(32);
+  });
+
+  it('is deterministic for the same PRF output', async () => {
+    const prf = randomBytes(32);
+    const k1 = await deriveDakFromPrf(prf);
+    const k2 = await deriveDakFromPrf(prf);
+    expect(eq(k1, k2)).toBe(true);
+  });
+
+  it('differs from the raw PRF output (HKDF domain separation is applied)', async () => {
+    const prf = randomBytes(32);
+    const dak = await deriveDakFromPrf(prf);
+    expect(eq(dak, prf)).toBe(false);
+  });
+
+  it('rejects PRF output that is not exactly 32 bytes', async () => {
+    await expect(deriveDakFromPrf(new Uint8Array(31))).rejects.toThrow(RangeError);
+    await expect(deriveDakFromPrf(new Uint8Array(33))).rejects.toThrow(RangeError);
+  });
+
+  it('produces a key usable for AES-256-GCM round-trip', async () => {
+    const prf = randomBytes(32);
+    const dak = await deriveDakFromPrf(prf);
+    const plaintext = new TextEncoder().encode('shard-A-content');
+    const blob = await encrypt(dak, plaintext);
+    const out = await decrypt(dak, blob);
     expect(eq(out, plaintext)).toBe(true);
   });
 });

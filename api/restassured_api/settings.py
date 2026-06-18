@@ -9,6 +9,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import os
+import sys
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -26,6 +27,10 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(","
 # Env-driven; localhost default for dev only. No trailing slash.
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
 
+# Public base URL of the Next.js app frontend — used to build email links that
+# land on a UI page rather than the raw API. No trailing slash.
+APP_URL = os.environ.get("APP_URL", "http://localhost:3001").rstrip("/")
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -37,6 +42,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
     # Local
     "core",
@@ -89,6 +95,15 @@ DATABASES = {
     }
 }
 
+# Use SQLite in-memory when running tests locally.
+# The restassured PG user lacks CREATEDB; a superuser grant is required for
+# CI/production test runs. Until then, SQLite covers unit and integration tests.
+if "test" in sys.argv:
+    DATABASES["default"] = {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": ":memory:",
+    }
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -115,16 +130,34 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_RATES": {
+        # Session 9: key ceremony endpoints — key ceremonies are rare, seal releases rarer
+        "shard_ceremony": "5/hour",
+        "shard_release": "3/hour",
+        # Session 10: notaire registration and Stripe session creation
+        "notaire_register": "10/hour",
+        "stripe_session": "20/hour",
+        # Session 11: MJPM organisation registration
+        "mjpm_register": "10/hour",
+        # Session 12: auth endpoints
+        "auth_register": "10/hour",
+        "password_reset": "5/hour",
+        "kyc_session": "10/hour",
+        # Session 13: death declaration — most sensitive action in the system
+        "death_declaration": "3/hour",
+    },
 }
 
 # ---------------------------------------------------------------------------
-# SimpleJWT — 60min access / 7 day refresh (matches SPEC portal session model)
+# SimpleJWT — 15min access / 7 day refresh (SPEC security model)
+# ROTATE_REFRESH_TOKENS + BLACKLIST_AFTER_ROTATION: each refresh issues a new
+# token and invalidates the old one — stolen refresh tokens cannot be reused.
 # ---------------------------------------------------------------------------
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
-    "BLACKLIST_AFTER_ROTATION": False,
+    "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
     "TOKEN_OBTAIN_SERIALIZER": "core.serializers.CustomTokenObtainPairSerializer",
 }
@@ -140,7 +173,7 @@ SIMPLE_JWT = {
 # ---------------------------------------------------------------------------
 AUTH_COOKIE_NAME = "refresh_token"
 AUTH_COOKIE_SECURE = not DEBUG
-AUTH_COOKIE_SAMESITE = "Lax"
+AUTH_COOKIE_SAMESITE = "Strict"
 AUTH_COOKIE_DOMAIN = os.environ.get("AUTH_COOKIE_DOMAIN") or None
 
 # ---------------------------------------------------------------------------
@@ -175,3 +208,56 @@ CORS_ALLOW_CREDENTIALS = True
 # See core/flags.py for flag definitions and activation conditions.
 # ---------------------------------------------------------------------------
 OPENFEATURE_PROVIDER = "in_memory"
+
+# ---------------------------------------------------------------------------
+# Session 9 — Shamir shard storage
+# PLACEHOLDER: encrypted shards are stored on the local filesystem.
+# Replace with KMS envelope encryption (AWS KMS / GCP Cloud KMS) before
+# Session 24 (security audit) or any production deployment.
+# ---------------------------------------------------------------------------
+SHARD_STORAGE_DIR = os.environ.get("SHARD_STORAGE_DIR", str(BASE_DIR / "dev-shards"))
+
+# ---------------------------------------------------------------------------
+# Session 10 — Stripe Connect Accounts v2
+# Keys are read at call time in api_views.py — never accessed at module load.
+# Provide STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, and
+# STRIPE_CONNECT_WEBHOOK_SECRET in the environment (or .env for dev).
+# stripe_connect_account_id is NEVER returned in any API response.
+# ---------------------------------------------------------------------------
+# (No settings assignment here — views read os.environ at call time to ensure
+# the server fails at the first relevant request, not at startup, which is
+# appropriate for optional-in-dev credentials.)
+
+# ---------------------------------------------------------------------------
+# Session 13 — La Poste LReL + INSEE
+#
+# LA_POSTE_API_KEY   — Okapi X-Okapi-Key for LReL dispatch. When absent,
+#                      dispatch_lrel() runs in mock mode (MOCK-{uuid} tracking
+#                      ID, no HTTP call). Get key from developer.laposte.fr.
+# LA_POSTE_SANDBOX   — Set "true" to route to Okapi sandbox environment.
+# INSEE_FILE_URL     — URL of the monthly INSEE fichier des personnes décédées
+#                      on data.gouv.fr. Required by ingest_insee_deaths command.
+#                      Fails at command invocation, not at server start.
+#
+# None of these are accessed at module load — all are consumed at call time.
+# ---------------------------------------------------------------------------
+LA_POSTE_API_KEY: str | None = os.environ.get("LA_POSTE_API_KEY")
+LA_POSTE_SANDBOX: bool = os.environ.get("LA_POSTE_SANDBOX", "false").lower() == "true"
+# INSEE_FILE_URL is read at command invocation time in ingest_insee_deaths.py
+# — no settings assignment needed; the management command reads os.environ directly.
+
+# ---------------------------------------------------------------------------
+# Session 14 — Arweave document storage (via chain sidecar)
+#
+# ARWEAVE_SIDECAR_URL — Internal URL of services/chain/ Node.js sidecar.
+#                       When absent, upload_document() returns MOCK-{uuid}.
+#                       Set to http://localhost:4000 in dev once sidecar runs.
+# ARWEAVE_WALLET_JWK  — Arweave JWK wallet JSON string. Used by the sidecar
+#                       (NOT by Django). Django never reads this.
+# ARWEAVE_GATEWAY_URL — Public Arweave gateway for tx_id → URL.
+#                       Default: https://arweave.net
+#
+# None accessed at module load. Read at call time in core/services/arweave.py.
+# ---------------------------------------------------------------------------
+ARWEAVE_SIDECAR_URL: str | None = os.environ.get("ARWEAVE_SIDECAR_URL")
+ARWEAVE_GATEWAY_URL: str = os.environ.get("ARWEAVE_GATEWAY_URL", "https://arweave.net")

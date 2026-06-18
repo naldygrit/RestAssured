@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Cormorant_Garamond, Playfair_Display } from "next/font/google";
-import { Nav }            from "@/components/layout/Nav";
+import { getLocale } from "next-intl/server";
 import { Footer }          from "@/components/layout/Footer";
 import { MotionProvider }  from "@/components/motion/MotionProvider";
 import "./globals.css";
@@ -33,7 +33,7 @@ const playfair = Playfair_Display({
 
 export const metadata: Metadata = {
   title: {
-    default: "RestAssured — Coffre-fort testamentaire intelligent",
+    default: "RestAssured | Coffre-fort testamentaire intelligent",
     template: "%s · RestAssured",
   },
   description:
@@ -46,18 +46,18 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getLocale();
   return (
     <html
-      lang="fr"
+      lang={locale}
       className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${playfair.variable} antialiased`}
     >
       <body className="flex min-h-screen flex-col bg-ra-parchment text-ra-forest">
         <MotionProvider>
-          <Nav />
-          <main className="flex-1">{children}</main>
+          {children}
           <Footer />
         </MotionProvider>
       </body>

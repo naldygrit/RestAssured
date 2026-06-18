@@ -35,7 +35,10 @@ export default function DashboardPage() {
         </span>
         <div className="flex items-center gap-4">
           {user?.email && (
-            <span className="text-xs hidden sm:block" style={{ color: "rgba(232,217,176,0.5)" }}>
+            <span
+              className="text-[11px] hidden sm:block tracking-[0.55px]"
+              style={{ fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace", color: "rgba(232,217,176,0.5)" }}
+            >
               {user.email}
             </span>
           )}

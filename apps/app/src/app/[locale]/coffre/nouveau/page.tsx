@@ -1,0 +1,991 @@
+"use client";
+
+import { Suspense, useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { useForm, FormProvider, useFormContext, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { AnimatePresence, motion } from "motion/react";
+import { z } from "zod";
+import { apiFetch } from "@/lib/api";
+import { CONDITION_DEFAULTS } from "@restassured/types";
+import { randomBytes } from "@restassured/crypto";
+import { runKeyCeremony } from "@/lib/ceremony";
+
+// ─── Schema ───────────────────────────────────────────────────────────────────
+
+const CONSUMER_VAULT_TYPES = ["solo", "a_deux", "gardien_family"] as const;
+type ConsumerVaultType = (typeof CONSUMER_VAULT_TYPES)[number];
+
+const CONDITION_TYPES = [
+  { value: "immediate", label: "Accès immédiat au décès" },
+  { value: "after_second_death", label: "Après le second décès (À deux)" },
+  { value: "after_delay_days", label: "Après délai (jours)" },
+  { value: "on_incapacity", label: "Sur incapacité confirmée" },
+] as const;
+
+const beneficiarySchema = z.object({
+  name: z.string().min(1, "Nom requis"),
+  email: z.string().optional(),
+  beneficiary_type: z.enum(["heir", "universal_legatee", "specific_legatee", "residual_legatee"]),
+  condition_type: z.enum(["immediate", "after_second_death", "after_delay_days", "on_incapacity"]),
+});
+
+const wizardSchema = z.object({
+  vault_type: z.enum(CONSUMER_VAULT_TYPES),
+  co_owner_email: z.string().optional(),
+  mandate_type: z.string().optional(),
+  preferred_department: z.string().max(3).optional(),
+  beneficiaries: z.array(beneficiarySchema),
+});
+
+type WizardValues = z.infer<typeof wizardSchema>;
+
+const STEP_FIELDS: Record<number, (keyof WizardValues)[]> = {
+  1: ["vault_type"],
+  2: ["co_owner_email", "mandate_type"],
+  3: ["preferred_department"],
+  4: ["beneficiaries"],
+};
+
+const STEP_LABELS = ["Type de coffre", "Informations", "Notaire", "Bénéficiaires", "Sécurité"];
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+// ─── Step 1: Vault type selector ──────────────────────────────────────────────
+
+const TYPE_OPTIONS = [
+  {
+    value: "solo" as const,
+    tier: "Pour vous seul(e)",
+    name: "Solo",
+    price: "149 €",
+    desc: "Vous désignez librement qui reçoit quoi. Votre notaire détient une clé.",
+    urgent: false,
+  },
+  {
+    value: "a_deux" as const,
+    tier: "Pour vous deux",
+    name: "À deux",
+    price: "250 €",
+    desc: "En union libre, votre partenaire n'hérite pas automatiquement. Ce coffre change ça.",
+    urgent: true,
+  },
+  {
+    value: "gardien_family" as const,
+    tier: "Tutelle · Curatelle · MPF",
+    name: "Protection",
+    price: "220 €",
+    desc: "Désignez quelqu'un pour gérer vos affaires si vous ne pouvez plus le faire vous-même.",
+    urgent: false,
+  },
+];
+
+function Step1() {
+  const {
+    watch,
+    setValue,
+    formState: { errors },
+  } = useFormContext<WizardValues>();
+  const selected = watch("vault_type");
+
+  return (
+    <div>
+      <h2
+        className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
+        style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+      >
+        Quel type de coffre souhaitez-vous créer ?
+      </h2>
+      <p className="mb-6 text-sm text-slate-500">
+        Vous ne pouvez choisir qu&apos;un seul type.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {TYPE_OPTIONS.map((opt) => {
+          const isSelected = selected === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setValue("vault_type", opt.value, { shouldValidate: true })}
+              aria-pressed={isSelected}
+              className="relative rounded-sm p-4 text-left transition-[transform] duration-100 active:scale-[0.98]"
+              style={{
+                background: isSelected ? "#131f0d" : "#f9f6f0",
+                border: isSelected
+                  ? "1.5px solid #c4a050"
+                  : "0.5px solid rgba(196,160,80,0.25)",
+              }}
+            >
+              {opt.urgent && (
+                <span
+                  className="absolute right-2 top-2 rounded px-1.5 py-0.5 text-xs font-bold"
+                  style={{
+                    background: "rgba(239,68,68,0.15)",
+                    color: "#ef4444",
+                    border: "0.5px solid rgba(239,68,68,0.3)",
+                  }}
+                >
+                  Urgent
+                </span>
+              )}
+              <p
+                className="mb-0.5 text-xs font-semibold uppercase tracking-widest"
+                style={{
+                  color: isSelected
+                    ? "rgba(196,160,80,0.7)"
+                    : "rgba(100,116,139,0.7)",
+                }}
+              >
+                {opt.tier}
+              </p>
+              <p
+                className="mb-1 text-base font-medium"
+                style={{
+                  fontFamily: "var(--font-playfair), Georgia, serif",
+                  color: isSelected ? "#e8d9b0" : "#0f1a0a",
+                }}
+              >
+                {opt.name}
+              </p>
+              <p
+                className="mb-3 text-xs leading-relaxed"
+                style={{
+                  color: isSelected ? "rgba(232,217,176,0.6)" : "#64748b",
+                }}
+              >
+                {opt.desc}
+              </p>
+              <p
+                className="text-sm font-semibold"
+                style={{ color: isSelected ? "#c4a050" : "#0f1a0a" }}
+              >
+                {opt.price}
+                <span
+                  className="ml-1 text-xs font-normal"
+                  style={{
+                    color: isSelected ? "rgba(196,160,80,0.5)" : "#94a3b8",
+                  }}
+                >
+                  achat unique
+                </span>
+              </p>
+            </button>
+          );
+        })}
+      </div>
+      {errors.vault_type && (
+        <p className="mt-3 text-xs text-red-500">{errors.vault_type.message}</p>
+      )}
+    </div>
+  );
+}
+
+// ─── Step 2: Context ──────────────────────────────────────────────────────────
+
+const MANDATE_TYPES = [
+  { value: "habilitation_familiale", label: "Habilitation familiale" },
+  { value: "tutelle", label: "Tutelle" },
+  { value: "curatelle", label: "Curatelle" },
+  { value: "mpf", label: "Mandat de protection future" },
+  { value: "sauvegarde", label: "Sauvegarde de justice" },
+];
+
+function Step2() {
+  const {
+    register,
+    watch,
+    formState: { errors },
+  } = useFormContext<WizardValues>();
+  const vaultType = watch("vault_type");
+
+  if (vaultType === "a_deux") {
+    return (
+      <div>
+        <h2
+          className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
+          style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+        >
+          Qui est votre co-titulaire ?
+        </h2>
+        <p className="mb-6 text-sm text-slate-500">
+          Votre partenaire recevra une invitation à rejoindre le coffre. Les deux
+          signatures sont requises pour toute modification.
+        </p>
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
+            Adresse email du co-titulaire
+          </span>
+          <input
+            type="email"
+            {...register("co_owner_email")}
+            placeholder="partenaire@exemple.fr"
+            className="w-full rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
+            style={{
+              border: "0.5px solid rgba(196,160,80,0.3)",
+              background: "#fff",
+            }}
+          />
+          {errors.co_owner_email && (
+            <p className="mt-1 text-xs text-red-500">
+              {errors.co_owner_email.message}
+            </p>
+          )}
+        </label>
+      </div>
+    );
+  }
+
+  if (vaultType === "gardien_family") {
+    return (
+      <div>
+        <h2
+          className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
+          style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+        >
+          Votre régime de protection
+        </h2>
+        <p className="mb-6 text-sm text-slate-500">
+          Le type de mandat détermine les droits d&apos;accès délégués dans votre
+          coffre.
+        </p>
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
+            Régime de protection
+          </span>
+          <select
+            {...register("mandate_type")}
+            defaultValue=""
+            className="w-full rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
+            style={{
+              border: "0.5px solid rgba(196,160,80,0.3)",
+              background: "#fff",
+            }}
+          >
+            <option value="" disabled>
+              Choisissez votre régime
+            </option>
+            {MANDATE_TYPES.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <h2
+        className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
+        style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+      >
+        Votre coffre Solo
+      </h2>
+      <p className="mb-4 text-sm leading-relaxed text-slate-500">
+        Votre coffre sera enregistré à votre nom. Vous désignez librement vos
+        bénéficiaires à l&apos;étape suivante.
+      </p>
+      <div
+        className="rounded-sm p-4 text-sm"
+        style={{
+          background: "#f0f9f0",
+          border: "0.5px solid rgba(15,26,10,0.15)",
+          color: "#0f1a0a",
+        }}
+      >
+        Aucune information supplémentaire n&apos;est requise pour cette étape.
+        Cliquez sur Continuer.
+      </div>
+    </div>
+  );
+}
+
+// ─── Step 3: Notaire ──────────────────────────────────────────────────────────
+
+function Step3() {
+  const { register } = useFormContext<WizardValues>();
+  return (
+    <div>
+      <h2
+        className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
+        style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+      >
+        Votre notaire partenaire
+      </h2>
+      <p className="mb-6 text-sm leading-relaxed text-slate-500">
+        Votre notaire reçoit une clé cryptographique (Shard C) de votre coffre.
+        Sans lui, personne ne peut ouvrir votre coffre après votre décès. Il
+        orchestre aussi la transmission à vos bénéficiaires.
+      </p>
+      <div
+        className="mb-6 rounded-sm p-4 text-sm leading-relaxed"
+        style={{
+          background: "#fdf8ef",
+          border: "0.5px solid rgba(196,160,80,0.3)",
+          color: "#64480a",
+        }}
+      >
+        Nous vous assignons un notaire partenaire dans votre département sous 24
+        heures après la création du coffre. Vous pouvez indiquer votre département
+        ci-dessous pour accélérer la correspondance.
+      </div>
+      <label className="block">
+        <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
+          Département (optionnel)
+        </span>
+        <input
+          type="text"
+          {...register("preferred_department")}
+          placeholder="75"
+          maxLength={3}
+          className="w-24 rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
+          style={{
+            border: "0.5px solid rgba(196,160,80,0.3)",
+            background: "#fff",
+          }}
+        />
+      </label>
+    </div>
+  );
+}
+
+// ─── Step 4: Bénéficiaires ────────────────────────────────────────────────────
+
+const BENEFICIARY_TYPES = [
+  { value: "heir", label: "Héritier réservataire" },
+  { value: "universal_legatee", label: "Légataire universel" },
+  { value: "specific_legatee", label: "Légataire particulier" },
+  { value: "residual_legatee", label: "Légataire résiduel" },
+];
+
+function Step4() {
+  const {
+    control,
+    register,
+    watch,
+    formState: { errors },
+  } = useFormContext<WizardValues>();
+  const vaultType = watch("vault_type");
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: "beneficiaries",
+  });
+
+  const arrayError =
+    errors.beneficiaries && !Array.isArray(errors.beneficiaries)
+      ? (errors.beneficiaries as { message?: string }).message
+      : null;
+
+  return (
+    <div>
+      <h2
+        className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
+        style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+      >
+        Désignez vos bénéficiaires
+      </h2>
+      <p className="mb-6 text-sm text-slate-500">
+        Ajoutez au moins un bénéficiaire. Vous pourrez en ajouter d&apos;autres
+        depuis votre tableau de bord.
+      </p>
+
+      <div className="space-y-3">
+        {fields.map((field, i) => {
+          const fieldErrors = Array.isArray(errors.beneficiaries)
+            ? errors.beneficiaries[i]
+            : undefined;
+          return (
+            <div
+              key={field.id}
+              className="rounded-sm p-4"
+              style={{
+                background: "#f9f6f0",
+                border: "0.5px solid rgba(196,160,80,0.2)",
+              }}
+            >
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-widest text-slate-400">
+                  Bénéficiaire {i + 1}
+                </span>
+                {fields.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => remove(i)}
+                    className="text-xs text-slate-400 transition-colors hover:text-red-500"
+                  >
+                    Supprimer
+                  </button>
+                )}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-xs text-slate-400">
+                    Nom complet *
+                  </span>
+                  <input
+                    type="text"
+                    {...register(`beneficiaries.${i}.name`)}
+                    placeholder="Marie Dupont"
+                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none focus:border-ra-amber"
+                    style={{
+                      border: "0.5px solid rgba(196,160,80,0.3)",
+                      background: "#fff",
+                    }}
+                  />
+                  {fieldErrors?.name && (
+                    <p className="mt-0.5 text-xs text-red-500">
+                      {fieldErrors.name.message}
+                    </p>
+                  )}
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs text-slate-400">
+                    Email (optionnel)
+                  </span>
+                  <input
+                    type="email"
+                    {...register(`beneficiaries.${i}.email`)}
+                    placeholder="marie@exemple.fr"
+                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none focus:border-ra-amber"
+                    style={{
+                      border: "0.5px solid rgba(196,160,80,0.3)",
+                      background: "#fff",
+                    }}
+                  />
+                </label>
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-xs text-slate-400">
+                    Qualité *
+                  </span>
+                  <select
+                    {...register(`beneficiaries.${i}.beneficiary_type`)}
+                    defaultValue="heir"
+                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none focus:border-ra-amber"
+                    style={{
+                      border: "0.5px solid rgba(196,160,80,0.3)",
+                      background: "#fff",
+                    }}
+                  >
+                    {BENEFICIARY_TYPES.map((b) => (
+                      <option key={b.value} value={b.value}>
+                        {b.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs text-slate-400">
+                    Condition d&apos;accès
+                  </span>
+                  <select
+                    {...register(`beneficiaries.${i}.condition_type`)}
+                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none focus:border-ra-amber"
+                    style={{
+                      border: "0.5px solid rgba(196,160,80,0.3)",
+                      background: "#fff",
+                    }}
+                  >
+                    {CONDITION_TYPES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <button
+        type="button"
+        onClick={() =>
+          append({
+            name: "",
+            email: "",
+            beneficiary_type: "heir",
+            condition_type: CONDITION_DEFAULTS[vaultType] ?? "immediate",
+          })
+        }
+        className="mt-3 flex items-center gap-1.5 text-sm font-medium text-ra-amber transition-opacity hover:opacity-80"
+      >
+        <span>+</span> Ajouter un bénéficiaire
+      </button>
+
+      {arrayError && (
+        <p className="mt-2 text-xs text-red-500">{arrayError}</p>
+      )}
+    </div>
+  );
+}
+
+// ─── Step 5: Key ceremony ─────────────────────────────────────────────────────
+
+function Step5({
+  ceremonyState,
+  password,
+  onPasswordChange,
+  confirm,
+  onConfirmChange,
+  passwordError,
+}: {
+  ceremonyState: "idle" | "running" | "done" | "error";
+  password: string;
+  onPasswordChange: (v: string) => void;
+  confirm: string;
+  onConfirmChange: (v: string) => void;
+  passwordError: string | null;
+}) {
+  const inputStyle = {
+    border: "0.5px solid rgba(196,160,80,0.3)",
+    background: "#fff",
+  };
+
+  return (
+    <div>
+      <h2
+        className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
+        style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+      >
+        Sécurisez votre coffre
+      </h2>
+      <p className="mb-2 text-sm leading-relaxed text-slate-500">
+        Choisissez un mot de passe fort pour chiffrer votre clé maîtresse.
+        Ce mot de passe n&apos;est <strong>jamais</strong> transmis à nos serveurs —
+        seul vous pouvez ouvrir votre coffre. Notez-le dans un endroit sûr.
+      </p>
+      <div
+        className="mb-5 rounded-sm p-3 text-xs leading-relaxed"
+        style={{
+          background: "#fdf8ef",
+          border: "0.5px solid rgba(196,160,80,0.3)",
+          color: "#64480a",
+        }}
+      >
+        ⚠ Si vous perdez ce mot de passe, vous aurez besoin de votre notaire
+        et de votre héritier désigné pour reconstituer votre clé (protocole 2/3).
+      </div>
+
+      {(ceremonyState === "idle" || ceremonyState === "error") && (
+        <div className="space-y-4">
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
+              Mot de passe du coffre
+            </span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => onPasswordChange(e.target.value)}
+              placeholder="Minimum 12 caractères"
+              autoComplete="new-password"
+              className="w-full rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
+              style={inputStyle}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
+              Confirmer le mot de passe
+            </span>
+            <input
+              type="password"
+              value={confirm}
+              onChange={(e) => onConfirmChange(e.target.value)}
+              placeholder="Répétez le mot de passe"
+              autoComplete="new-password"
+              className="w-full rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
+              style={inputStyle}
+            />
+          </label>
+          {passwordError && (
+            <p className="text-xs text-red-500">{passwordError}</p>
+          )}
+        </div>
+      )}
+
+      {ceremonyState === "running" && (
+        <div
+          className="flex items-center gap-3 rounded-sm p-4 text-sm"
+          style={{
+            background: "#f0f9f0",
+            border: "0.5px solid rgba(15,26,10,0.15)",
+            color: "#0f1a0a",
+          }}
+        >
+          <span className="animate-spin inline-block">⚙</span>
+          Génération des clés cryptographiques…
+        </div>
+      )}
+      {ceremonyState === "done" && (
+        <div
+          className="flex items-center gap-3 rounded-sm p-4 text-sm"
+          style={{
+            background: "#f0f9f0",
+            border: "0.5px solid rgba(15,26,10,0.15)",
+            color: "#0f1a0a",
+          }}
+        >
+          ✓ Cérémonie terminée — redirection…
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Wizard shell ─────────────────────────────────────────────────────────────
+
+function VaultWizard() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const [step, setStep] = useState(1);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [vaultId, setVaultId] = useState<string | null>(null);
+  const [ceremonyState, setCeremonyState] = useState<"idle" | "running" | "done" | "error">("idle");
+  const [ceremonyPassword, setCeremonyPassword] = useState("");
+  const [ceremonyConfirm, setCeremonyConfirm] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  const presetType = searchParams.get("type") as ConsumerVaultType | null;
+  const validPreset =
+    presetType && CONSUMER_VAULT_TYPES.includes(presetType) ? presetType : undefined;
+
+  const methods = useForm<WizardValues>({
+    resolver: zodResolver(wizardSchema),
+    defaultValues: {
+      vault_type: validPreset,
+      co_owner_email: "",
+      mandate_type: "",
+      preferred_department: "",
+      beneficiaries: [],
+    },
+  });
+
+  const { trigger, getValues, setError } = methods;
+
+  async function goNext() {
+    if (step === 5) {
+      setPasswordError(null);
+      if (ceremonyPassword.length < 12) {
+        setPasswordError("Le mot de passe doit contenir au moins 12 caractères.");
+        return;
+      }
+      if (ceremonyPassword !== ceremonyConfirm) {
+        setPasswordError("Les mots de passe ne correspondent pas.");
+        return;
+      }
+      await handleCeremony();
+      return;
+    }
+
+    if (step === 4) {
+      const beneficiaries = getValues("beneficiaries");
+      if (!beneficiaries || beneficiaries.length === 0) {
+        setError("beneficiaries", {
+          type: "manual",
+          message: "Ajoutez au moins un bénéficiaire",
+        });
+        return;
+      }
+      await handleVaultCreate();
+      return;
+    }
+
+    const fieldsToValidate = STEP_FIELDS[step];
+    const valid =
+      fieldsToValidate.length === 0 || (await trigger(fieldsToValidate));
+    if (!valid) return;
+
+    setDirection(1);
+    setStep((s) => s + 1);
+  }
+
+  function goBack() {
+    if (step === 5) return; // cannot go back after vault is created
+    setDirection(-1);
+    setStep((s) => s - 1);
+  }
+
+  async function handleVaultCreate() {
+    const values = getValues();
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const payload: Record<string, unknown> = {
+        vault_type: values.vault_type,
+      };
+      if (values.beneficiaries?.length) {
+        payload.beneficiaries = values.beneficiaries.map((b) => ({
+          name: b.name,
+          email: b.email ?? "",
+          beneficiary_type: b.beneficiary_type,
+          condition_type: b.condition_type,
+        }));
+      }
+      const res = await apiFetch(`${API_BASE}/api/v1/vaults/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(
+          (body as { detail?: string }).detail ?? `Erreur ${res.status}`
+        );
+      }
+      const data = (await res.json()) as { id: string };
+      setVaultId(data.id);
+      setDirection(1);
+      setStep(5);
+    } catch (err: unknown) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Une erreur est survenue."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleCeremony() {
+    if (!vaultId) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    setCeremonyState("running");
+    try {
+      const salt = randomBytes(16);
+      await runKeyCeremony({
+        vaultId,
+        dak: { kind: "argon2id", password: ceremonyPassword, salt },
+        apiBase: `${API_BASE}/api/v1`,
+      });
+      // Zero the password from state after use — best-effort (GC may retain copies)
+      setCeremonyPassword("");
+      setCeremonyConfirm("");
+
+      const res = await apiFetch(
+        `${API_BASE}/api/v1/vaults/${vaultId}/ceremony/complete/`,
+        { method: "POST" }
+      );
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(
+          (body as { detail?: string }).detail ?? `Erreur ${res.status}`
+        );
+      }
+      setCeremonyState("done");
+      router.replace("/dashboard");
+    } catch (err: unknown) {
+      setCeremonyState("error");
+      setSubmitError(
+        err instanceof Error ? err.message : "Une erreur est survenue."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const slideVariants = {
+    enter: (d: number) => ({ x: d > 0 ? 48 : -48, opacity: 0 }),
+    center: { x: 0, opacity: 1 },
+    exit: (d: number) => ({ x: d > 0 ? -48 : 48, opacity: 0 }),
+  };
+
+  return (
+    <main className="flex min-h-screen flex-col bg-ra-parchment">
+      {/* Header */}
+      <header
+        className="flex w-full items-center justify-between px-6 py-4"
+        style={{
+          background: "#0f1a0a",
+          borderBottom: "0.5px solid rgba(196,160,80,0.2)",
+        }}
+      >
+        <span
+          className="text-base font-semibold tracking-wide"
+          style={{
+            fontFamily: "var(--font-cormorant), Georgia, serif",
+            color: "#e8d9b0",
+            letterSpacing: "0.04em",
+          }}
+        >
+          Rest<span style={{ color: "#c4a050" }}>Assured</span>
+        </span>
+        <span
+          className="text-xs"
+          style={{ color: "rgba(232,217,176,0.4)" }}
+        >
+          Étape {step} / 5
+        </span>
+      </header>
+
+      {/* Progress bar */}
+      <div
+        className="h-0.5 w-full"
+        style={{ background: "rgba(196,160,80,0.15)" }}
+      >
+        <div
+          className="h-full transition-[width] duration-500"
+          style={{ width: `${(step / 5) * 100}%`, background: "#c4a050" }}
+        />
+      </div>
+
+      {/* Step pills */}
+      <div className="mx-auto w-full max-w-2xl px-4 pt-6 sm:px-6">
+        <div className="flex items-center gap-2">
+          {STEP_LABELS.map((label, i) => {
+            const n = i + 1;
+            const active = n === step;
+            const done = n < step;
+            return (
+              <div key={n} className="flex items-center gap-1.5">
+                {i > 0 && (
+                  <div
+                    className="h-px w-4 flex-shrink-0"
+                    style={{
+                      background: done
+                        ? "#c4a050"
+                        : "rgba(196,160,80,0.2)",
+                    }}
+                  />
+                )}
+                <div
+                  className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                  style={
+                    done
+                      ? { background: "#c4a050", color: "#0f1a0a" }
+                      : active
+                      ? {
+                          background: "#0f1a0a",
+                          color: "#c4a050",
+                          border: "1.5px solid #c4a050",
+                        }
+                      : {
+                          background: "transparent",
+                          color: "rgba(196,160,80,0.3)",
+                          border: "0.5px solid rgba(196,160,80,0.2)",
+                        }
+                  }
+                >
+                  {done ? "✓" : n}
+                </div>
+                <span
+                  className="hidden text-xs font-medium sm:block"
+                  style={{
+                    color: active
+                      ? "#0f1a0a"
+                      : done
+                      ? "#c4a050"
+                      : "rgba(100,116,139,0.6)",
+                  }}
+                >
+                  {label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Step content */}
+      <FormProvider {...methods}>
+        <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-6">
+          <div
+            className="overflow-hidden rounded-sm bg-white p-6 shadow-sm"
+            style={{ border: "0.5px solid rgba(196,160,80,0.15)" }}
+          >
+            <AnimatePresence mode="wait" custom={direction}>
+              <motion.div
+                key={step}
+                custom={direction}
+                variants={slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{ type: "spring", stiffness: 50, damping: 18 }}
+              >
+                {step === 1 && <Step1 />}
+                {step === 2 && <Step2 />}
+                {step === 3 && <Step3 />}
+                {step === 4 && <Step4 />}
+                {step === 5 && (
+                  <Step5
+                    ceremonyState={ceremonyState}
+                    password={ceremonyPassword}
+                    onPasswordChange={setCeremonyPassword}
+                    confirm={ceremonyConfirm}
+                    onConfirmChange={setCeremonyConfirm}
+                    passwordError={passwordError}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
+
+            {submitError && (
+              <p
+                className="mt-4 rounded-sm p-3 text-xs text-red-600"
+                style={{
+                  background: "rgba(239,68,68,0.08)",
+                  border: "0.5px solid rgba(239,68,68,0.25)",
+                }}
+              >
+                {submitError}
+              </p>
+            )}
+
+            {/* Navigation */}
+            <div className="mt-8 flex items-center justify-between gap-4">
+              {step > 1 ? (
+                <button
+                  type="button"
+                  onClick={goBack}
+                  disabled={submitting}
+                  className="text-sm font-medium transition-opacity hover:opacity-70 disabled:opacity-40"
+                  style={{ color: "#64748b" }}
+                >
+                  ← Retour
+                </button>
+              ) : (
+                <div />
+              )}
+              <button
+                type="button"
+                onClick={goNext}
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] disabled:opacity-50"
+              >
+                {submitting
+                  ? (step === 5 ? "Génération des clés…" : "Création en cours…")
+                  : step === 5
+                  ? "Sécuriser mon coffre →"
+                  : step === 4
+                  ? "Créer mon coffre →"
+                  : "Continuer →"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </FormProvider>
+    </main>
+  );
+}
+
+// ─── Page export ──────────────────────────────────────────────────────────────
+
+export default function Page() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-ra-parchment">
+          <div className="text-sm text-slate-400">Chargement…</div>
+        </main>
+      }
+    >
+      <VaultWizard />
+    </Suspense>
+  );
+}

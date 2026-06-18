@@ -4,7 +4,9 @@ import {
   Geist_Mono,
   Cormorant_Garamond,
   Playfair_Display,
+  JetBrains_Mono,
 } from "next/font/google";
+import { getLocale } from "next-intl/server";
 import { FeatureFlagsProvider } from "@/providers/FeatureFlags";
 import { PwaRegistrar }         from "@/components/PwaRegistrar";
 import { IosInstallBanner }     from "@/components/IosInstallBanner";
@@ -36,6 +38,13 @@ const playfair = Playfair_Display({
   display: "swap",
 });
 
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
+  weight: ["400", "500"],
+  subsets: ["latin"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: {
     default: "RestAssured — Coffre-fort testamentaire intelligent",
@@ -55,13 +64,14 @@ export const viewport: Viewport = {
   themeColor: "#0f1a0a",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getLocale();
   return (
     <html
-      lang="fr"
-      className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${playfair.variable} h-full antialiased`}
+      lang={locale}
+      className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${playfair.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-ra-parchment text-ra-forest">
         <FeatureFlagsProvider>{children}</FeatureFlagsProvider>

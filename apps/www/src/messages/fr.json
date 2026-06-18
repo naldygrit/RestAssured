@@ -1,1 +1,293 @@
-{}
+{
+  "hero": {
+    "line1": "Transmettez à",
+    "name": "Loulou.",
+    "line3": "Il est temps."
+  },
+  "nav": {
+    "coffres": "Coffres",
+    "notaires": "Notaires",
+    "mjpm": "MJPM",
+    "equipe": "À propos",
+    "cta": "Préparer ma transmission",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu"
+  },
+  "shared": {
+    "lifeLabel": "à vie · transmission incluse",
+    "mjpmCta": "Découvrir l'offre →",
+    "mjpmCtaMobile": "Parler à un conseiller →",
+    "vaultChoose": "Choisir {name}",
+    "vaultOpen": "Ouvrir mon coffre {name}",
+    "paginationLabel": "Aller à la carte {n}"
+  },
+  "home": {
+    "eyebrow": "Coffre-fort numérique · Transmission à vie",
+    "heroSub": "Votre notaire le garantit. À vie.",
+    "cta1": "Préparer ma transmission",
+    "cta2": "Voir les coffres →",
+    "badge": "Acte notarié · FCDDV · Chiffrement zéro accès · Paris & Co 2026 · 15 minutes",
+    "howTitle": "Trois étapes. Une fois.",
+    "how": [
+      { "n": "01", "title": "Créez votre coffre-fort", "body": "15 minutes, entièrement en ligne. Nous vous guidons pas à pas : qui est concerné, quels documents, qui reçoit quoi. Votre notaire est sélectionné par proximité.", "tag": "15 minutes", "tagType": "sky" },
+      { "n": "02", "title": "Votre notaire ancre la transmission", "body": "Votre notaire enregistre vos volontés au Fichier Central des Dispositions de Dernières Volontés (FCDDV) et conserve sa part de la clé dans l'étude. Sans lui, personne ne peut ouvrir votre coffre.", "tag": "Acte notarié", "tagType": "amber" },
+      { "n": "03", "title": "Vos proches reçoivent leur part", "body": "À votre décès, votre notaire confirme. Chaque bénéficiaire reçoit uniquement le dossier qui lui est destiné.", "tag": "Automatique", "tagType": "sky" }
+    ],
+    "coupleEyebrow": "Pour vous deux",
+    "coupleHeading": "Et votre conjoint(e) ?",
+    "coupleBody": "Un coffre À deux, c'est deux co-titulaires qui configurent ensemble. Votre partenaire n'hérite pas automatiquement, quelle que soit votre union.",
+    "coupleCta": "Inviter mon conjoint(e)",
+    "coupleCardSub": "Coffre-fort conjoint",
+    "coupleCardRows": [
+      { "k": "Documents", "v": "7", "status": false },
+      { "k": "Bénéficiaires", "v": "3", "status": false },
+      { "k": "Notaire", "v": "Confirmé", "status": true },
+      { "k": "Statut", "v": "Actif", "status": true }
+    ],
+    "securityTitle": "Votre coffre vous survive.",
+    "securitySub": "C'est notre engagement, pas une promesse.",
+    "securityBody": "Même nous ne pouvons pas lire votre testament. Deux clés. Votre notaire en détient une. Ni l'un ni l'autre ne peut agir seul.",
+    "securityPoints": [
+      { "title": "Chiffrement local.", "sub": "Chiffrement à trois clés · WebCrypto AES-GCM" },
+      { "title": "Clé notariale.", "sub": "FCDDV · Consulté à chaque succession" },
+      { "title": "Zéro accès.", "sub": "Arweave 200 ans · ancrage vérifiable" }
+    ],
+    "pricingEyebrow": "Tarifs",
+    "pricingTitle": "Achat unique. Transmission incluse à vie.",
+    "pricingSub": "À deux ou Proche ?",
+    "pricingLink": "Voir tous les coffres →",
+    "vaults": [
+      { "tier": "Individuel(s)", "name": "solo", "hideName": true, "cta": "Préparer ma transmission", "pricePrefix": "à partir de", "price": "€149", "extra": "", "addOns": ["+ Plénitude €100 · versé à votre notaire", "+ Veille Testamentaire €49/an · inventaire vivant", "+ Concierge €99 · clôture administrative, sans rien demander à vos proches"], "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "isMjpm": false },
+      { "tier": "Pour les professionnels", "name": "MJPM", "price": "€25", "priceSub": "/ mois · accès mandataire", "extra": "+ €2,50 par pupille / mois · Veille Testamentaire incluse", "desc": "Un coffre par majeur protégé. Tableau de bord multi-dossiers, Veille Testamentaire et transmission notariale orchestrée à la clôture.", "isMjpm": true }
+    ],
+    "faq": [
+      { "q": "Mon testament numérique a-t-il une valeur légale ?", "a": "RestAssured outille votre notaire, il ne le remplace pas. Votre testament est enregistré au FCDDV par votre notaire partenaire, ce qui lui confère sa pleine valeur juridique." },
+      { "q": "Est-ce que quelqu'un peut lire mes documents ?", "a": "Non. Vos documents sont chiffrés dans votre navigateur avant toute transmission. La reconstruction nécessite la clé conservée par votre notaire dans l'étude. RestAssured ne peut pas lire votre contenu." },
+      { "q": "Qu'est-ce que mes proches reçoivent exactement ?", "a": "Chaque personne désignée reçoit uniquement le dossier qui lui est destiné. Votre notaire reçoit séparément le dossier complet avec le 2705-SD pré-rempli." },
+      { "q": "Ai-je besoin d'un rendez-vous notaire ?", "a": "Non. La formule Standard est entièrement en ligne. Plénitude (+€100, versé intégralement à votre notaire) ajoute un rendez-vous en étude et un binder physique certifié." }
+    ],
+    "closeText": "Transmettez ce que vous avez construit.",
+    "closeAccent": "15 minutes. Une fois.",
+    "closeCta": "Préparer ma transmission"
+  },
+  "timeline": {
+    "heading": "De la création à la transmission.",
+    "hint": "Cliquez sur chaque étape.",
+    "steps": [
+      { "label": "Coffre créé", "title": "Vous créez votre coffre-fort", "desc": "15 minutes, entièrement en ligne. Votre notaire partenaire est sélectionné par proximité. Vos volontés sont structurées, vos bénéficiaires désignés." },
+      { "label": "Notaire ancre", "title": "Votre notaire ancre la transmission", "desc": "Votre notaire enregistre vos volontés au FCDDV et conserve sa part de la clé dans l'étude. Sans lui, personne ne peut ouvrir votre coffre." },
+      { "label": "Coffre vivant", "title": "Votre coffre-fort reste à jour", "desc": "Veille Testamentaire maintient l'inventaire vivant. Vérification mensuelle en 30 secondes. Vos proches héritent de la réalité d'aujourd'hui, pas d'une photo d'il y a deux ans." },
+      { "label": "Le moment venu", "title": "Le moment venu, votre notaire est notifié", "desc": "Automatiquement, sans démarche de vos proches. Votre notaire télécharge l'acte de décès et confirme le déclenchement. Seul acte humain requis." },
+      { "label": "Clé reconstituée", "title": "La clé est reconstituée", "desc": "RestAssured et votre notaire partenaire reconstituent ensemble l'accès au coffre. Vos documents se déchiffrent automatiquement." },
+      { "label": "Proches reçoivent", "title": "Vos proches reçoivent leur part", "desc": "Chaque bénéficiaire reçoit un lien sécurisé unique. Vérification d'identité, puis accès à son dossier uniquement. Votre notaire reçoit le 2705-SD pré-rempli. Si Concierge souscrit, les lettres de clôture sont envoyées automatiquement." }
+    ]
+  },
+  "heartbeat": {
+    "heading": "30 secondes par mois. Pas une détection de décès.",
+    "tapLine1": "Toucher",
+    "tapLine2": "pour vérifier",
+    "statusPending": "En attente",
+    "statusVerifying": "Vérification en cours...",
+    "statusVerified": "Coffre vérifié",
+    "msgPending": "Votre coffre-fort attend sa vérification mensuelle.",
+    "msgVerifying": "Lecture biométrique...",
+    "msgVerified": "Inventaire à jour. Bénéficiaires joignables. À dans 30 jours. 28 secondes."
+  },
+  "footer": {
+    "tagline": "Coffre-fort testamentaire ancré dans le notariat français. Vos volontés, cryptographiquement scellées.",
+    "address": "SAS RestAssured · Paris, France",
+    "incubator": "Incubé par Paris&Co · Cohorte 2026",
+    "companyLabel": "Entreprise",
+    "productLabel": "Produits",
+    "legalLabel": "Légal",
+    "disclaimer": "RestAssured ne fournit pas de conseil juridique. La transmission légale est effectuée par votre notaire.",
+    "copyright": "© 2026 SAS RestAssured. Tous droits réservés.",
+    "coffres": "Coffres",
+    "familles": "Succession",
+    "notaires": "Notaires",
+    "mjpm": "MJPM",
+    "equipe": "À propos",
+    "mentions": "Mentions légales",
+    "cgu": "CGU",
+    "privacy": "Politique de confidentialité"
+  },
+  "coffres": {
+    "eyebrow": "Coffres-forts RestAssured",
+    "heading": "Trois formules.",
+    "headingAccent": "Un notaire. À vie.",
+    "sub": "Chaque coffre est ancré dans le notariat français dès la création. Votre notaire conserve sa clé. La transmission s'exécute sans démarche supplémentaire.",
+    "vaults": [
+      { "tier": "Pour vous seul(e)", "name": "Solo", "pricePrefix": "à partir de", "price": "€149", "extra": "+ Plénitude €249", "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "urgent": false, "isMjpm": false },
+      { "tier": "Co-titulaires", "name": "À deux", "tagline": "Votre patrimoine, transmis ensemble.", "price": "€250", "priceSub": "co-titulaires · à vie", "extra": "+ Plénitude +€100 par coffre", "desc": "Votre partenaire n'hérite pas automatiquement, quelle que soit la forme de votre union. Deux coffres distincts, enregistrés au FCDDV, liés par le même notaire.", "urgent": true, "isMjpm": false },
+      { "tier": "Tutelle · Curatelle · MPF", "name": "Proche", "price": "€220", "extra": "+ Plénitude €320", "desc": "Gérez les affaires d'un proche qui ne peut plus le faire seul, sereinement et en règle. Tutelle, curatelle, mandat de protection future : chaque régime est configuré selon ses règles à la création.", "urgent": false, "isMjpm": false }
+    ],
+    "plenitudeDesc": "Votre notaire vous reçoit en étude, examine votre dossier et génère votre clé de sécurité en présentiel. Vous repartez avec un binder certifié imprimé. La preuve physique que votre transmission est en ordre.",
+    "plenitudeNote": "versé à votre notaire",
+    "vigilDesc": "Votre coffre reste à jour automatiquement. Vérification mensuelle, alertes si un bénéficiaire devient injoignable, synchronisation bancaire via open banking. Votre notaire est prévenu si vous ne répondez plus.",
+    "vigilPrice": "€49",
+    "vigilUnit": "/an",
+    "conciergeDesc": "À votre décès, vos abonnements et contrats sont résiliés sans que vos proches n'aient à intervenir. Lettres recommandées envoyées via La Poste, accusés de réception suivis jusqu'à clôture complète.",
+    "conciergeNote": "prépayé à la création",
+    "legalLabel": "Note juridique · Coffre À deux",
+    "legalBody": "L'article 968 du Code civil interdit les testaments conjonctifs : chaque testament doit être un acte unilatéral séparé, signé par une seule personne. Le coffre À deux crée deux coffres distincts, chacun portant l'acte de volonté de l'un des partenaires. Les deux coffres sont liés au même notaire et à la même règle de transmission, mais ils ne forment pas un instrument commun. Cette structure s'applique identiquement aux couples mariés, pacsés, et en union libre.",
+    "ctaText": "Transmettez ce que vous avez construit.",
+    "ctaAccent": "15 minutes. Une fois.",
+    "ctaButton": "Préparer ma transmission"
+  },
+  "familles": {
+    "eyebrow": "Votre succession",
+    "heading": "Quelle que soit votre situation, votre succession mérite une réponse claire.",
+    "sub": "Solo, en couple, recomposé, indépendant. RestAssured s'adapte à votre situation réelle, pas à un cas théorique. Votre notaire partenaire est inclus dès le premier jour.",
+    "cta1": "Préparer ma transmission",
+    "cta2": "Trouver ma situation",
+    "situationsTitle": "Votre situation, votre coffre-fort",
+    "situationsSub": "Ces quatre situations représentent la majorité des dossiers en attente chez les notaires français.",
+    "situations": [
+      { "tag": "Famille recomposée", "headline": "Vous avez des enfants de deux unions. Ou votre conjoint(e) en a.", "body": "C'est la situation la plus complexe en droit successoral français, et la plus souvent laissée sans réponse claire. RestAssured vous permet de configurer qui reçoit quoi, dans quel ordre, avec vos propres mots, avant que les tensions ne surviennent.", "cta": "coffre Solo ou À deux" },
+      { "tag": "Couple non marié, propriétaire", "headline": "Vous venez d'acheter ensemble, ou vous êtes déjà propriétaires.", "body": "Sans testament, votre concubin ou partenaire pacsé peut se retrouver co-propriétaire avec vos parents ou vos frères et sœurs. RestAssured sécurise ce que vous avez construit ensemble, juridiquement, dès aujourd'hui.", "cta": "coffre À deux" },
+      { "tag": "Divorce récent, bénéficiaires périmés", "headline": "Votre situation a changé. Votre testament, lui, n'a peut-être pas suivi.", "body": "Après un divorce, votre ex-conjoint(e) reste souvent bénéficiaire de vos assurances-vie, un point parmi les plus fréquemment oubliés. RestAssured vous aide à identifier et mettre à jour tous vos bénéficiaires en un seul endroit, avec votre notaire pour valider.", "cta": "coffre Solo" },
+      { "tag": "Indépendant, chef d'entreprise", "headline": "Votre activité, c'est aussi votre patrimoine. Qui prend le relais ?", "body": "Sans instructions claires, vos héritiers se retrouveront face à des contrats en cours, des dettes professionnelles et des employés sans réponse. RestAssured permet d'intégrer des instructions opérationnelles à côté du testament, pour que votre travail continue de valoir quelque chose.", "cta": "coffre Solo" }
+    ],
+    "recommended": "Recommandé :",
+    "heartbeatTitle": "30 secondes par mois. Pas une détection de décès.",
+    "heartbeatBody": "Le Heartbeat mensuel confirme que votre coffre est à jour, pas que vous êtes en vie. Vos bénéficiaires sont-ils encore les bons ? Votre inventaire est-il exact ? Un rappel annuel suffit pour les seniors via Plénitude.",
+    "faqTitle": "Questions fréquentes",
+    "faq": [
+      { "q": "Un testament numérique est-il valide en France ?", "a": "Non. RestAssured ne prétend pas le contraire. Le testament olographe doit être entièrement écrit, daté et signé de votre main (article 970 du Code civil). RestAssured conserve une copie numérique de votre testament papier à titre de référence. L'original papier reste le seul document juridiquement opposable." },
+      { "q": "Qui a légalement accès à mon coffre ?", "a": "Vous, pendant votre vie. Vos bénéficiaires désignés, uniquement après confirmation du décès par votre notaire. Votre notaire partenaire reçoit le dossier de succession. RestAssured ne peut pas lire vos documents. Ils sont chiffrés côté client." },
+      { "q": "Que se passe-t-il si RestAssured ferme dans 20 ans ?", "a": "Vos documents sont stockés sur Arweave, un réseau décentralisé conçu pour 200 ans de conservation, indépendant de RestAssured. Votre notaire conserve physiquement sa clé dans son coffre d'étude, protégé par le droit notarial français. Si RestAssured fermait, votre notaire et votre clé personnelle suffisent à reconstruire votre coffre. Nous publions les outils de reconstruction en open source sur GitHub. Nous nous engageons à constituer un fonds de dotation avant d'atteindre €1M de revenus annuels." },
+      { "q": "Quel est le rôle du notaire dans RestAssured ?", "a": "Le notaire partenaire est associé à votre coffre dès la création. À votre décès, il reçoit un dossier de succession pré-rempli, confirme le décès dans le tableau de bord RestAssured, et orchestre la transmission. Ses honoraires pour la succession restent les siens. RestAssured ne les touche pas." },
+      { "q": "Que se passe-t-il si je ne fais rien pendant des années ?", "a": "RestAssured vous envoie un rappel mensuel de 30 secondes pour confirmer que votre coffre est à jour. Si vous ne répondez pas plusieurs fois de suite, votre notaire est alerté. RestAssured ne déclenche jamais de transmission sur la seule base d'un silence. Seule la confirmation du décès par un acte officiel compte." }
+    ],
+    "ctaTitle": "Vous savez ce que vous protégez.",
+    "ctaSub": "Trois coffres. Un notaire. Trouvez celui qui correspond à votre situation.",
+    "ctaButton": "Voir les coffres →",
+    "ctaHref": "/coffres"
+  },
+  "notaires": {
+    "eyebrow": "Pour les notaires partenaires",
+    "heading": "4 à 6 heures de collecte.",
+    "headingAccent": "Moins de 30 minutes avec RestAssured.",
+    "sub": "À l'ouverture d'une succession, votre client RestAssured vous remet un dossier pré-rempli : déclaration 2705-SD, inventaire des actifs, références Ciclade, export Genapi. Vous relisez, vous signez.",
+    "cta1": "Devenir partenaire",
+    "cta2": "Calculer mon gain de temps",
+    "calcTitle": "Combien de temps gagnez-vous par mois ?",
+    "calcBody": "La collecte de documents représente aujourd'hui 4 à 6 heures de travail par dossier de succession. RestAssured réduit ce temps à moins de 30 minutes. Le dossier arrive pré-rempli dans votre tableau de bord.",
+    "calcPoints": [
+      "Dossier de succession pré-rempli à l'ouverture",
+      "Déclaration 2705-SD générée avec les données du client",
+      "Export Genapi / iNot inclus dès le dossier initial",
+      "Vos honoraires Plénitude perçus directement via votre compte Stripe"
+    ],
+    "dashboardLabel": "Tableau de bord",
+    "dashboardNote": "inclus dans le partenariat · gratuit jusqu'à 5 coffres actifs · €10/coffre/an au-delà",
+    "caseFileTitle": "Le dossier de succession que vous recevez",
+    "caseFileSub": "À la confirmation du décès dans votre tableau de bord, le dossier suivant est immédiatement disponible en téléchargement et en export.",
+    "caseFileItems": [
+      "Déclaration de succession pré-remplie (formulaire 2705-SD, cerfa n°11277)",
+      "Inventaire des actifs avec IBAN et références de contrat",
+      "Registre des bénéficiaires avec identités hachées et règles de libération",
+      "Copie numérique du testament avec avertissement légal (l'original papier fait foi)",
+      "Référence FCDDV si enregistrement demandé par le client",
+      "Export compatible Genapi / iNot (format structuré JSON/XML)"
+    ],
+    "cicladeSectionTitle": "Comptes dormants identifiés via Ciclade",
+    "cicladeDemoLabel": "Démonstration · données fictives",
+    "cicladeExample": "Exemple de résultat pour un dossier fictif : Durand Jean, décédé le 15 mars 2026.",
+    "cicladeHeaders": { "institution": "Établissement", "type": "Type", "reference": "Référence", "balance": "Solde estimé", "status": "Statut" },
+    "cicladeRows": [
+      { "institution": "Société Générale", "type": "Livret A", "reference": "LVA-**-**42", "solde": "2 200 €", "statut": "Transféré à la CDC depuis le 15 sept. 2024" },
+      { "institution": "BNP Paribas", "type": "Assurance-vie", "reference": "AV-2018-**17", "solde": "1 950 €", "statut": "Non réclamé, héritiers non identifiés" }
+    ],
+    "cicladeTotal": "Total récupérable",
+    "cicladeTotalAmount": "4 150 €",
+    "cicladeDemoNote": "Démonstration avec données fictives. L'intégration live avec la Caisse des Dépôts (Ciclade) est prévue en v2 après signature du partenariat CDC.",
+    "honoraireTitle": "Votre honoraire Plénitude, transparent et direct",
+    "honoraireSub": "RestAssured ne prélève rien sur vos honoraires. Zéro.",
+    "honoraireBody": "Le tarif Plénitude du Coffre Solo est de 249 € pour le client. Il comprend deux composantes distinctes :",
+    "raAmount": "149 €",
+    "raLabel": "Prestation RestAssured",
+    "raDesc": "Coordination du rendez-vous, binder certifié physique, infrastructure plateforme. RestAssured conserve cette partie.",
+    "notaireAmount": "100 €",
+    "notaireLabel": "Votre honoraire de conseil",
+    "notaireDesc": "Votre conseil patrimonial lors du rendez-vous Plénitude, facturé sous votre propre convention d'honoraires. Versé à 100 % sur votre compte Stripe Connect. RestAssured ne touche rien.",
+    "honoraireLegal": "Structure validée au regard des règles déontologiques notariales (Décret 2023-1297, apporteur d'affaires). Confirmation juridique en cours avant déploiement commercial.",
+    "partnerTitle": "Rejoindre le réseau partenaire",
+    "partnerSub": "Nous constituons notre réseau pilote de 5 à 10 études. L'intégration est gratuite. Le partenariat comprend le tableau de bord notaire, les dossiers de succession pré-remplis, et vos honoraires Plénitude.",
+    "formName": "Prénom et nom",
+    "formNamePlaceholder": "Maître Marie Dupont",
+    "formEtude": "Nom de l'étude",
+    "formEtudePlaceholder": "SCP Dupont & Associés",
+    "formEmail": "E-mail professionnel",
+    "formEmailPlaceholder": "contact@etude-dupont.fr",
+    "formVille": "Ville",
+    "formVillePlaceholder": "Paris, Lyon, Bordeaux…",
+    "formSubmit": "Envoyer ma candidature",
+    "formNote": "Ce formulaire ouvre votre client e-mail. Intégration API en Session 6."
+  },
+  "equipe": {
+    "eyebrow": "L'équipe",
+    "heading": "Construire ce que le notariat français ne peut pas faire seul.",
+    "sub": "RestAssured est fondé par une équipe franco-africaine qui n'a pas hérité de relations institutionnelles, et qui construit le produit précisément pour cette raison. La difficulté est notre avantage concurrentiel.",
+    "focusLabel": "Focus :",
+    "team": [
+      { "name": "Oluwatobi Oladapo", "role": "Founder & CEO", "initials": "OO", "credentials": ["ex-Head of Product · myCircle (70 000+ utilisateurs)", "ISC2 Certified Cybersecurity Expert", "Behavioral Architect"], "focus": "Vision produit, architecture Zéro-Connaissance et protocoles de sécurité." },
+      { "name": "Larry Omoareghan", "role": "Co-Founder & CPO", "initials": "LO", "credentials": ["ex-Product Lead · Beternal.life (Digital Legacy & Death Tech)", "The Pensions Regulator, Gouvernement britannique", "Product veteran · Interswitch (licorne fintech africaine)"], "focus": "Stratégie produit, roadmap et cadres réglementaires." },
+      { "name": "Oluwabunmi Balogun", "role": "Co-Founder & CGO", "initials": "OB", "credentials": ["Growth Lead · Zunoma (Security SaaS) & Pocketfood", "Pipeline B2B construit : +12 M£", "Techstars & 500 Global, Batch 2024"], "focus": "Go-to-Market, partenariats notariaux « Zéro-CAC » et relations investisseurs." }
+    ],
+    "incubatorTitle": "Incubé par Paris&Co",
+    "incubatorBody": "Paris&Co est l'agence d'innovation économique de la Ville de Paris. RestAssured est intégré dans la cohorte 2026, une validation institutionnelle indépendante du produit et de l'équipe.",
+    "companyTitle": "L'entreprise",
+    "companyInfo": [
+      { "dt": "Forme juridique", "dd": "SAS RestAssured" },
+      { "dt": "Siège social", "dd": "Paris, France" },
+      { "dt": "Incubateur", "dd": "Paris&Co · Cohorte 2026" },
+      { "dt": "Contact général", "dd": "contact@restassured.fr" }
+    ]
+  },
+  "mjpm": {
+    "eyebrow": "Partenaires · Protection des majeurs",
+    "heading": "Le coffre du majeur. L'accès du mandataire.",
+    "sub": "RestAssured crée un coffre au nom de la personne protégée, avec des droits d'accès calés exactement sur votre mandat. Ni plus, ni moins. Votre notaire partenaire valide le mandat à la création et conserve sa clé dans l'étude.",
+    "pricingTitle": "Un tarif simple. Actif pendant toute la mesure.",
+    "accessLabel": "Accès mandataire",
+    "accessPrice": "€25",
+    "accessUnit": "/ mois",
+    "accessDesc": "Tableau de bord, alertes, accès multi-dossiers. Un abonnement par cabinet ou mandataire indépendant.",
+    "wardLabel": "Par pupille",
+    "wardPrice": "€2,50",
+    "wardUnit": "/ mois",
+    "wardDesc": "Actif pendant toute la durée de la mesure. Inclut Veille Testamentaire et Concierge. Résiliation automatique des abonnements au décès. Cesse automatiquement à la clôture ou au retrait du dossier. Sans frais d'installation, sans engagement minimum.",
+    "pricingExample": "Exemple : 20 pupilles → €25 + 20 × €2,50 = €75 / mois.",
+    "pricingBulk": "Pour les associations gérant 500+ mesures, convention tarifaire sur devis.",
+    "mandateSupportedLabel": "Mandats pris en charge",
+    "mandateTypes": [
+      "Habilitation familiale",
+      "Tutelle",
+      "Curatelle",
+      "Mandat de protection future (MPF)",
+      "Mandataire judiciaire à la protection des majeurs (MJPM)",
+      "Sauvegarde de justice"
+    ],
+    "features": [
+      { "title": "Le majeur protégé reste titulaire de son coffre", "body": "Votre mandat vous confère un accès délégué, pas la propriété du coffre. Les droits sont configurés à la création selon le régime (habilitation, tutelle, curatelle, MPF) et ne peuvent excéder votre autorité légale." },
+      { "title": "Le mandat, fondement juridique de l'accès", "body": "Le document constitutif (décision de tutelle, convention MPF, jugement d'habilitation familiale) est téléversé dans le coffre à la création. Votre notaire partenaire en confirme la validité avant que tout accès délégué ne soit activé." },
+      { "title": "Tutelle : libération de clé sur autorisation judiciaire", "body": "Lorsque la personne est dans l'incapacité totale d'agir, le tuteur peut solliciter une libération temporaire de clé sur présentation de la décision judiciaire et après autorisation du notaire. Chaque accès est consigné dans le journal d'audit. Aucune dérogation ne sort du cadre judiciaire." },
+      { "title": "Tableau de bord multi-dossiers. Transmission orchestrée.", "body": "Un seul tableau de bord pour l'ensemble de vos mesures : statut de chaque dossier, alertes d'expiration de mandat, historique des accès par coffre. À la clôture de la mesure ou au décès, le notaire désigné reçoit automatiquement le dossier de succession." }
+    ],
+    "ctaTitle": "Rejoindre le réseau pilote.",
+    "ctaSub": "Nous constituons un premier réseau de mandataires professionnels et d'études notariales partenaires. Les places de la phase pilote sont limitées. Présentez votre situation par email.",
+    "ctaButton": "Nous contacter →",
+    "ctaEmail": "partenaires@restassured.fr"
+  },
+  "roiCalc": {
+    "title": "Calculez votre gain de temps",
+    "sub": "Temps de collecte de documents avant RestAssured : 4 à 6 h par dossier. Avec RestAssured : moins de 30 minutes.",
+    "dossiersLabel": "Dossiers de succession par mois",
+    "hoursLabel": "Heures de collecte par dossier (aujourd'hui)",
+    "rateLabel": "Taux horaire de votre étude (€/h)",
+    "savedHours": "économisées par mois",
+    "savedValue": "de valeur temps récupérée",
+    "calcNote": "Calcul indicatif basé sur {minutes} min de traitement par dossier avec RestAssured vs {hours} h aujourd'hui."
+  }
+}

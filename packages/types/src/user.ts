@@ -5,6 +5,7 @@
 export enum UserRole {
   FAMILY_USER = "family_user",
   NOTAIRE = "notaire",
+  MJPM_PRACTITIONER = "mjpm_practitioner",
   HEIR = "heir",
   ADMIN_STAFF = "admin_staff",
 }

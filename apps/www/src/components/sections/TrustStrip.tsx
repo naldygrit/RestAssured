@@ -6,7 +6,7 @@
  */
 
 const CHIPS = [
-  "FCDDV — Fichier Central",
+  "FCDDV · Fichier Central",
   "Paris & Co Incubateur 2026",
   "Acte notarié",
   "Arweave 200 ans",

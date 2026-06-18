@@ -3,6 +3,8 @@
  * forward-compatibility audit. Every flag defaults to false.
  *
  * Activation per flag:
+ *   AISP_ENABLED           — DSP2/AISP infra gate: ACPR counsel sign-off +
+ *                            partnership signed. UI can be off while infra is on.
  *   AISP_LIVING_INVENTORY  — AISP partnership signed (Bridge/Powens/Tink/Linxo)
  *                            + ACPR counsel sign-off on licensing (UNSETTLED May 2026)
  *   FRANCE_CONNECT         — DINUM Datapass approval received
@@ -14,6 +16,7 @@
  *   MEMORY_CAPSULE_SKU     — v2 SKU ready (Stripe Price ID configured)
  */
 export const FLAGS = {
+  AISP_ENABLED: "aisp-enabled",
   AISP_LIVING_INVENTORY: "aisp-living-inventory",
   FRANCE_CONNECT: "france-connect",
   CAPACITOR_WRAPPERS: "capacitor-wrappers",

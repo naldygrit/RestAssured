@@ -4,7 +4,24 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.http import HttpRequest
 
 from core.admin_invite import create_and_send_invite
-from core.models import AdminInvitation, UserProfile
+from core.models import (
+    AdminInvitation,
+    AuditLog,
+    Beneficiary,
+    ConditionalPermission,
+    Document,
+    Identity,
+    MaintenanceSubscription,
+    MJPMMeasure,
+    MJPMOrganisation,
+    NotairePartner,
+    PlenitudePurchase,
+    ShareEscrow,
+    UserProfile,
+    Vault,
+    VaultOwnership,
+    VaultPurchase,
+)
 
 User = get_user_model()
 
@@ -27,8 +44,7 @@ def send_admin_invite_action(modeladmin: admin.ModelAdmin, request: HttpRequest,
 
 
 # django.contrib.auth.admin auto-registers User with the default UserAdmin during
-# admin autodiscovery; unregister it before installing ours (which adds the invite
-# action + UserProfile inline). Without this, autodiscovery raises AlreadyRegistered.
+# admin autodiscovery; unregister it before installing ours.
 admin.site.unregister(User)
 
 
@@ -56,3 +72,122 @@ class AdminInvitationAdmin(admin.ModelAdmin):
     @admin.display(boolean=True, description="Valid")
     def is_valid(self, obj: AdminInvitation) -> bool:
         return obj.is_valid()
+
+
+@admin.register(Identity)
+class IdentityAdmin(admin.ModelAdmin):
+    list_display = ("user", "provider", "status", "verified_at", "created_at")
+    list_filter = ("provider", "status")
+    search_fields = ("user__email", "provider_verification_id")
+    readonly_fields = ("id", "created_at", "updated_at")
+
+
+@admin.register(NotairePartner)
+class NotairePartnerAdmin(admin.ModelAdmin):
+    list_display = ("etude_name", "user", "department", "fcddv_registered", "is_active_partner")
+    list_filter = ("fcddv_registered", "is_active_partner")
+    search_fields = ("etude_name", "siret", "user__email")
+    readonly_fields = ("id", "created_at", "updated_at")
+
+
+@admin.register(MJPMOrganisation)
+class MJPMOrganisationAdmin(admin.ModelAdmin):
+    list_display = ("name", "primary_contact", "is_active", "created_at")
+    list_filter = ("is_active",)
+    search_fields = ("name", "siret", "primary_contact__email")
+    readonly_fields = ("id", "created_at", "updated_at")
+
+
+class VaultOwnershipInline(admin.TabularInline):
+    model = VaultOwnership
+    extra = 0
+    readonly_fields = ("granted_at",)
+
+
+@admin.register(Vault)
+class VaultAdmin(admin.ModelAdmin):
+    list_display = ("id", "vault_type", "owner", "notaire", "is_active", "sealed_at", "created_at")
+    list_filter = ("vault_type", "is_active")
+    search_fields = ("owner__email", "ward_name", "fcddv_reference")
+    readonly_fields = ("id", "created_at", "updated_at")
+    inlines = [VaultOwnershipInline]
+
+
+@admin.register(VaultPurchase)
+class VaultPurchaseAdmin(admin.ModelAdmin):
+    list_display = ("vault", "amount_cents", "currency", "status", "purchased_at")
+    list_filter = ("status", "currency")
+    search_fields = ("vault__owner__email", "stripe_payment_intent_id")
+    readonly_fields = ("id", "created_at")
+
+
+@admin.register(PlenitudePurchase)
+class PlenitudePurchaseAdmin(admin.ModelAdmin):
+    list_display = ("vault", "notaire", "amount_cents", "payout_status", "purchased_at")
+    list_filter = ("payout_status",)
+    search_fields = ("vault__owner__email", "notaire__etude_name")
+    readonly_fields = ("id", "created_at")
+
+
+@admin.register(MaintenanceSubscription)
+class MaintenanceSubscriptionAdmin(admin.ModelAdmin):
+    list_display = ("vault", "plan", "status", "current_period_end")
+    list_filter = ("plan", "status")
+    search_fields = ("vault__owner__email", "stripe_subscription_id")
+    readonly_fields = ("id", "created_at")
+
+
+@admin.register(Document)
+class DocumentAdmin(admin.ModelAdmin):
+    list_display = ("name", "vault", "category", "size_bytes", "deleted_at", "created_at")
+    list_filter = ("category",)
+    search_fields = ("name", "vault__owner__email")
+    readonly_fields = ("id", "created_at", "updated_at")
+
+
+@admin.register(Beneficiary)
+class BeneficiaryAdmin(admin.ModelAdmin):
+    list_display = ("name", "vault", "beneficiary_type", "email")
+    list_filter = ("beneficiary_type",)
+    search_fields = ("name", "email", "vault__owner__email")
+    readonly_fields = ("id", "created_at", "updated_at")
+
+
+@admin.register(ConditionalPermission)
+class ConditionalPermissionAdmin(admin.ModelAdmin):
+    list_display = ("beneficiary", "condition_type", "created_at")
+    list_filter = ("condition_type",)
+    readonly_fields = ("id", "created_at")
+
+
+@admin.register(ShareEscrow)
+class ShareEscrowAdmin(admin.ModelAdmin):
+    list_display = ("vault", "shard_holder", "delivered_at", "delivery_method")
+    list_filter = ("shard_holder",)
+    search_fields = ("vault__owner__email",)
+    readonly_fields = ("id",)
+
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    list_display = ("action", "vault", "actor", "created_at")
+    list_filter = ("action",)
+    search_fields = ("vault__owner__email", "actor__email")
+    readonly_fields = ("id", "vault", "actor", "action", "metadata", "ip_address", "created_at")
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False
+
+
+@admin.register(MJPMMeasure)
+class MJPMMeasureAdmin(admin.ModelAdmin):
+    list_display = ("organisation", "mandate_type", "status", "closed_at", "closure_invoice_sent")
+    list_filter = ("mandate_type", "status", "closure_invoice_sent")
+    search_fields = ("organisation__name",)
+    readonly_fields = ("id", "created_at", "updated_at")
