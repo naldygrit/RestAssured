@@ -15,6 +15,13 @@ const NAV_LINKS = [
   { href: "/equipe",             labelFr: "Équipe",             labelEn: "Team"          },
 ] as const;
 
+function localHref(href: string, isEn: boolean): string {
+  if (!isEn) return href;
+  // /#anchor → /en#anchor, /path → /en/path
+  if (href.startsWith("/#")) return `/en${href.slice(1)}`;
+  return `/en${href}`;
+}
+
 export function Nav() {
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
@@ -45,16 +52,16 @@ export function Nav() {
     >
       {/* Wordmark — far left */}
       <Link
-        href="/"
+        href={isEn ? "/en" : "/"}
         className="pointer-events-auto text-sm font-semibold tracking-wide transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm"
         style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "#e8d9b0", letterSpacing: "0.04em" }}
       >
         Rest<span style={{ color: "#c4a050" }}>Assured</span>
       </Link>
 
-      {/* Desktop nav links — absolute center */}
+      {/* Desktop nav pill — centered, lg+ only (pill is ~500px; below lg it overlaps right controls) */}
       <div
-        className="pointer-events-auto absolute left-1/2 -translate-x-1/2 hidden md:flex items-center rounded-full px-5 py-2"
+        className="pointer-events-auto absolute left-1/2 -translate-x-1/2 hidden lg:flex items-center rounded-full px-5 py-2"
         style={{ background: "rgba(15,26,10,0.85)", border: "0.5px solid rgba(196,160,80,0.15)" }}
       >
         <nav
@@ -64,7 +71,7 @@ export function Nav() {
           {NAV_LINKS.map(({ href, labelFr, labelEn }) => (
             <Link
               key={href}
-              href={href}
+              href={localHref(href, isEn)}
               className="whitespace-nowrap transition-colors hover:text-ra-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm"
             >
               {isEn ? labelEn : labelFr}
@@ -73,8 +80,8 @@ export function Nav() {
         </nav>
       </div>
 
-      {/* Desktop right: locale switcher + CTA */}
-      <div className="ml-auto pointer-events-auto hidden md:flex items-center gap-2 shrink-0">
+      {/* lg+ right: locale switcher + CTA */}
+      <div className="ml-auto pointer-events-auto hidden lg:flex items-center gap-2 shrink-0">
         <LocaleSwitcher />
         <a
           href="https://app.restassured.fr"
@@ -85,7 +92,12 @@ export function Nav() {
         </a>
       </div>
 
-      {/* Mobile: locale switcher + hamburger */}
+      {/* md–lg: locale toggle centered, hamburger hidden — no pill but switcher always visible */}
+      <div className="ml-auto pointer-events-auto hidden md:flex lg:hidden items-center">
+        <LocaleSwitcher />
+      </div>
+
+      {/* Mobile (<md): locale switcher + hamburger */}
       <div className="ml-auto pointer-events-auto flex items-center gap-2 md:hidden">
         <LocaleSwitcher />
         <button
@@ -118,7 +130,7 @@ export function Nav() {
               {NAV_LINKS.map(({ href, labelFr, labelEn }) => (
                 <Link
                   key={href}
-                  href={href}
+                  href={localHref(href, isEn)}
                   onClick={() => setOpen(false)}
                   className="rounded-xl px-4 py-2.5 text-sm transition-colors hover:bg-ra-dark-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
                   style={{ color: "rgba(232,217,176,0.75)" }}
