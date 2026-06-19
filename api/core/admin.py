@@ -19,6 +19,7 @@ from core.models import (
     NotairePartner,
     PlenitudePurchase,
     ShareEscrow,
+    SolanaEvent,
     UserProfile,
     Vault,
     VaultOwnership,
@@ -239,6 +240,48 @@ class AuditAnchorAdmin(admin.ModelAdmin):
         "created_at",
         "updated_at",
     )
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False
+
+
+@admin.register(SolanaEvent)
+class SolanaEventAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "action",
+        "sequence_number",
+        "tx_signature_short",
+        "cluster",
+        "mock",
+        "emitted_at",
+    )
+    list_filter = ("cluster", "mock", "action")
+    search_fields = (
+        "tx_signature",
+        "vault_id_hash",
+        "chain_hash",
+    )
+    readonly_fields = (
+        "audit_log",
+        "tx_signature",
+        "vault_id_hash",
+        "action",
+        "chain_hash",
+        "sequence_number",
+        "slot",
+        "cluster",
+        "mock",
+        "emitted_at",
+    )
+
+    def tx_signature_short(self, obj: SolanaEvent) -> str:
+        return obj.tx_signature[:16] + "…"
+
+    tx_signature_short.short_description = "Signature"  # type: ignore[attr-defined]
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         return False

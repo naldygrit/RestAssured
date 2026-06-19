@@ -26,10 +26,22 @@ Always cd to api/ before running manage.py commands.
 
 ## Current state
 
-Sessions 1-23 complete. Build complete for pilot launch.
-Tests: 357 Django passing + 11 Foundry passing.
+Sessions 1-24 complete. Build complete for pilot launch.
+Tests: 377 Django passing + 11 Foundry passing.
 Head migration:
-  0019_session23_audit_chain_hash.
+  0020_session24_solana_event.
+Last session (24) built — per-event Solana emission:
+  SolanaEvent model (migration 0020). OneToOneField to AuditLog.
+  POST /anchor-event on chain sidecar — Solana memo tx per event.
+  anchorEvent() in services/chain/src/solana.ts.
+  emit_solana_event() in api/core/services/solana_events.py.
+  AuditLog post_save signal → per-event emission (api/core/signals.py).
+  Emission failure swallowed — vault operations unaffected.
+  Keypair cached at module load (fixes code review finding #7).
+  Mock mode: MOCK-EVENT-{uuid} when CHAIN_SIDECAR_URL absent.
+  Devnet wallet: GwKctJhY7eR8Qx3tLtkz8Ukk3Kny2KMs5TcVqvy6BPk (2.19 SOL pre-funded).
+  20 new tests (377 total). Existing test_sidecar_response_mapped updated to
+    account for per-event calls alongside the batch /anchor call.
 Last session (23) built — AuditLog HMAC chain:
   AuditLog.chain_hash CharField(max_length=64) — migration 0019.
   HMAC-SHA256 per-vault chain. Genesis = "0" * 64.
@@ -100,6 +112,7 @@ Session 20 — Solana/Anchor audit log — COMPLETE
 Session 21 — Solidity/Base AuditAnchor contract — COMPLETE
 Session 22 — Jurisdiction-gated refactor — COMPLETE
 Session 23 — AuditLog HMAC chain — COMPLETE
+Session 24 — Solana per-event emission — COMPLETE
 
 No further build sessions scheduled.
 Build complete for pilot launch. Remaining work is
@@ -381,11 +394,30 @@ AuditLog.chain_hash (Session 23) — HMAC-SHA256 chain per vault. Each entry
   backfill_audit_chain management command for legacy entries.
   AUDIT_CHAIN_HMAC_KEY must be set in production; dev fallback logs a warning.
   Rotating the key requires full backfill — invalidates all existing chain_hash.
-  Session 24 uses chain_hash as event_hash in per-event Solana emission.
+  chain_hash is the event_hash in per-event Solana emission (Session 24).
   canonical_entry_string: id|vault_id|action|actor_id|timestamp|stable_json(metadata)
     Same field order as Merkle leaf in anchor.py, extended with vault_id + actor_id.
   AuditLog.created_at: changed from auto_now_add=True to default=timezone.now
     so the timestamp is available at chain_hash computation time (before INSERT).
+
+SolanaEvent model (Session 24) — one row per AuditLog entry. Created by
+  post_save signal via emit_solana_event() in core/services/solana_events.py.
+  Payload: vault_id_hash (SHA-256 of vault UUID, not raw UUID), action,
+  chain_hash (from Session 23 HMAC chain), sequence_number (1-indexed position
+  in vault AuditLog chain), timestamp (Unix seconds of created_at).
+  Mock mode: CHAIN_SIDECAR_URL unset → signature is MOCK-EVENT-{uuid}, mock=True.
+  Real mode: sidecar POST /anchor-event → Solana devnet memo tx.
+  Emission failure is always swallowed — vault operations succeed regardless of
+  Solana availability.
+  Chain sidecar: anchorEvent() in services/chain/src/solana.ts.
+  Keypair cached at module load (fixes code review finding #7 — solanaMode()
+  previously parsed JSON secret on every call).
+  Devnet wallet: GwKctJhY7eR8Qx3tLtkz8Ukk3Kny2KMs5TcVqvy6BPk (2.19 SOL pre-funded).
+  Signal registration: core/signals.py imported in CoreConfig.ready().
+  INSTALLED_APPS changed from "core" to "core.apps.CoreConfig" (settings.py).
+  Solana two-path summary after Session 24:
+    POST /anchor-event — per-event, real-time. Called from Django post_save.
+    POST /anchor — batch Merkle root, periodic. Unchanged by Session 24.
 
 Code review fixes (post-Session 21 /code-review ultra, 2026-06-19):
   5 of 15 findings fixed; 10 triaged to later sessions.

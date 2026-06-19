@@ -24,7 +24,7 @@ import { Readable } from "stream";
 import express, { Request, Response, NextFunction } from "express";
 import { TurboFactory } from "@ardrive/turbo-sdk";
 import { computeMerkleRoot, AnchorEntry } from "./merkle";
-import { anchorOnSolana, solanaMode } from "./solana";
+import { anchorEvent, anchorOnSolana, solanaMode } from "./solana";
 import { anchorOnL2, l2Mode, l2ChainName } from "./l2";
 
 const app = express();
@@ -73,6 +73,7 @@ app.get("/health", (_req: Request, res: Response) => {
     service: "chain-sidecar",
     mode: turbo ? "real" : "mock",
     solana: solanaMode(),
+    solana_event_mode: solanaMode(),
     l2: l2Mode(),
     l2_chain: l2ChainName(),
     sessions_built: [
@@ -80,6 +81,7 @@ app.get("/health", (_req: Request, res: Response) => {
       "session-16-turbo",
       "session-20-solana-anchor",
       "session-21-l2-anchor",
+      "session-24-solana-per-event",
     ],
   });
 });
@@ -164,6 +166,65 @@ app.post("/anchor-l2", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[chain-sidecar] L2 anchor failed:", err);
     res.status(503).json({ error: "l2_rpc_unavailable" });
+  }
+});
+
+/**
+ * POST /anchor-event — per-event Solana emission (Session 24).
+ *
+ * Body:
+ *   {
+ *     vault_id_hash: string,   // SHA-256(vault_id) hex, 64 chars
+ *     action: string,          // AuditLog action enum value
+ *     chain_hash: string,      // HMAC chain_hash from Session 23, 64 chars
+ *     sequence_number: number, // positive integer
+ *     timestamp: number,       // Unix seconds, positive integer
+ *   }
+ *
+ * Emits a Solana memo transaction with the payload as JSON in the memo field.
+ * No PII. No raw content. Hash only.
+ *
+ * Response:
+ *   {
+ *     tx_signature: string,
+ *     slot: number | null,
+ *     cluster: string,
+ *     mock: boolean,
+ *     emitted_at: number,   // Unix seconds
+ *   }
+ *
+ * Mock mode (SOLANA_RPC_URL or SOLANA_SECRET_KEY unset):
+ *   returns MOCK-EVENT-{uuid}, mock: true.
+ */
+app.post("/anchor-event", async (req: Request, res: Response) => {
+  const body = req.body as Record<string, unknown>;
+  const { vault_id_hash, action, chain_hash, sequence_number, timestamp } = body;
+
+  if (
+    typeof vault_id_hash !== "string" || vault_id_hash.length !== 64 ||
+    typeof action !== "string" || action.length === 0 ||
+    typeof chain_hash !== "string" || chain_hash.length !== 64 ||
+    typeof sequence_number !== "number" || !Number.isInteger(sequence_number) || sequence_number < 1 ||
+    typeof timestamp !== "number" || !Number.isInteger(timestamp) || timestamp < 1
+  ) {
+    res.status(400).json({
+      error: "vault_id_hash (64 chars), action, chain_hash (64 chars), sequence_number (pos int), timestamp (pos int) are required",
+    });
+    return;
+  }
+
+  try {
+    const result = await anchorEvent({
+      vault_id_hash,
+      action,
+      chain_hash,
+      sequence_number,
+      timestamp,
+    });
+    res.json(result);
+  } catch (err) {
+    console.error("[chain-sidecar] anchor-event failed:", err);
+    res.status(503).json({ error: "solana_unavailable" });
   }
 });
 

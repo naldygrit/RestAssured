@@ -3477,10 +3477,16 @@ class SolanaAnchorSidecarTest(_AnchorTestBase):
         self.assertEqual(anchor.solana_slot, 12345)
         self.assertEqual(anchor.merkle_root, "ab" * 32)
         self.assertEqual(anchor.anchor_chain, AuditAnchor.Chain.SOLANA)
-        mock_post.assert_called_once()
-        posted = mock_post.call_args[1]["json"]
+        # Session 24: per-event emission also calls requests.post (/anchor-event)
+        # for each AuditLog entry created. Filter to the batch /anchor call only.
+        anchor_calls = [
+            c for c in mock_post.call_args_list
+            if "/anchor-event" not in c[0][0]
+        ]
+        self.assertEqual(len(anchor_calls), 1)
+        posted = anchor_calls[0][1]["json"]
         self.assertEqual(len(posted["entries"]), 3)
-        self.assertIn("/anchor", mock_post.call_args[0][0])
+        self.assertIn("/anchor", anchor_calls[0][0][0])
 
     @patch("core.services.anchor.requests.post")
     def test_sidecar_failure_raises_anchor_error(self, mock_post):
@@ -4712,3 +4718,292 @@ class AuditChainTest(TestCase):
         call_command("backfill_audit_chain", "--verify-after", stdout=out)
         output = out.getvalue()
         self.assertIn("updated", output)
+
+
+class SolanaEventTest(TestCase):
+    """Tests for per-event Solana emission (Session 24)."""
+
+    def _make_vault(self):
+        user = User.objects.create_user(username=f"u{uuid.uuid4().hex[:8]}", password="x")
+        vault = Vault.objects.create(
+            owner=user,
+            vault_type=Vault.VaultType.SOLO,
+            trigger_state=Vault.TriggerState.LIVE,
+        )
+        return vault, user
+
+    def _make_audit_log(self, vault, actor=None):
+        return AuditLog.objects.create(
+            vault=vault,
+            actor=actor,
+            action=AuditLog.Action.VAULT_CREATED,
+            metadata={},
+        )
+
+    # --- Mock mode (no sidecar) ---
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_01_creating_audit_log_creates_solana_event(self):
+        """Creating an AuditLog entry automatically creates a SolanaEvent via signal."""
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        before = SolanaEvent.objects.count()
+        self._make_audit_log(vault)
+        self.assertEqual(SolanaEvent.objects.count(), before + 1)
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_02_mock_signature_prefix(self):
+        """SolanaEvent.tx_signature starts with 'MOCK-EVENT-' in mock mode."""
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        self._make_audit_log(vault)
+        ev = SolanaEvent.objects.order_by("-emitted_at").first()
+        self.assertIsNotNone(ev)
+        self.assertTrue(ev.tx_signature.startswith("MOCK-EVENT-"))
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_03_mock_field_is_true(self):
+        """SolanaEvent.mock is True in mock mode."""
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        self._make_audit_log(vault)
+        ev = SolanaEvent.objects.order_by("-emitted_at").first()
+        self.assertTrue(ev.mock)
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_04_cluster_is_mock(self):
+        """SolanaEvent.cluster is 'mock' when no sidecar is configured."""
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        self._make_audit_log(vault)
+        ev = SolanaEvent.objects.order_by("-emitted_at").first()
+        self.assertEqual(ev.cluster, "mock")
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_05_vault_id_hash_is_sha256_of_vault_uuid(self):
+        """SolanaEvent.vault_id_hash is SHA-256(str(vault.id)) hex."""
+        import hashlib
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        self._make_audit_log(vault)
+        ev = SolanaEvent.objects.order_by("-emitted_at").first()
+        expected = hashlib.sha256(str(vault.id).encode("utf-8")).hexdigest()
+        self.assertEqual(ev.vault_id_hash, expected)
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_06_action_matches_audit_log_action(self):
+        """SolanaEvent.action matches the AuditLog action."""
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        ev = SolanaEvent.objects.get(audit_log=entry)
+        self.assertEqual(ev.action, entry.action)
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_07_chain_hash_matches_audit_log_chain_hash(self):
+        """SolanaEvent.chain_hash matches AuditLog.chain_hash."""
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        ev = SolanaEvent.objects.get(audit_log=entry)
+        self.assertEqual(ev.chain_hash, entry.chain_hash)
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_08_first_entry_has_sequence_number_1(self):
+        """SolanaEvent.sequence_number is 1 for the first entry in a vault."""
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        ev = SolanaEvent.objects.get(audit_log=entry)
+        self.assertEqual(ev.sequence_number, 1)
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_09_second_entry_has_sequence_number_2(self):
+        """SolanaEvent.sequence_number is 2 for the second entry in a vault."""
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        self._make_audit_log(vault)
+        entry2 = self._make_audit_log(vault)
+        ev2 = SolanaEvent.objects.get(audit_log=entry2)
+        self.assertEqual(ev2.sequence_number, 2)
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_10_two_vaults_both_have_sequence_number_1(self):
+        """Entries in different vaults both have sequence_number=1 (independent chains)."""
+        from core.models import SolanaEvent
+        vault1, _ = self._make_vault()
+        vault2, _ = self._make_vault()
+        e1 = self._make_audit_log(vault1)
+        e2 = self._make_audit_log(vault2)
+        ev1 = SolanaEvent.objects.get(audit_log=e1)
+        ev2 = SolanaEvent.objects.get(audit_log=e2)
+        self.assertEqual(ev1.sequence_number, 1)
+        self.assertEqual(ev2.sequence_number, 1)
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_11_vault_id_none_gets_sequence_1_and_nonempty_hash(self):
+        """AuditLog with vault_id=None gets sequence_number=1 and non-empty vault_id_hash."""
+        from core.models import SolanaEvent
+        user = User.objects.create_user(username=f"u{uuid.uuid4().hex[:8]}", password="x")
+        entry = AuditLog.objects.create(
+            vault=None,
+            actor=user,
+            action=AuditLog.Action.NOTAIRE_REGISTERED,
+            metadata={},
+        )
+        ev = SolanaEvent.objects.get(audit_log=entry)
+        self.assertEqual(ev.sequence_number, 1)
+        self.assertEqual(len(ev.vault_id_hash), 64)
+        self.assertNotEqual(ev.vault_id_hash, "")
+
+    # --- Sidecar mock (patched requests.post) ---
+
+    @override_settings(CHAIN_SIDECAR_URL="http://mock-sidecar:4000")
+    @patch("core.services.solana_events.requests.post")
+    def test_12_valid_sidecar_response_creates_event(self, mock_post):
+        """With a valid sidecar response, SolanaEvent is created with real sig."""
+        from core.models import SolanaEvent
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {
+            "tx_signature": "REAL-SIG-ABC123",
+            "slot": 12345,
+            "cluster": "devnet",
+            "mock": False,
+        }
+        mock_resp.raise_for_status.return_value = None
+        mock_post.return_value = mock_resp
+
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        ev = SolanaEvent.objects.get(audit_log=entry)
+        self.assertEqual(ev.tx_signature, "REAL-SIG-ABC123")
+        self.assertEqual(ev.slot, 12345)
+        self.assertFalse(ev.mock)
+
+    @override_settings(CHAIN_SIDECAR_URL="http://mock-sidecar:4000")
+    @patch("core.services.solana_events.requests.post")
+    def test_13_sidecar_503_swallowed_no_event(self, mock_post):
+        """Sidecar 503 is swallowed; no SolanaEvent created, no exception raised."""
+        from core.models import SolanaEvent
+        import requests as _requests
+        mock_resp = MagicMock()
+        mock_resp.raise_for_status.side_effect = _requests.exceptions.HTTPError("503")
+        mock_post.return_value = mock_resp
+
+        vault, _ = self._make_vault()
+        before = SolanaEvent.objects.count()
+        # Should not raise
+        self._make_audit_log(vault)
+        self.assertEqual(SolanaEvent.objects.count(), before)
+
+    @override_settings(CHAIN_SIDECAR_URL="http://mock-sidecar:4000")
+    @patch("core.services.solana_events.requests.post")
+    def test_14_missing_tx_signature_swallowed(self, mock_post):
+        """Sidecar response missing tx_signature key is swallowed; no SolanaEvent."""
+        from core.models import SolanaEvent
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {"slot": 1, "cluster": "devnet"}
+        mock_resp.raise_for_status.return_value = None
+        mock_post.return_value = mock_resp
+
+        vault, _ = self._make_vault()
+        before = SolanaEvent.objects.count()
+        self._make_audit_log(vault)
+        self.assertEqual(SolanaEvent.objects.count(), before)
+
+    @override_settings(CHAIN_SIDECAR_URL="http://mock-sidecar:4000")
+    @patch("core.services.solana_events.requests.post")
+    def test_15_connection_error_swallowed(self, mock_post):
+        """ConnectionError from requests.post is swallowed; no SolanaEvent."""
+        from core.models import SolanaEvent
+        import requests as _requests
+        mock_post.side_effect = _requests.exceptions.ConnectionError("refused")
+
+        vault, _ = self._make_vault()
+        before = SolanaEvent.objects.count()
+        self._make_audit_log(vault)
+        self.assertEqual(SolanaEvent.objects.count(), before)
+
+    # --- Signal behaviour ---
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_16_signal_fires_on_audit_log_creation(self):
+        """Signal fires on AuditLog creation (covered by tests 01-11)."""
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        before = SolanaEvent.objects.count()
+        self._make_audit_log(vault)
+        self.assertEqual(SolanaEvent.objects.count(), before + 1)
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_17_queryset_update_does_not_fire_signal(self):
+        """Direct queryset .update() does NOT trigger a new SolanaEvent."""
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        self._make_audit_log(vault)
+        before = SolanaEvent.objects.count()
+        # update() bypasses post_save signal
+        AuditLog.objects.filter(vault=vault).update(chain_hash="a" * 64)
+        self.assertEqual(SolanaEvent.objects.count(), before)
+
+    # --- Chain integrity integration ---
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_18_three_entries_valid_chain_and_three_events(self):
+        """
+        After 3 AuditLog entries, verify_audit_chain returns valid AND
+        3 SolanaEvent rows exist with sequential sequence_numbers 1, 2, 3.
+        """
+        from core.models import SolanaEvent
+        from core.services.audit_chain import verify_audit_chain
+        vault, _ = self._make_vault()
+        e1 = self._make_audit_log(vault)
+        e2 = self._make_audit_log(vault)
+        e3 = self._make_audit_log(vault)
+
+        result = verify_audit_chain(vault)
+        self.assertTrue(result["valid"])
+
+        events = list(
+            SolanaEvent.objects.filter(
+                audit_log__vault=vault
+            ).order_by("sequence_number")
+        )
+        self.assertEqual(len(events), 3)
+        self.assertEqual([ev.sequence_number for ev in events], [1, 2, 3])
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_19_solana_event_chain_hash_matches_audit_log(self):
+        """Each SolanaEvent.chain_hash matches the corresponding AuditLog.chain_hash."""
+        from core.models import SolanaEvent
+        vault, _ = self._make_vault()
+        e1 = self._make_audit_log(vault)
+        e2 = self._make_audit_log(vault)
+        e3 = self._make_audit_log(vault)
+
+        for entry in [e1, e2, e3]:
+            ev = SolanaEvent.objects.get(audit_log=entry)
+            self.assertEqual(ev.chain_hash, entry.chain_hash)
+
+    @override_settings(CHAIN_SIDECAR_URL=None)
+    def test_20_existing_audit_log_paths_unaffected(self):
+        """
+        Vault creation, shard, and beneficiary AuditLog paths still succeed.
+        Signal emission does not break existing creation paths.
+        """
+        from core.models import SolanaEvent
+        vault, user = self._make_vault()
+        before = SolanaEvent.objects.count()
+        # Simulate several different action types
+        for action in [
+            AuditLog.Action.VAULT_CREATED,
+            AuditLog.Action.SHARD_B_ESCROWED,
+            AuditLog.Action.BENEFICIARY_ADDED,
+        ]:
+            AuditLog.objects.create(
+                vault=vault,
+                actor=user,
+                action=action,
+                metadata={},
+            )
+        self.assertEqual(SolanaEvent.objects.count(), before + 3)

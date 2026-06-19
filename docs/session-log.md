@@ -1534,3 +1534,38 @@ entry skipping, backfill with mixed entries, management command.
 
 ### Foundation for Session 24
 chain_hash will be the event_hash payload in per-event Solana emission.
+
+## Session 24 — Solana per-event emission
+
+SolanaEvent model (migration 0020). OneToOneField to AuditLog. Fields:
+tx_signature, vault_id_hash (SHA-256 of vault UUID), action, chain_hash,
+sequence_number (1-indexed), slot, cluster, mock, emitted_at.
+
+POST /anchor-event on chain sidecar (services/chain/src/index.ts).
+Input validation: vault_id_hash (64 chars), action, chain_hash (64 chars),
+sequence_number (pos int), timestamp (pos int). Returns 400 on invalid input,
+503 if Solana unreachable, or the event result.
+
+anchorEvent() in services/chain/src/solana.ts. Memo content compact JSON:
+{ra, v, a, h, s, t} — ~200 bytes, well under 566-byte Solana memo limit.
+Keypair cached at module load — fixes code review finding #7 (solanaMode()
+previously called loadKeypair() / JSON.parse on every health check invocation).
+
+emit_solana_event() in api/core/services/solana_events.py. Swallows all
+exceptions — vault operations never fail due to Solana unavailability.
+_sequence_number() counts AuditLog entries for vault including current entry.
+
+AuditLog post_save signal in api/core/signals.py. Registered in
+CoreConfig.ready() (apps.py). INSTALLED_APPS changed from "core" to
+"core.apps.CoreConfig" in settings.py so ready() fires reliably.
+
+Mock mode: CHAIN_SIDECAR_URL unset → MOCK-EVENT-{uuid}, cluster="mock".
+Devnet: GwKctJhY7eR8Qx3tLtkz8Ukk3Kny2KMs5TcVqvy6BPk (2.19 SOL pre-funded).
+
+20 new tests in SolanaEventTest (377 total). Covers: signal fires on creation,
+mock fields, vault_id_hash correctness, sequence numbering (single vault, multi
+vault, vault=None), sidecar success/503/missing-key/ConnectionError (all
+swallowed), queryset.update() does not trigger signal, chain integrity after
+3 entries, chain_hash matching, regression across action types. Fixed existing
+test_sidecar_response_mapped to account for per-event calls alongside batch
+/anchor call.

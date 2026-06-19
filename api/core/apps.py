@@ -8,3 +8,4 @@ class CoreConfig(AppConfig):
     def ready(self) -> None:
         from core.flags import _bootstrap_provider
         _bootstrap_provider()
+        import core.signals  # noqa: F401

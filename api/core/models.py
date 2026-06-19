@@ -1081,6 +1081,91 @@ class AuditAnchor(models.Model):
 
 
 # ---------------------------------------------------------------------------
+# Session 24 — Per-event Solana emission
+# ---------------------------------------------------------------------------
+
+
+class SolanaEvent(models.Model):
+    """
+    Per-event Solana emission record (Session 24).
+
+    One SolanaEvent per AuditLog entry. Created immediately after
+    AuditLog.save() succeeds, via a Django post_save signal.
+
+    Stores the Solana transaction signature so RA can look up the on-chain
+    event for any AuditLog entry. Also stores the emitted payload hash for
+    independent verification.
+
+    audit_log is OneToOneField — one emission per entry. If emission fails,
+    the SolanaEvent row is not created (the AuditLog entry still exists).
+    Emission failure is logged but never raises to the caller — the vault
+    operation succeeds regardless of Solana availability.
+
+    mock field: True when CHAIN_SIDECAR_URL is unset or sidecar is
+    unreachable. Signature is MOCK-EVENT-{uuid} in that case.
+    """
+
+    audit_log = models.OneToOneField(
+        AuditLog,
+        on_delete=models.CASCADE,
+        related_name="solana_event",
+    )
+    tx_signature = models.CharField(
+        max_length=128,
+        help_text=(
+            "Solana transaction signature. "
+            "MOCK-EVENT-{uuid} in mock mode."
+        ),
+    )
+    vault_id_hash = models.CharField(
+        max_length=64,
+        help_text="SHA-256(vault_id) hex. One-way hash.",
+    )
+    action = models.CharField(max_length=50)
+    chain_hash = models.CharField(
+        max_length=64,
+        help_text="AuditLog.chain_hash at emission time.",
+    )
+    sequence_number = models.PositiveIntegerField(
+        help_text=(
+            "Position of this entry in the vault's "
+            "AuditLog chain (1-indexed)."
+        ),
+    )
+    slot = models.PositiveBigIntegerField(
+        null=True,
+        blank=True,
+        help_text="Solana slot at confirmation. Null in mock mode.",
+    )
+    cluster = models.CharField(
+        max_length=32,
+        default="devnet",
+        help_text="Solana cluster: devnet, mainnet-beta, mock.",
+    )
+    mock = models.BooleanField(
+        default=False,
+        help_text="True when emitted in mock mode (no real tx).",
+    )
+    emitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Solana Event"
+        verbose_name_plural = "Solana Events"
+        ordering = ["-emitted_at"]
+        indexes = [
+            models.Index(fields=["vault_id_hash"]),
+            models.Index(fields=["chain_hash"]),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"SolanaEvent {self.action} "
+            f"sig={self.tx_signature[:12]}… "
+            f"({'mock' if self.mock else self.cluster})"
+        )
+
+
+# ---------------------------------------------------------------------------
 # Session 5 — MJPM Measure (B2B billing trigger)
 # ---------------------------------------------------------------------------
 
