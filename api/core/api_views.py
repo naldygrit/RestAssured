@@ -8,6 +8,8 @@ import stripe
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.mail import send_mail
 from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
@@ -21,26 +23,34 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.flags import FLAGS, get_flag
-from core.models import AuditLog, ClosureLetter, DeathDeclaration, Document, MJPMMeasure, MJPMOrganisation, NotairePartner, ShareEscrow, Vault, VaultOwnership
+from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration, Document, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, Vault, VaultOwnership
 from core.services.arweave import upload_document as _arweave_upload
 from core.permissions import IsFamilyUser, IsActiveNotaire, IsActiveMJPM, IsMJPMPractitioner, IsNotaire
 from core.serializers import (
     BeneficiaryCreateSerializer,
     BeneficiaryDetailSerializer,
+    ClientInviteCreateSerializer,
+    ClientInviteListSerializer,
     ClosureLetterCreateSerializer,
     ClosureLetterDetailSerializer,
     CustomTokenObtainPairSerializer,
     DeathDeclarationCreateSerializer,
     DeathDeclarationDetailSerializer,
+    MaintenanceCheckoutSerializer,
     MeSerializer,
     MJPMDashboardMeasureSerializer,
     MJPMRegisterSerializer,
     NotaireDashboardVaultSerializer,
+    NotaireDirectorySerializer,
     NotaireRegisterSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
+    RecoveryCaseCreateSerializer,
+    RecoveryCaseDetailSerializer,
+    RecoveryFeeCreateSerializer,
     RegisterSerializer,
     ShardCustodySerializer,
+    VaultCheckoutSerializer,
     VaultCreateSerializer,
 )
 
@@ -711,6 +721,9 @@ class StripeWebhookView(APIView):
         except stripe.error.SignatureVerificationError:
             return Response({"detail": "Invalid signature."}, status=status.HTTP_400_BAD_REQUEST)
 
+        if event["type"] == "checkout.session.completed":
+            return _route_checkout_completed(event, request)
+
         if event["type"] != "account.updated":
             return Response(status=status.HTTP_200_OK)
 
@@ -1246,7 +1259,7 @@ class DeathDeclarationView(APIView):
           Rate-limited: 3/hour (DeathDeclarationThrottle).
           Idempotent: returns 409 if declaration already exists for this vault.
           Transitions Vault.trigger_state:
-            Solo / Gardien:  LIVE → FULLY_TRIGGERED
+            Solo / Proche / MJPM:  LIVE → FULLY_TRIGGERED
             À deux 1st death: LIVE → HALF_TRIGGERED
             À deux 2nd death: HALF_TRIGGERED → FULLY_TRIGGERED
 
@@ -1313,7 +1326,7 @@ class DeathDeclarationView(APIView):
                     vault.trigger_state = Vault.TriggerState.FULLY_TRIGGERED
                 # Already FULLY_TRIGGERED or CLOSED: no transition
             else:
-                # Solo, Gardien, and any other type: skip HALF_TRIGGERED
+                # Solo, Proche, MJPM, and any other type: skip HALF_TRIGGERED
                 if vault.trigger_state == Vault.TriggerState.LIVE:
                     vault.trigger_state = Vault.TriggerState.FULLY_TRIGGERED
 
@@ -1507,3 +1520,759 @@ class DocumentArchiveView(APIView):
             {"tx_id": tx_id, "gateway_url": gateway_url, "content_hash": content_hash},
             status=status.HTTP_201_CREATED,
         )
+
+
+# ---------------------------------------------------------------------------
+# Session 18 — Recovery Case + Fee (internal helpers)
+# ---------------------------------------------------------------------------
+
+
+def _route_checkout_completed(event: dict, request: Request) -> Response:
+    """
+    Routes checkout.session.completed to the correct handler based on metadata.
+
+    Routing order (branched on metadata keys):
+      1. recovery_case_id present → recovery fee payment
+      2. vault_type present       → vault purchase (Session 19)
+      3. subscription_type=maintenance → maintenance sub (Session 19)
+      4. no match                 → silently return 200
+
+    Do NOT include recovery_case_id in vault/maintenance checkout metadata.
+    """
+    metadata = event.get("data", {}).get("object", {}).get("metadata", {})
+    if metadata.get("recovery_case_id"):
+        return _handle_recovery_fee_webhook(event, request)
+    if metadata.get("vault_type"):
+        return _handle_vault_purchase_webhook(event, request)
+    if metadata.get("subscription_type") == "maintenance":
+        return _handle_maintenance_webhook(event, request)
+    return Response(status=status.HTTP_200_OK)
+
+
+def _handle_vault_purchase_webhook(event: dict, request: Request) -> Response:
+    """
+    Handle checkout.session.completed where metadata contains vault_type.
+    Creates Vault, VaultOwnership, and AuditLog records for the purchaser.
+    """
+    session_obj = event.get("data", {}).get("object", {})
+    metadata = session_obj.get("metadata", {})
+    vault_type = metadata.get("vault_type", "")
+    user_id = metadata.get("user_id", "")
+    plenitude = metadata.get("plenitude", "false").lower() == "true"
+    notaire_id = metadata.get("notaire_id", "")
+
+    User = get_user_model()
+    try:
+        user = User.objects.get(id=user_id)
+    except (User.DoesNotExist, ValueError):
+        return Response(status=status.HTTP_200_OK)
+
+    if vault_type not in [Vault.VaultType.SOLO, Vault.VaultType.A_DEUX, Vault.VaultType.PROCHE]:
+        return Response(status=status.HTTP_200_OK)
+
+    notaire = None
+    if notaire_id:
+        try:
+            notaire = NotairePartner.objects.get(id=notaire_id, is_active_partner=True)
+        except (NotairePartner.DoesNotExist, ValueError):
+            pass
+
+    plenitude_purchased = plenitude or vault_type == Vault.VaultType.PROCHE
+
+    with transaction.atomic():
+        vault = Vault.objects.create(
+            owner=user,
+            vault_type=vault_type,
+            notaire=notaire,
+            plenitude_chosen=plenitude_purchased,
+            plenitude_purchased=plenitude_purchased,
+        )
+        VaultOwnership.objects.create(
+            vault=vault,
+            user=user,
+            role=VaultOwnership.Role.PRIMARY_OWNER,
+            granted_by=user,
+        )
+        AuditLog.objects.create(
+            vault=vault,
+            actor=user,
+            action=AuditLog.Action.VAULT_CREATED,
+            metadata={"vault_type": vault_type, "via_stripe_checkout": True},
+            ip_address=_get_client_ip(request),
+        )
+        if notaire is not None:
+            AuditLog.objects.create(
+                vault=vault,
+                actor=user,
+                action=AuditLog.Action.NOTAIRE_ASSIGNED,
+                metadata={"notaire_id": str(notaire.id), "etude_name": notaire.etude_name},
+                ip_address=_get_client_ip(request),
+            )
+
+    return Response(status=status.HTTP_200_OK)
+
+
+def _handle_maintenance_webhook(event: dict, request: Request) -> Response:
+    """
+    Handle checkout.session.completed where metadata contains subscription_type=maintenance.
+    Creates or updates a MaintenanceSubscription for the vault.
+    """
+    session_obj = event.get("data", {}).get("object", {})
+    metadata = session_obj.get("metadata", {})
+    vault_id = metadata.get("vault_id", "")
+    stripe_subscription_id = session_obj.get("subscription", "")
+    stripe_session_id = session_obj.get("id", "")
+
+    try:
+        vault = Vault.objects.get(id=vault_id)
+    except (Vault.DoesNotExist, ValueError):
+        return Response(status=status.HTTP_200_OK)
+
+    with transaction.atomic():
+        MaintenanceSubscription.objects.update_or_create(
+            vault=vault,
+            defaults={
+                "status": MaintenanceSubscription.Status.ACTIVE,
+                "stripe_subscription_id": stripe_subscription_id or "",
+                "amount_cents": 6900,
+            },
+        )
+        AuditLog.objects.create(
+            vault=vault,
+            actor=None,
+            action=AuditLog.Action.MAINTENANCE_SUBSCRIPTION_CREATED,
+            metadata={"vault_id": str(vault.id), "stripe_session_id": stripe_session_id},
+            ip_address=_get_client_ip(request),
+        )
+
+    return Response(status=status.HTTP_200_OK)
+
+
+def _handle_recovery_fee_webhook(event: dict, request: Request) -> Response:
+    """
+    Handle checkout.session.completed where metadata contains recovery_case_id.
+    Sets RecoveryFee.paid = True, transitions RecoveryCase → PAID, creates audit logs.
+    This is the sole shard C release unlock — not subscription status. See PRODUCT.md.
+    """
+    session_obj = event.get("data", {}).get("object", {})
+    metadata = session_obj.get("metadata", {})
+    recovery_case_id = metadata.get("recovery_case_id")
+
+    if not recovery_case_id:
+        return Response(status=status.HTTP_200_OK)
+
+    try:
+        rc = RecoveryCase.objects.select_related("vault").get(id=recovery_case_id)
+    except RecoveryCase.DoesNotExist:
+        return Response(status=status.HTTP_200_OK)
+
+    try:
+        rf = rc.recovery_fee
+    except RecoveryFee.DoesNotExist:
+        return Response(status=status.HTTP_200_OK)
+
+    if rf.paid:
+        return Response(status=status.HTTP_200_OK)
+
+    payment_intent_id = session_obj.get("payment_intent", "")
+
+    with transaction.atomic():
+        rf.paid = True
+        rf.paid_at = timezone.now()
+        if payment_intent_id:
+            rf.stripe_payment_intent_id = payment_intent_id
+        rf.save(update_fields=["paid", "paid_at", "stripe_payment_intent_id", "updated_at"])
+
+        rc.status = RecoveryCase.Status.PAID
+        rc.save(update_fields=["status", "updated_at"])
+
+        AuditLog.objects.create(
+            vault=rc.vault,
+            actor=None,
+            action=AuditLog.Action.RECOVERY_FEE_PAID,
+            metadata={
+                "recovery_case_id": str(rc.id),
+                "fee_amount": str(rf.fee_amount),
+                "stripe_payment_intent_id": payment_intent_id,
+            },
+            ip_address=_get_client_ip(request),
+        )
+        AuditLog.objects.create(
+            vault=rc.vault,
+            actor=None,
+            action=AuditLog.Action.SHARD_RELEASE_UNLOCKED,
+            metadata={"recovery_case_id": str(rc.id)},
+            ip_address=_get_client_ip(request),
+        )
+
+    return Response(status=status.HTTP_200_OK)
+
+
+# ---------------------------------------------------------------------------
+# Session 18 — Recovery Case endpoints (notaire only)
+# ---------------------------------------------------------------------------
+
+
+class RecoveryCaseView(APIView):
+    """
+    GET  /api/v1/notaires/vaults/{vault_id}/recovery/
+         Returns current RecoveryCase + RecoveryFee (if exists).
+         404 if no RecoveryCase exists.
+
+    POST /api/v1/notaires/vaults/{vault_id}/recovery/
+         Opens a RecoveryCase. Status = OPEN.
+         Does NOT check subscription or billing status — see PRODUCT.md.
+         409 if RecoveryCase already exists.
+
+    Security: IsActiveNotaire. 404 (never 403) for cross-notaire access.
+    """
+
+    permission_classes = [IsActiveNotaire]
+
+    def get(self, request: Request, vault_id) -> Response:
+        vault = _get_death_notaire_vault(request, vault_id)
+        try:
+            rc = vault.recovery_case
+        except RecoveryCase.DoesNotExist:
+            return Response(
+                {"detail": "Aucun dossier de récupération pour ce coffre."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(RecoveryCaseDetailSerializer(rc).data)
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = _get_death_notaire_vault(request, vault_id)
+
+        try:
+            existing = vault.recovery_case
+            return Response(
+                {
+                    "code": "RECOVERY_CASE_ALREADY_EXISTS",
+                    "detail": "Un dossier de récupération existe déjà pour ce coffre.",
+                    "recovery_case": RecoveryCaseDetailSerializer(existing).data,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        except RecoveryCase.DoesNotExist:
+            pass
+
+        serializer = RecoveryCaseCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        with transaction.atomic():
+            rc = RecoveryCase.objects.create(
+                vault=vault,
+                initiated_by=request.user,
+                status=RecoveryCase.Status.OPEN,
+                death_verified_at=serializer.validated_data.get("death_verified_at"),
+            )
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.RECOVERY_CASE_OPENED,
+                metadata={
+                    "recovery_case_id": str(rc.id),
+                    "death_verified_at": str(rc.death_verified_at) if rc.death_verified_at else None,
+                },
+                ip_address=_get_client_ip(request),
+            )
+
+        return Response(RecoveryCaseDetailSerializer(rc).data, status=status.HTTP_201_CREATED)
+
+
+class RecoveryCaseApproveView(APIView):
+    """
+    POST /api/v1/notaires/vaults/{vault_id}/recovery/approve/
+
+    Transitions RecoveryCase: AWAITING_DOCS → APPROVED.
+    Sets approved_at, approved_by. Creates RECOVERY_CASE_STATUS_CHANGED audit log.
+    400 if status is not AWAITING_DOCS.
+
+    Security: IsActiveNotaire. 404 (never 403) for cross-notaire access.
+    """
+
+    permission_classes = [IsActiveNotaire]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = _get_death_notaire_vault(request, vault_id)
+
+        try:
+            rc = vault.recovery_case
+        except RecoveryCase.DoesNotExist:
+            raise Http404
+
+        if rc.status != RecoveryCase.Status.AWAITING_DOCS:
+            return Response(
+                {
+                    "code": "INVALID_STATUS_TRANSITION",
+                    "detail": "Seul un dossier en statut AWAITING_DOCS peut être approuvé.",
+                    "current_status": rc.status,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        prev_status = rc.status
+        with transaction.atomic():
+            rc.status = RecoveryCase.Status.APPROVED
+            rc.approved_at = timezone.now()
+            rc.approved_by = request.user
+            rc.save(update_fields=["status", "approved_at", "approved_by", "updated_at"])
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.RECOVERY_CASE_STATUS_CHANGED,
+                metadata={
+                    "recovery_case_id": str(rc.id),
+                    "from": prev_status,
+                    "to": rc.status,
+                },
+                ip_address=_get_client_ip(request),
+            )
+
+        return Response(RecoveryCaseDetailSerializer(rc).data)
+
+
+class RecoveryFeeView(APIView):
+    """
+    POST /api/v1/notaires/vaults/{vault_id}/recovery/fee/
+
+    Creates RecoveryFee and initiates Stripe Checkout session (mode=payment).
+    Computes fee: 1.5% of estate_value, floor €300, cap €5,000.
+    Requires RecoveryCase.status = APPROVED.
+    409 if RecoveryFee already exists.
+
+    Security: IsActiveNotaire. 404 (never 403) for cross-notaire access.
+    """
+
+    permission_classes = [IsActiveNotaire]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = _get_death_notaire_vault(request, vault_id)
+
+        try:
+            rc = vault.recovery_case
+        except RecoveryCase.DoesNotExist:
+            raise Http404
+
+        if rc.status != RecoveryCase.Status.APPROVED:
+            return Response(
+                {
+                    "code": "RECOVERY_CASE_NOT_APPROVED",
+                    "detail": "Le dossier doit être en statut APPROVED avant de créer les frais.",
+                    "current_status": rc.status,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if hasattr(rc, "recovery_fee"):
+            try:
+                existing_fee = rc.recovery_fee
+                return Response(
+                    {
+                        "code": "RECOVERY_FEE_ALREADY_EXISTS",
+                        "detail": "Les frais de récupération ont déjà été créés pour ce dossier.",
+                        "fee_amount": str(existing_fee.fee_amount),
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
+            except RecoveryFee.DoesNotExist:
+                pass
+
+        serializer = RecoveryFeeCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        estate_value = serializer.validated_data["estate_value"]
+        fee_amount = RecoveryFee.compute_fee(estate_value)
+        fee_cents = int(fee_amount * 100)
+
+        stripe.api_key = _stripe_secret_key()
+        app_url = getattr(settings, "APP_URL", "http://localhost:3001")
+        checkout_session = stripe.checkout.Session.create(
+            mode="payment",
+            line_items=[
+                {
+                    "price_data": {
+                        "currency": "eur",
+                        "unit_amount": fee_cents,
+                        "product_data": {
+                            "name": "Frais de récupération RestAssured",
+                            "description": f"1,5 % de la succession (plancher €300 / plafond €5 000)",
+                        },
+                    },
+                    "quantity": 1,
+                }
+            ],
+            metadata={
+                "recovery_case_id": str(rc.id),
+                "vault_id": str(vault.id),
+            },
+            success_url=f"{app_url}/coffre/recovery/success?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{app_url}/coffre/recovery/cancel",
+        )
+
+        with transaction.atomic():
+            rf = RecoveryFee.objects.create(
+                recovery_case=rc,
+                estate_value=estate_value,
+                fee_amount=fee_amount,
+                stripe_checkout_session_id=checkout_session["id"],
+                paid=False,
+            )
+            rc.status = RecoveryCase.Status.PAYMENT_PENDING
+            rc.save(update_fields=["status", "updated_at"])
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.RECOVERY_FEE_PAYMENT_INITIATED,
+                metadata={
+                    "recovery_case_id": str(rc.id),
+                    "fee_amount": str(fee_amount),
+                    "estate_value": str(estate_value),
+                    "stripe_checkout_session_id": checkout_session["id"],
+                },
+                ip_address=_get_client_ip(request),
+            )
+
+        return Response(
+            {
+                "checkout_url": checkout_session["url"],
+                "fee_amount": str(rf.fee_amount),
+                "estate_value": str(rf.estate_value),
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Notaire directory
+# ---------------------------------------------------------------------------
+
+from rest_framework.pagination import PageNumberPagination  # noqa: E402
+
+
+class NotaireDirectoryPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+
+
+class NotaireDirectoryView(APIView):
+    """
+    GET /api/v1/notaires/directory/
+
+    Returns paginated list of active NotairePartner records.
+    Family users only — NOTAIRE and MJPM roles are blocked (403).
+    Supports ?city=Lyon filter (case-insensitive contains).
+    No private fields (no stripe_connect_account_id, siret, user email).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        profile = getattr(request.user, "profile", None)
+        if profile and profile.role in ("notaire", "mjpm_practitioner"):
+            return Response(
+                {"detail": "Accès réservé aux utilisateurs famille."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        qs = NotairePartner.objects.filter(is_active_partner=True).order_by("city", "display_name")
+
+        city = request.query_params.get("city", "").strip()
+        if city:
+            qs = qs.filter(city__icontains=city)
+
+        paginator = NotaireDirectoryPagination()
+        page = paginator.paginate_queryset(qs, request)
+        serializer = NotaireDirectorySerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Client invite (notaire → family user)
+# ---------------------------------------------------------------------------
+
+
+class ClientInviteView(APIView):
+    """
+    POST /api/v1/notaires/clients/invite/
+
+    Notaire sends an invitation email to a prospective client.
+    Permission: IsActiveNotaire
+    409 if UserProfile already exists for this email.
+    409 if pending invite from this notaire already exists.
+    """
+
+    permission_classes = [IsActiveNotaire]
+
+    def post(self, request: Request) -> Response:
+        serializer = ClientInviteCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"]
+        first_name = serializer.validated_data["first_name"]
+        last_name = serializer.validated_data["last_name"]
+
+        User = get_user_model()
+        if User.objects.filter(email=email).exists():
+            return Response(
+                {"code": "USER_ALREADY_EXISTS", "detail": "Un compte existe déjà pour cet email."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        notaire: NotairePartner = request.user.notaire_profile
+        if ClientInvite.objects.filter(notaire=notaire, email=email, accepted=False).exists():
+            return Response(
+                {"code": "INVITE_ALREADY_PENDING", "detail": "Une invitation est déjà en attente."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        invite = ClientInvite.objects.create(
+            notaire=notaire,
+            email=email,
+            first_name=first_name,
+            last_name=last_name,
+        )
+
+        frontend_url = getattr(settings, "FRONTEND_URL", "https://app.restassured.fr")
+        accept_url = f"{frontend_url}/invites/{invite.token}/accept"
+        send_mail(
+            subject="Votre notaire vous invite sur RestAssured",
+            message=(
+                f"Bonjour {first_name},\n\n"
+                f"Votre notaire {notaire.etude_name} vous invite à créer votre coffre RestAssured.\n\n"
+                f"Cliquez ici pour accepter l'invitation :\n{accept_url}\n\n"
+                f"Ce lien expire dans 30 jours."
+            ),
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@restassured.fr"),
+            recipient_list=[email],
+            fail_silently=True,
+        )
+
+        return Response(
+            {
+                "invite_id": str(invite.id),
+                "email": invite.email,
+                "expires_at": invite.expires_at.isoformat(),
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ClientInviteListView(APIView):
+    """
+    GET /api/v1/notaires/clients/invites/
+
+    Returns all ClientInvite records for the authenticated notaire.
+    Permission: IsActiveNotaire
+    """
+
+    permission_classes = [IsActiveNotaire]
+
+    def get(self, request: Request) -> Response:
+        notaire: NotairePartner = request.user.notaire_profile
+        invites = notaire.client_invites.order_by("-created_at")
+        return Response(ClientInviteListSerializer(invites, many=True).data)
+
+
+class ClientInviteAcceptView(APIView):
+    """
+    POST /api/v1/invites/{token}/accept/
+
+    Public endpoint — the token IS the credential.
+    404 if token not found.
+    410 if expired or already accepted.
+    Creates User + UserProfile(role=FAMILY_USER) if no account exists.
+    Marks invite accepted.
+    Creates AuditLog NOTAIRE_CLIENT_INVITED (vault=None).
+    """
+
+    permission_classes = []
+    authentication_classes = []
+
+    def post(self, request: Request, token: str) -> Response:
+        try:
+            invite = ClientInvite.objects.select_related("notaire").get(token=token)
+        except ClientInvite.DoesNotExist:
+            raise Http404
+
+        if invite.accepted or invite.is_expired():
+            return Response(
+                {"detail": "Cette invitation a expiré ou a déjà été utilisée."},
+                status=status.HTTP_410_GONE,
+            )
+
+        User = get_user_model()
+        user_created = False
+
+        with transaction.atomic():
+            if not User.objects.filter(email=invite.email).exists():
+                user = User.objects.create_user(
+                    username=invite.email,
+                    email=invite.email,
+                    first_name=invite.first_name,
+                    last_name=invite.last_name,
+                )
+                from core.models import UserProfile  # noqa: PLC0415
+                UserProfile.objects.create(
+                    user=user,
+                    role="family_user",
+                    email_verified=False,
+                )
+                user_created = True
+
+            invite.accepted = True
+            invite.accepted_at = timezone.now()
+            invite.save(update_fields=["accepted", "accepted_at"])
+
+            AuditLog.objects.create(
+                vault=None,
+                actor=None,
+                action=AuditLog.Action.NOTAIRE_CLIENT_INVITED,
+                metadata={
+                    "notaire_id": str(invite.notaire.id),
+                    "invite_email": invite.email,
+                    "user_created": user_created,
+                },
+                ip_address=_get_client_ip(request),
+            )
+
+        return Response({"user_created": user_created, "email": invite.email})
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Stripe vault checkout
+# ---------------------------------------------------------------------------
+
+# Vault prices in cents (one-time)
+_VAULT_PRICES: dict[str, int] = {
+    "solo": 17900,
+    "a_deux": 29900,
+    "proche": 34900,
+}
+_PLENITUDE_PRICE_CENTS = 10000  # €100
+
+
+class VaultCheckoutView(APIView):
+    """
+    POST /api/v1/vaults/checkout/
+
+    Creates a Stripe Checkout session (mode=payment) for vault purchase.
+    Family users only.
+    Does NOT include recovery_case_id in metadata — avoids triggering the
+    recovery fee webhook branch.
+
+    # TODO: Stripe Connect transfer after CSN clearance
+    """
+
+    permission_classes = [IsAuthenticated, IsFamilyUser]
+
+    def post(self, request: Request) -> Response:
+        serializer = VaultCheckoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        vault_type = serializer.validated_data["vault_type"]
+        plenitude = serializer.validated_data["plenitude"]
+        notaire: NotairePartner | None = serializer.validated_data.get("notaire_id")
+
+        # PROCHE always includes Plénitude
+        if vault_type == Vault.VaultType.PROCHE:
+            plenitude = True
+
+        base_cents = _VAULT_PRICES[vault_type]
+        line_items = [
+            {
+                "price_data": {
+                    "currency": "eur",
+                    "unit_amount": base_cents,
+                    "product_data": {"name": f"RestAssured — Coffre {vault_type.upper()}"},
+                },
+                "quantity": 1,
+            }
+        ]
+
+        if plenitude:
+            line_items.append({
+                "price_data": {
+                    "currency": "eur",
+                    "unit_amount": _PLENITUDE_PRICE_CENTS,
+                    "product_data": {
+                        "name": "Plénitude — honoraires notaire",
+                        "description": "Service notarial de désignation et dépôt de Shard C",
+                    },
+                },
+                "quantity": 1,
+            })
+            # TODO: Stripe Connect transfer after CSN clearance (deontologie notariale)
+
+        frontend_url = getattr(settings, "FRONTEND_URL", "https://app.restassured.fr")
+        stripe.api_key = _stripe_secret_key()
+        checkout_session = stripe.checkout.Session.create(
+            mode="payment",
+            line_items=line_items,
+            metadata={
+                "vault_type": vault_type,
+                "user_id": str(request.user.id),
+                "plenitude": str(plenitude).lower(),
+                "notaire_id": str(notaire.id) if notaire else "",
+            },
+            success_url=f"{frontend_url}/vault/success?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{frontend_url}/vault/checkout",
+        )
+
+        return Response({"checkout_url": checkout_session["url"]})
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Maintenance subscription checkout
+# ---------------------------------------------------------------------------
+
+
+class MaintenanceCheckoutView(APIView):
+    """
+    POST /api/v1/vaults/{vault_id}/maintenance/checkout/
+
+    Creates a Stripe Checkout session (mode=subscription) for the annual
+    Maintenance du coffre at €69/year.
+    Permission: IsAuthenticated + vault owner only.
+    400 if vault already has an ACTIVE MaintenanceSubscription.
+    Does NOT include recovery_case_id in metadata.
+    """
+
+    permission_classes = [IsAuthenticated, IsFamilyUser]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = get_owned_vault(request, vault_id)
+
+        try:
+            existing = vault.maintenance_subscription
+            if existing.status == MaintenanceSubscription.Status.ACTIVE:
+                return Response(
+                    {"detail": "Ce coffre a déjà un abonnement de maintenance actif."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        except MaintenanceSubscription.DoesNotExist:
+            pass
+
+        frontend_url = getattr(settings, "FRONTEND_URL", "https://app.restassured.fr")
+        stripe.api_key = _stripe_secret_key()
+        checkout_session = stripe.checkout.Session.create(
+            mode="subscription",
+            line_items=[
+                {
+                    "price_data": {
+                        "currency": "eur",
+                        "unit_amount": 6900,
+                        "recurring": {"interval": "year"},
+                        "product_data": {"name": "Maintenance du coffre RestAssured (€69/an)"},
+                    },
+                    "quantity": 1,
+                }
+            ],
+            metadata={
+                "vault_id": str(vault.id),
+                "subscription_type": "maintenance",
+            },
+            success_url=f"{frontend_url}/vault/success?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{frontend_url}/vault/checkout",
+        )
+
+        return Response({"checkout_url": checkout_session["url"]})

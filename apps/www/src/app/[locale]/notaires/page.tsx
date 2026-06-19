@@ -74,7 +74,6 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
           <div className="mt-10 rounded-sm border px-5 py-3"
             style={{ borderColor: "rgba(196,160,80,0.2)", background: "#ffffff" }}>
             <span className="text-sm font-semibold text-ra-forest">{t("dashboardLabel")}</span>
-            <span className="ml-2 text-xs text-slate-500">{t("dashboardNote")}</span>
           </div>
         </div>
       </section>

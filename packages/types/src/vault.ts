@@ -1,15 +1,13 @@
 /**
  * Consumer vault types — values match Django Vault.VaultType choices exactly.
- * VaultOwnership join table (1-N owners) is the critical schema decision:
- * Solo is a special case of multi-owner, NOT a separate architecture.
- * FAMILY is deprecated (merged into SOLO). Do not use in new code.
- * See SPEC.md §3.7 forward-compatibility audit and §5 vault types.
+ * Session 15: renamed gardien_family → proche, gardien_mjpm → mjpm, removed famille.
+ * See SPEC.md §3.7 and session 15 schema reconciliation.
  */
 export enum VaultType {
   SOLO = "solo",
-  JOINT = "a_deux",       // Django: a_deux
-  FAMILY = "famille",     // Deprecated. Django: famille
-  GUARDIAN = "gardien_family", // Django: gardien_family (family guardian / protection)
+  JOINT = "a_deux",   // Django: a_deux
+  PROCHE = "proche",  // Django: proche — informal family caregiving, notaire-assessed
+  MJPM = "mjpm",      // Django: mjpm — judicial mandate, professional guardian
 }
 
 /** Condition types for ConditionalPermission — values match Django choices exactly. */
@@ -27,12 +25,12 @@ export enum ConditionType {
 export const CONDITION_DEFAULTS = {
   [VaultType.SOLO]: ConditionType.IMMEDIATE,
   [VaultType.JOINT]: ConditionType.AFTER_SECOND_DEATH,
-  [VaultType.GUARDIAN]: ConditionType.ON_INCAPACITY,
+  [VaultType.PROCHE]: ConditionType.ON_INCAPACITY,
 } as const;
 
 /**
  * Vault lifecycle state machine (SPEC §3.7 forward-compat).
- * Solo skips HALF_TRIGGERED. Joint requires it for Sequential Release.
+ * Solo / Proche / MJPM skip HALF_TRIGGERED. Joint requires it for Sequential Release.
  */
 export enum VaultTriggerState {
   LIVE = "live",
@@ -43,22 +41,31 @@ export enum VaultTriggerState {
 
 /**
  * Per-owner role within a vault (VaultOwnership.role column).
- * MANDATAIRE carries an additional mandate_type field (Session 5 model).
+ * GUARDIAN carries an additional mandate_type field (Session 5 model).
  */
 export enum VaultRole {
   PRIMARY_OWNER = "primary_owner",
   JOINT_OWNER = "joint_owner",
-  COLLABORATOR = "collaborator", // Family Vault — read access, no representation
-  MANDATAIRE = "mandataire", // Guardian Vault — represents the ward
-  WARD = "ward", // Guardian Vault — protected person
+  COLLABORATOR = "collaborator",
+  GUARDIAN = "guardian",
+  PROTECTED = "protected_person",
 }
 
-/** Guardian Vault mandate types (SPEC §5 Guardian Vault section). */
+/** Mandate types for MJPM vaults — values match Django MJPMMeasure.MandateType exactly. */
 export enum MandateType {
   HABILITATION_FAMILIALE = "habilitation_familiale",
   TUTELLE = "tutelle",
   CURATELLE = "curatelle",
-  MPF = "mpf", // Mandat de protection future
-  MJPM = "mjpm", // Mandataire judiciaire à la protection des majeurs
-  SAUVEGARDE_DE_JUSTICE = "sauvegarde_de_justice",
+  MPF = "mpf",
+  MJPM_PROFESSIONAL = "mjpm_professional",
+  SAUVEGARDE = "sauvegarde",
+}
+
+/** Canal — how the vault entered the system (Django Vault.Canal). */
+export enum Canal {
+  A_SELF = "a_self",
+  A_PLENITUDE = "a_plenitude",
+  PROCHE = "proche",
+  DIRECT = "direct",
+  MJPM = "mjpm",
 }

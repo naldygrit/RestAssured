@@ -19,7 +19,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "zod/v4/core": ["./node_modules/zod/v4/core"]
     }
   },
   "include": [

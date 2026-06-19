@@ -13,6 +13,11 @@ const PUBLIC_PATHS = [
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // API paths bypass i18n entirely — fall through to rewrites config.
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.next();
+  }
+
   // Let public paths through without auth check
   if (PUBLIC_PATHS.some((re) => re.test(pathname))) {
     return intlMiddleware(request);

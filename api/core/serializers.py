@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import os
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -10,14 +11,37 @@ from django.db import transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from core.models import AuditLog, Beneficiary, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, MJPMMeasure, MJPMOrganisation, NotairePartner, ShareEscrow, UserProfile, Vault, VaultOwnership
+from core.models import AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     """
-    Extends the default JWT payload with role + email claims so the frontend
-    can make routing decisions without a separate /me/ call on every refresh.
+    Extends the default JWT payload with role + email claims.
+    Accepts either 'email' OR 'username' so the frontend can send the email
+    address as the login identifier.
     """
+
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The parent sets username as required in __init__; make it optional
+        # so the frontend can send 'email' instead.
+        self.fields["username"].required = False
+        self.fields["username"].allow_blank = True
+        self.fields["username"].default = ""
+
+    def validate(self, attrs):
+        # Map incoming 'email' to 'username' before parent validates credentials.
+        email = attrs.pop("email", "") or ""
+        if email and not attrs.get("username"):
+            from django.contrib.auth import get_user_model  # noqa: PLC0415
+            User = get_user_model()
+            try:
+                attrs["username"] = User.objects.get(email=email).username
+            except User.DoesNotExist:
+                pass
+        return super().validate(attrs)
 
     @classmethod
     def get_token(cls, user):  # type: ignore[override]
@@ -33,7 +57,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
 _CONDITION_DEFAULT: dict[str, str] = {
     Vault.VaultType.A_DEUX: ConditionalPermission.ConditionType.AFTER_SECOND_DEATH,
-    Vault.VaultType.GARDIEN_FAMILY: ConditionalPermission.ConditionType.ON_INCAPACITY,
+    Vault.VaultType.PROCHE: ConditionalPermission.ConditionType.ON_INCAPACITY,
     # Solo + any other consumer type → immediate
 }
 
@@ -71,26 +95,39 @@ class VaultCreateSerializer(serializers.Serializer):
     ALLOWED_TYPES = {
         Vault.VaultType.SOLO,
         Vault.VaultType.A_DEUX,
-        Vault.VaultType.GARDIEN_FAMILY,
+        Vault.VaultType.PROCHE,
     }
 
     vault_type = serializers.ChoiceField(
-        choices=[(t, t) for t in [Vault.VaultType.SOLO, Vault.VaultType.A_DEUX, Vault.VaultType.GARDIEN_FAMILY]],
+        choices=[(t, t) for t in [Vault.VaultType.SOLO, Vault.VaultType.A_DEUX, Vault.VaultType.PROCHE]],
     )
     beneficiaries = BeneficiaryInputSerializer(many=True, required=False, default=list)
+    notaire_id = serializers.UUIDField(required=False, allow_null=True, default=None)
 
     def validate_vault_type(self, value: str) -> str:
         if value not in self.ALLOWED_TYPES:
             raise serializers.ValidationError("Invalid vault type.")
         return value
 
+    def validate_notaire_id(self, value):
+        if value is None:
+            return None
+        try:
+            partner = NotairePartner.objects.get(id=value, is_active_partner=True)
+        except NotairePartner.DoesNotExist:
+            raise serializers.ValidationError(
+                "Notaire introuvable ou inactif."
+            )
+        return partner
+
     def create(self, validated_data: dict) -> Vault:
         user = self.context["request"].user
         beneficiaries_data = validated_data.pop("beneficiaries", [])
+        notaire = validated_data.pop("notaire_id", None)
         default_condition = _default_condition(validated_data["vault_type"])
 
         with transaction.atomic():
-            vault = Vault.objects.create(owner=user, **validated_data)
+            vault = Vault.objects.create(owner=user, notaire=notaire, **validated_data)
             VaultOwnership.objects.create(
                 vault=vault,
                 user=user,
@@ -110,6 +147,13 @@ class VaultCreateSerializer(serializers.Serializer):
                 action=AuditLog.Action.VAULT_CREATED,
                 metadata={"vault_type": vault.vault_type},
             )
+            if notaire is not None:
+                AuditLog.objects.create(
+                    vault=vault,
+                    actor=user,
+                    action=AuditLog.Action.NOTAIRE_ASSIGNED,
+                    metadata={"notaire_id": str(notaire.id), "etude_name": notaire.etude_name},
+                )
         return vault
 
 
@@ -296,12 +340,9 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
         return full or user.email
 
     def get_family_complexity(self, vault: Vault) -> str:
-        """
-        Simple heuristic: Famille or Gardien types are "complex"; À deux is
-        "moderate"; Solo is "simple". Beneficiary count further escalates.
-        """
+        """Proche and MJPM are "élevée"; À deux or ≥3 beneficiaries "modérée"; Solo "simple"."""
         count = vault.beneficiaries.count() if hasattr(vault, "_prefetched_objects_cache") else vault.beneficiaries.count()
-        if vault.vault_type in (Vault.VaultType.FAMILLE, Vault.VaultType.GARDIEN_FAMILY, Vault.VaultType.GARDIEN_MJPM):
+        if vault.vault_type in (Vault.VaultType.PROCHE, Vault.VaultType.MJPM):
             return "élevée"
         if vault.vault_type == Vault.VaultType.A_DEUX or count >= 3:
             return "modérée"
@@ -665,3 +706,127 @@ class ClosureLetterDetailSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+
+# ---------------------------------------------------------------------------
+# Session 18 — Recovery Case + Fee
+# ---------------------------------------------------------------------------
+
+
+class RecoveryFeeDetailSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RecoveryFee
+        fields = [
+            "id",
+            "estate_value",
+            "fee_amount",
+            "stripe_checkout_session_id",
+            "paid",
+            "paid_at",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class RecoveryCaseDetailSerializer(serializers.ModelSerializer):
+    recovery_fee = RecoveryFeeDetailSerializer(read_only=True)
+    initiated_by_email = serializers.CharField(source="initiated_by.email", read_only=True)
+    approved_by_email = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RecoveryCase
+        fields = [
+            "id",
+            "vault",
+            "initiated_by_email",
+            "status",
+            "death_verified_at",
+            "approved_at",
+            "approved_by_email",
+            "recovery_fee",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+    def get_approved_by_email(self, obj: RecoveryCase) -> "str | None":
+        return obj.approved_by.email if obj.approved_by else None
+
+
+class RecoveryCaseCreateSerializer(serializers.Serializer):
+    """POST /api/v1/notaires/vaults/{id}/recovery/"""
+
+    death_verified_at = serializers.DateTimeField(required=False, allow_null=True)
+
+
+class RecoveryFeeCreateSerializer(serializers.Serializer):
+    """POST /api/v1/notaires/vaults/{id}/recovery/fee/"""
+
+    estate_value = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Notaire directory
+# ---------------------------------------------------------------------------
+
+
+class NotaireDirectorySerializer(serializers.ModelSerializer):
+    """GET /api/v1/notaires/directory/ — public directory, no private fields."""
+
+    class Meta:
+        model = NotairePartner
+        fields = ["id", "display_name", "city", "departement", "is_plenitude_capable"]
+        read_only_fields = fields
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Client invite (notaire side)
+# ---------------------------------------------------------------------------
+
+
+class ClientInviteCreateSerializer(serializers.Serializer):
+    """POST /api/v1/notaires/clients/invite/"""
+
+    email = serializers.EmailField()
+    first_name = serializers.CharField(max_length=100)
+    last_name = serializers.CharField(max_length=100)
+
+
+class ClientInviteListSerializer(serializers.ModelSerializer):
+    """GET /api/v1/notaires/clients/invites/"""
+
+    class Meta:
+        model = ClientInvite
+        fields = ["id", "email", "first_name", "last_name", "accepted", "expires_at", "created_at"]
+        read_only_fields = fields
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Stripe vault checkout
+# ---------------------------------------------------------------------------
+
+
+class VaultCheckoutSerializer(serializers.Serializer):
+    """POST /api/v1/vaults/checkout/"""
+
+    VAULT_TYPES = [Vault.VaultType.SOLO, Vault.VaultType.A_DEUX, Vault.VaultType.PROCHE]
+
+    vault_type = serializers.ChoiceField(choices=[(t, t) for t in VAULT_TYPES])
+    plenitude = serializers.BooleanField(default=False)
+    notaire_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+
+    def validate_notaire_id(self, value):
+        if value is None:
+            return None
+        try:
+            return NotairePartner.objects.get(id=value, is_active_partner=True)
+        except NotairePartner.DoesNotExist:
+            raise serializers.ValidationError("Notaire introuvable ou inactif.")
+
+
+class MaintenanceCheckoutSerializer(serializers.Serializer):
+    """POST /api/v1/vaults/{vault_id}/maintenance/checkout/ — no body fields needed."""

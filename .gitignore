@@ -56,3 +56,5 @@ yarn-error.log*
 # Capacitor
 android/
 ios/
+services/chain/arweave-wallet.json
+services/chain/arweave-wallet.json

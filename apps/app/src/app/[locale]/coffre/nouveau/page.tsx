@@ -13,7 +13,7 @@ import { runKeyCeremony } from "@/lib/ceremony";
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
-const CONSUMER_VAULT_TYPES = ["solo", "a_deux", "gardien_family"] as const;
+const CONSUMER_VAULT_TYPES = ["solo", "a_deux", "proche"] as const;
 type ConsumerVaultType = (typeof CONSUMER_VAULT_TYPES)[number];
 
 const CONDITION_TYPES = [
@@ -71,11 +71,11 @@ const TYPE_OPTIONS = [
     urgent: true,
   },
   {
-    value: "gardien_family" as const,
-    tier: "Tutelle · Curatelle · MPF",
-    name: "Protection",
-    price: "220 €",
-    desc: "Désignez quelqu'un pour gérer vos affaires si vous ne pouvez plus le faire vous-même.",
+    value: "proche" as const,
+    tier: "Pour votre proche",
+    name: "Proche",
+    price: "320 €",
+    desc: "Votre notaire évalue la situation de votre proche et recommande le cadre adapté — arrangement familial ou habilitation.",
     urgent: false,
   },
 ];
@@ -235,7 +235,7 @@ function Step2() {
     );
   }
 
-  if (vaultType === "gardien_family") {
+  if (vaultType === "proche") {
     return (
       <div>
         <h2

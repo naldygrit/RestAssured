@@ -3,6 +3,9 @@ from django.urls import path
 from core.api_views import (
     BeneficiaryListView,
     CeremonyCompleteView,
+    ClientInviteAcceptView,
+    ClientInviteListView,
+    ClientInviteView,
     ClosureLettersView,
     CookieTokenObtainPairView,
     CookieTokenRefreshView,
@@ -15,12 +18,17 @@ from core.api_views import (
     HealthView,
     KycSessionView,
     LogoutView,
+    MaintenanceCheckoutView,
     MJPMDashboardView,
     MJPMRegisterView,
     NotaireDashboardView,
+    NotaireDirectoryView,
     NotaireRegisterView,
     PasswordResetConfirmView,
     PasswordResetRequestView,
+    RecoveryCaseApproveView,
+    RecoveryCaseView,
+    RecoveryFeeView,
     RegisterView,
     ShardBCustodyView,
     ShardBReleaseView,
@@ -29,6 +37,7 @@ from core.api_views import (
     StripeSessionView,
     StripeWebhookView,
     VaultAssignNotaireView,
+    VaultCheckoutView,
     VaultCreateView,
 )
 
@@ -69,7 +78,18 @@ urlpatterns = [
     path("notaires/dashboard/", NotaireDashboardView.as_view(), name="notaire-dashboard"),
     # Session 13 — Death declaration (notaire only)
     path("notaires/vaults/<uuid:vault_id>/death-declaration/", DeathDeclarationView.as_view(), name="notaire-death-declaration"),
+    # Session 18 — Recovery case + fee (notaire only)
+    path("notaires/vaults/<uuid:vault_id>/recovery/", RecoveryCaseView.as_view(), name="notaire-recovery-case"),
+    path("notaires/vaults/<uuid:vault_id>/recovery/approve/", RecoveryCaseApproveView.as_view(), name="notaire-recovery-case-approve"),
+    path("notaires/vaults/<uuid:vault_id>/recovery/fee/", RecoveryFeeView.as_view(), name="notaire-recovery-fee"),
     # Session 11 — MJPM dashboard
     path("mjpm/register/", MJPMRegisterView.as_view(), name="mjpm-register"),
     path("mjpm/dashboard/", MJPMDashboardView.as_view(), name="mjpm-dashboard"),
+    # Session 19 — Notaire directory + client invite + vault checkout
+    path("notaires/directory/", NotaireDirectoryView.as_view(), name="notaire-directory"),
+    path("notaires/clients/invite/", ClientInviteView.as_view(), name="notaire-client-invite"),
+    path("notaires/clients/invites/", ClientInviteListView.as_view(), name="notaire-client-invites"),
+    path("invites/<str:token>/accept/", ClientInviteAcceptView.as_view(), name="client-invite-accept"),
+    path("vaults/checkout/", VaultCheckoutView.as_view(), name="vault-checkout"),
+    path("vaults/<uuid:vault_id>/maintenance/checkout/", MaintenanceCheckoutView.as_view(), name="vault-maintenance-checkout"),
 ]

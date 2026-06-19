@@ -97,8 +97,6 @@ export function VaultCardsMobile({ vaults }: { vaults: readonly coffre[] }) {
                 style={
                   isMjpm
                     ? { border: "0.5px solid rgba(196,160,80,0.4)", color: "rgba(232,217,176,0.65)" }
-                    : urgent
-                    ? { background: "#c4a050", color: "#0f1a0a" }
                     : { border: "0.5px solid rgba(196,160,80,0.4)", color: "#e8d9b0" }
                 }
               >
