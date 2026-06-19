@@ -79,6 +79,23 @@ class JurisdictionConfig(models.Model):
             "no deploy needed. France ('fr') is always active regardless of this flag."
         ),
     )
+    features_active = models.BooleanField(
+        default=False,
+        help_text=(
+            "True when jurisdiction-specific features are "
+            "available for use within other active "
+            "jurisdictions — asset detection, document "
+            "checklist variations, recovery fee framing, "
+            "Concierge upsell — without this jurisdiction "
+            "being a full launched market (active). "
+            "Independent of active. "
+            "Always treated as True for 'fr'. "
+            "Example: lu features_active=True enables "
+            "Luxembourg asset detection for French users "
+            "with Luxembourg property, without Luxembourg "
+            "being a launched market."
+        ),
+    )
     recovery_fee_rate = models.DecimalField(
         max_digits=5,
         decimal_places=4,
@@ -448,6 +465,29 @@ class Vault(models.Model):
         help_text="ISO 3166 jurisdiction code. Matches JurisdictionConfig.code.",
     )
     is_active = models.BooleanField(default=True)
+    # Session 22b — cross-border asset declaration.
+    # Spec called for ArrayField; JSONField used instead because the SQLite
+    # test runner (settings.py TEST override) is incompatible with
+    # django.contrib.postgres.fields.ArrayField. JSONField is semantically
+    # identical for a list of short strings and works on both SQLite and
+    # Postgres. If Postgres-native GIN index lookups are needed in future,
+    # migrate this column to ArrayField once the test runner moves to Postgres.
+    asset_jurisdictions = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Jurisdiction codes where this estate has assets, "
+            "beyond the notaire's primary jurisdiction. "
+            "Each code must pass is_jurisdiction_feature_active(). "
+            "Example: ['lu', 'sn'] for a Franco-Luxembourg-Senegal "
+            "estate. Used to gate document checklist variations, "
+            "recovery fee framing, and Concierge upsell. "
+            "Does NOT affect routing — routing always follows "
+            "the notaire's jurisdiction. "
+            "A French notaire handling a Luxembourg estate "
+            "resolves to 'fr' for routing but has 'lu' here."
+        ),
+    )
     plenitude_purchased = models.BooleanField(
         default=False,
         help_text="Set True when the Plénitude add-on payment completes via Stripe Checkout.",
@@ -469,6 +509,25 @@ class Vault(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self) -> None:
+        from core.utils.jurisdiction import is_jurisdiction_feature_active
+
+        invalid = [
+            code
+            for code in (self.asset_jurisdictions or [])
+            if not is_jurisdiction_feature_active(code)
+        ]
+        if invalid:
+            raise ValidationError(
+                {
+                    "asset_jurisdictions": (
+                        f"Jurisdiction code(s) not feature-active: "
+                        f"{invalid}. Activate features_active in "
+                        f"JurisdictionConfig admin first."
+                    )
+                }
+            )
 
     class Meta:
         verbose_name = "Vault"

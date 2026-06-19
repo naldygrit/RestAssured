@@ -36,11 +36,15 @@ class JurisdictionConfigAdmin(admin.ModelAdmin):
         "legal_system",
         "partner_role_label",
         "active",
+        "features_active",
         "currency",
         "vault_price_solo",
         "recovery_fee_rate",
     )
-    list_editable = ("active",)
+    list_editable = (
+        "active",
+        "features_active",
+    )
     readonly_fields = ("created_at", "updated_at")
     ordering = ("code",)
     search_fields = ("code", "name")

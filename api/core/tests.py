@@ -16,6 +16,7 @@ from unittest.mock import patch
 import stripe
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -28,8 +29,12 @@ from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, Cli
 from core.services.recovery import can_release_shard_c
 from core.utils.jurisdiction import (
     get_active_jurisdictions,
+    get_feature_active_jurisdictions,
     get_jurisdiction_config,
+    get_vault_cross_border_jurisdictions,
+    has_cross_border_assets,
     is_jurisdiction_active,
+    is_jurisdiction_feature_active,
 )
 
 User = get_user_model()
@@ -3743,7 +3748,8 @@ class JurisdictionConfigSeedTest(TestCase):
         self.assertEqual(active.first().code, "fr")
 
     def test_all_seeded_jurisdictions_present(self):
-        expected = {"fr", "lu", "be-fr", "be-nl", "ca-qc", "es", "sg", "ae-difc", "gb"}
+        # 9 from migration 0017 + sn and ci added in migration 0018
+        expected = {"fr", "lu", "be-fr", "be-nl", "ca-qc", "es", "sg", "ae-difc", "gb", "sn", "ci"}
         actual = set(JurisdictionConfig.objects.values_list("code", flat=True))
         self.assertEqual(expected, actual)
 
@@ -3941,3 +3947,181 @@ class LaPosteGateTest(TestCase):
         result = dispatch_lrel(letter)
         self.assertIsNotNone(result)
         self.assertTrue(result.startswith("MOCK-"))
+
+
+# ---------------------------------------------------------------------------
+# Session 22b — features_active + asset_jurisdictions tests
+# ---------------------------------------------------------------------------
+
+
+class JurisdictionFeaturesTest(TestCase):
+    """
+    is_jurisdiction_feature_active(), get_feature_active_jurisdictions(),
+    Vault.asset_jurisdictions, has_cross_border_assets(),
+    get_vault_cross_border_jurisdictions(), and seed data assertions.
+    """
+
+    def _make_user(self, email):
+        user = User.objects.create_user(
+            username=email, email=email, password="testpass123"
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        return user
+
+    def _make_vault(self, asset_jurisdictions=None):
+        user = self._make_user(f"vault_{id(asset_jurisdictions)}@test.com")
+        vault = Vault.objects.create(
+            vault_type=Vault.VaultType.SOLO,
+            owner=user,
+            asset_jurisdictions=asset_jurisdictions or [],
+        )
+        return vault
+
+    # --- Features gate (tests 1-10) ---
+
+    def test_01_france_always_feature_active(self):
+        self.assertTrue(is_jurisdiction_feature_active("fr"))
+
+    def test_02_lu_feature_active_after_migration(self):
+        self.assertTrue(is_jurisdiction_feature_active("lu"))
+
+    def test_03_sn_feature_active_senegal(self):
+        self.assertTrue(is_jurisdiction_feature_active("sn"))
+
+    def test_04_ci_feature_inactive_aml_high_risk(self):
+        self.assertFalse(is_jurisdiction_feature_active("ci"))
+
+    def test_05_ca_qc_feature_inactive(self):
+        self.assertFalse(is_jurisdiction_feature_active("ca-qc"))
+
+    def test_06_unknown_code_returns_false_no_exception(self):
+        self.assertFalse(is_jurisdiction_feature_active("xx"))
+
+    def test_07_get_feature_active_includes_fr_lu_sn(self):
+        codes = get_feature_active_jurisdictions()
+        self.assertIn("fr", codes)
+        self.assertIn("lu", codes)
+        self.assertIn("sn", codes)
+
+    def test_08_get_feature_active_excludes_ci(self):
+        codes = get_feature_active_jurisdictions()
+        self.assertNotIn("ci", codes)
+
+    def test_09_features_active_and_active_are_independent(self):
+        # lu is features_active=True but active=False
+        self.assertTrue(is_jurisdiction_feature_active("lu"))
+        self.assertFalse(is_jurisdiction_active("lu"))
+
+    def test_10_activating_features_via_db_makes_gate_true(self):
+        ca_qc = JurisdictionConfig.objects.get(code="ca-qc")
+        ca_qc.features_active = True
+        ca_qc.save()
+        self.assertTrue(is_jurisdiction_feature_active("ca-qc"))
+        # Restore
+        ca_qc.features_active = False
+        ca_qc.save()
+
+    # --- Vault.asset_jurisdictions (tests 11-15) ---
+
+    def test_11_vault_with_lu_passes_clean(self):
+        user = self._make_user("clean_lu@test.com")
+        vault = Vault(
+            vault_type=Vault.VaultType.SOLO,
+            owner=user,
+            asset_jurisdictions=["lu"],
+        )
+        # Should not raise
+        vault.clean()
+
+    def test_12_vault_with_ci_fails_clean(self):
+        user = self._make_user("clean_ci@test.com")
+        vault = Vault(
+            vault_type=Vault.VaultType.SOLO,
+            owner=user,
+            asset_jurisdictions=["ci"],
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            vault.clean()
+        self.assertIn("ci", str(ctx.exception))
+
+    def test_13_vault_with_unknown_code_fails_clean(self):
+        user = self._make_user("clean_xx@test.com")
+        vault = Vault(
+            vault_type=Vault.VaultType.SOLO,
+            owner=user,
+            asset_jurisdictions=["xx"],
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            vault.clean()
+        self.assertIn("xx", str(ctx.exception))
+
+    def test_14_vault_with_empty_list_passes_clean(self):
+        user = self._make_user("clean_empty@test.com")
+        vault = Vault(
+            vault_type=Vault.VaultType.SOLO,
+            owner=user,
+            asset_jurisdictions=[],
+        )
+        vault.clean()
+
+    def test_15_vault_with_lu_and_sn_passes_clean(self):
+        user = self._make_user("clean_lu_sn@test.com")
+        vault = Vault(
+            vault_type=Vault.VaultType.SOLO,
+            owner=user,
+            asset_jurisdictions=["lu", "sn"],
+        )
+        vault.clean()
+
+    # --- Cross-border utilities (tests 16-20) ---
+
+    def test_16_has_cross_border_assets_true_with_lu(self):
+        vault = self._make_vault(["lu"])
+        self.assertTrue(has_cross_border_assets(vault))
+
+    def test_17_has_cross_border_assets_false_with_empty(self):
+        vault = self._make_vault([])
+        self.assertFalse(has_cross_border_assets(vault))
+
+    def test_18_get_vault_cross_border_returns_lu_and_sn(self):
+        vault = self._make_vault(["lu", "sn"])
+        result = get_vault_cross_border_jurisdictions(vault)
+        self.assertIn("lu", result)
+        self.assertIn("sn", result)
+
+    def test_19_deactivated_code_silently_excluded(self):
+        vault = self._make_vault(["lu"])
+        # Deactivate lu features temporarily
+        lu = JurisdictionConfig.objects.get(code="lu")
+        lu.features_active = False
+        lu.save()
+        result = get_vault_cross_border_jurisdictions(vault)
+        self.assertNotIn("lu", result)
+        # Restore
+        lu.features_active = True
+        lu.save()
+
+    def test_20_get_vault_cross_border_safe_with_none(self):
+        result = get_vault_cross_border_jurisdictions(None)
+        self.assertEqual(result, [])
+
+    # --- Seed data assertions (tests 21-25) ---
+
+    def test_21_exactly_11_jurisdiction_configs(self):
+        self.assertEqual(JurisdictionConfig.objects.count(), 11)
+
+    def test_22_ci_features_active_false(self):
+        ci = JurisdictionConfig.objects.get(code="ci")
+        self.assertFalse(ci.features_active)
+
+    def test_23_sn_features_active_true(self):
+        sn = JurisdictionConfig.objects.get(code="sn")
+        self.assertTrue(sn.features_active)
+
+    def test_24_lu_notes_contains_article_913(self):
+        lu = JurisdictionConfig.objects.get(code="lu")
+        self.assertIn("2021 Article 913", lu.notes)
+
+    def test_25_ci_notes_contains_aml_high_risk(self):
+        ci = JurisdictionConfig.objects.get(code="ci")
+        self.assertIn("AML high-risk", ci.notes)

@@ -27,9 +27,16 @@ Always cd to api/ before running manage.py commands.
 ## Current state
 
 Sessions 1-22 complete. Build complete for pilot launch.
-Tests: 285 Django passing + 11 Foundry passing.
+Tests: 310 Django passing + 11 Foundry passing.
 Head migration:
-  0017_session22_jurisdiction_refactor.
+  0018_jurisdiction_features_active.
+Last session (22b) built — features_active + asset_jurisdictions:
+  features_active field on JurisdictionConfig (independent of active).
+  Vault.asset_jurisdictions (JSONField) — declared foreign asset jurisdictions,
+  validated against is_jurisdiction_feature_active(). Senegal (sn) seeded
+  with features_active=True. Ivory Coast (ci) seeded with features_active=False
+  (EU AML high-risk June 2025). lu and be-fr notes updated with 2021 Article 913
+  warning. 4 new utility functions. Migration 0018. 25 new tests (310 total).
 Last session (22) built — jurisdiction-gated refactor:
   JurisdictionConfig model seeded with fr (active) + 8 inactive jurisdictions
   (lu, be-fr, be-nl, ca-qc, es, sg, ae-difc, gb). Jurisdiction field added
@@ -114,14 +121,34 @@ Chosen: Base (mainnet), with Base Sepolia for dev/test.
 ## Key product decisions (locked)
 
 Jurisdiction-gated architecture: JurisdictionConfig model seeded with fr
-  (active), lu, be-fr, be-nl, ca-qc, es, sg, ae-difc, gb (all inactive).
-  Activate via admin panel — no deploy needed. France behaviour unchanged.
-  is_jurisdiction_active() is the gate for all non-France integrations.
+  (active), lu, be-fr, be-nl, ca-qc, es, sg, ae-difc, gb, sn, ci (11 total,
+  all inactive except fr). Activate via admin panel — no deploy needed.
+  France behaviour unchanged. is_jurisdiction_active() is the gate for full
+  market launch. is_jurisdiction_feature_active() is independent gate for
+  cross-border features (asset detection, document checklists, recovery framing).
   Expansion plan:
     Phase 1 (locked): France only
     Phase 2 (planned): lu, be-fr, ca-qc — civil law notaire model
     Phase 3 (optioned): es (civil law) or sg/ae-difc/gb (common law pitch)
+    Phase 2 Francophone Africa: sn after France evidence base established
   No schema migration needed to activate any seeded jurisdiction.
+
+Recovery fee applies to full declared global estate value under professio juris,
+  not French assets only. The notaire declares total global estate value including
+  foreign assets (Luxembourg apartment, Senegalese bank account, crypto).
+  RecoveryFee.estate_value covers all of it. RA vault stores coordination
+  documents (acte de notoriété, foreign property deeds, correspondent notaire
+  correspondence) for use by heirs and local correspondent notaires at death.
+  LEGAL FLAGS (require avocat confirmation before Luxembourg/Belgium feature launch):
+  (1) 2021 Article 913 amendment confirmed by Cour d'appel de Versailles November
+  2025: professio juris does not prevent compensatory levy claims on French-sited
+  assets by children with EU connection. Flag in document checklist for vaults
+  with lu or be-fr in asset_jurisdictions.
+  (2) Bank inheritance fees capped at 1% (€857 max) since November 2025
+  (Law 2025-415). Fees eliminated when heirs present acte de notoriété — RA
+  vault accelerates this. Note in product messaging.
+  (3) Ivory Coast EU AML high-risk June 2025: ci features_active=False by policy.
+  Do not enable without legal sign-off.
 
 Pricing model: one-time creation fee (€179 Solo /
   €299 À deux / €349 Proche) + optional annual
@@ -219,6 +246,25 @@ Jurisdiction gate: is_jurisdiction_active(code) in
   NotairePartner model note: partner_role_label varies by jurisdiction —
   "notaire" (fr/lu/be-fr/ca-qc), "notaris" (be-nl), "notario" (es),
   "solicitor" (sg/ae-difc/gb). Model name stays NotairePartner (French origin).
+
+features_active field on JurisdictionConfig — independent of active. True for
+  fr, lu, be-fr, sn. False for ci (EU AML high-risk June 2025 — do not
+  activate without legal sign-off), ca-qc, es, sg, ae-difc, gb, be-nl.
+  is_jurisdiction_feature_active(code) in api/core/utils/jurisdiction.py.
+  get_feature_active_jurisdictions() — list of codes with features_active=True.
+  has_cross_border_assets(vault) — True if vault has asset_jurisdictions beyond
+  primary jurisdiction.
+  get_vault_cross_border_jurisdictions(vault) — list of feature-active foreign
+  asset jurisdictions for a vault.
+  Vault.asset_jurisdictions (JSONField) — declared by notaire at vault creation.
+  Validated against is_jurisdiction_feature_active(). Does not affect routing
+  — routing follows notaire jurisdiction.
+  NOTE: Spec called for ArrayField; JSONField used instead — the SQLite test
+  runner (settings.py TEST override) is incompatible with Postgres ArrayField.
+  Semantically identical for a list of short strings. Migrate to ArrayField
+  if Postgres GIN index lookups are needed and test runner moves to Postgres.
+  11 JurisdictionConfig rows total: fr(active), lu, be-fr, be-nl, ca-qc, es,
+  sg, ae-difc, gb, sn, ci (all inactive).
 
 Death trigger state machine: LIVE → HALF_TRIGGERED
   (À deux only) → FULLY_TRIGGERED → CLOSED.
