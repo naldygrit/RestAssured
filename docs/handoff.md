@@ -26,10 +26,22 @@ Always cd to api/ before running manage.py commands.
 
 ## Current state
 
-Sessions 1-22 complete. Build complete for pilot launch.
-Tests: 330 Django passing + 11 Foundry passing.
+Sessions 1-23 complete. Build complete for pilot launch.
+Tests: 357 Django passing + 11 Foundry passing.
 Head migration:
-  0018_jurisdiction_features_active.
+  0019_session23_audit_chain_hash.
+Last session (23) built — AuditLog HMAC chain:
+  AuditLog.chain_hash CharField(max_length=64) — migration 0019.
+  HMAC-SHA256 per-vault chain. Genesis = "0" * 64.
+  assign_chain_hash() called in AuditLog.save() before first persist.
+  verify_audit_chain(vault) → tampering detection.
+  backfill_audit_chain management command.
+  AUDIT_CHAIN_HMAC_KEY setting. Dev fallback logs a warning.
+  AuditLog.created_at changed from auto_now_add=True to
+    default=timezone.now so timestamp is available when chain_hash
+    is computed before SQL INSERT.
+  27 new tests (357 total).
+  Foundation for Session 24 per-event Solana emission.
 Last session (13 routing) built — request-level jurisdiction routing:
   get_request_jurisdiction(request) — resolves active jurisdiction from
     notaire relationship. Notaire role → NotairePartner.jurisdiction.
@@ -87,6 +99,7 @@ Sessions 20-21 built — dual-chain audit anchoring:
 Session 20 — Solana/Anchor audit log — COMPLETE
 Session 21 — Solidity/Base AuditAnchor contract — COMPLETE
 Session 22 — Jurisdiction-gated refactor — COMPLETE
+Session 23 — AuditLog HMAC chain — COMPLETE
 
 No further build sessions scheduled.
 Build complete for pilot launch. Remaining work is
@@ -235,6 +248,14 @@ maintenance checkout metadata.
    PISP/AISP licensing. Keep RA at mandat administratif
    level acting under notaire authority.
 
+## Pending operational items (pre-launch)
+
+Set AUDIT_CHAIN_HMAC_KEY in production env before pilot launch.
+  Generate with: python -c "import secrets; print(secrets.token_hex(32))"
+  Rotating the key later requires running:
+    python manage.py backfill_audit_chain --verify-after
+  on all vaults to recompute chain_hash values with the new key.
+
 ## Key product decisions (locked — notaire channel)
 
 Notaire dashboard: free during pilot phase.
@@ -352,6 +373,19 @@ Audit anchoring (Sessions 20-21):
     contracts/audit-anchor/lib/ (gitignored — run forge install).
   Note: contracts/ is a new top-level dir (outside the original
     CLAUDE.md folder map) — added with approval for Session 21.
+
+AuditLog.chain_hash (Session 23) — HMAC-SHA256 chain per vault. Each entry
+  stores HMAC(key=AUDIT_CHAIN_HMAC_KEY, msg=prev_chain_hash +
+  canonical_entry_string). Genesis prev_hash = "0" * 64. Assigned automatically
+  in AuditLog.save(). verify_audit_chain(vault) detects tampering.
+  backfill_audit_chain management command for legacy entries.
+  AUDIT_CHAIN_HMAC_KEY must be set in production; dev fallback logs a warning.
+  Rotating the key requires full backfill — invalidates all existing chain_hash.
+  Session 24 uses chain_hash as event_hash in per-event Solana emission.
+  canonical_entry_string: id|vault_id|action|actor_id|timestamp|stable_json(metadata)
+    Same field order as Merkle leaf in anchor.py, extended with vault_id + actor_id.
+  AuditLog.created_at: changed from auto_now_add=True to default=timezone.now
+    so the timestamp is available at chain_hash computation time (before INSERT).
 
 Code review fixes (post-Session 21 /code-review ultra, 2026-06-19):
   5 of 15 findings fixed; 10 triaged to later sessions.

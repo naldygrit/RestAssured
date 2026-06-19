@@ -966,13 +966,35 @@ class AuditLog(models.Model):
         blank=True,
         related_name="entries",
     )
-    created_at = models.DateTimeField(auto_now_add=True)
+    # Session 23 — HMAC-SHA256 chain hash. Computed from the previous entry's
+    # chain_hash + this entry's canonical string. Assigned automatically in
+    # save() before first persist. Empty on legacy entries until backfill.
+    # See core/services/audit_chain.py.
+    chain_hash = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        help_text=(
+            "HMAC-SHA256 chain hash for this entry. "
+            "Computed from the previous entry's chain_hash + this entry's canonical "
+            "string. Empty on legacy entries until backfill command is run. "
+            "See core/services/audit_chain.py."
+        ),
+    )
+    # default=timezone.now (not auto_now_add) so created_at is set at Python
+    # object instantiation, making it available when assign_chain_hash() reads
+    # it in save() before the SQL INSERT fires.
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     def save(self, *args, **kwargs) -> None:  # type: ignore[override]
         # UUID PKs are assigned before save(), so self.pk is always truthy for new
         # instances. Use _state.adding instead: True on INSERT, False on UPDATE.
         if not self._state.adding:
             raise ValueError("AuditLog entries are append-only and cannot be updated.")
+        # Assign chain_hash before first save so it is part of the persisted row.
+        if not self.chain_hash:
+            from core.services.audit_chain import assign_chain_hash
+            assign_chain_hash(self)
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):  # type: ignore[override]

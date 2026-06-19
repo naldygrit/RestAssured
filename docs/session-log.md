@@ -1501,3 +1501,36 @@ None scheduled — build sessions 1-21 complete.
 
 ### Next session
 None scheduled.
+
+---
+
+## Session 23 — AuditLog HMAC chain (2026-06-19)
+
+Branch: session/13-death-trigger
+
+### What was built
+- **AuditLog.chain_hash** `CharField(max_length=64, blank=True, default="")` — migration 0019.
+- **api/core/services/audit_chain.py** — HMAC-SHA256 per-vault chain:
+  - `canonical_entry_string(entry)` — deterministic string for any AuditLog entry
+  - `compute_chain_hash(prev_hash, entry)` — HMAC-SHA256, 64-char hex
+  - `assign_chain_hash(entry)` — pre-save hook, select_for_update() on prev entry
+  - `verify_audit_chain(vault)` — detects tampering, skips legacy entries
+  - `backfill_chain_hashes(vault, dry_run)` — fills legacy entries via queryset .update()
+- **api/core/management/commands/backfill_audit_chain.py** — `--dry-run`, `--vault-id`, `--verify-after`
+- **AUDIT_CHAIN_HMAC_KEY** in settings.py — dev fallback with warning; must be set in production
+- **AuditLog.save()** extended to call `assign_chain_hash(self)` on first save
+- **AuditLog.created_at** changed from `auto_now_add=True` to `default=timezone.now` so timestamp is available at chain_hash computation time (before SQL INSERT fires)
+
+### Architecture decisions
+- Genesis prev_hash = "0" * 64 — deterministic, no stored seed needed
+- Chain is per-vault, not global — cross-vault ordering is proved by Merkle anchor (Sessions 20-21)
+- chain_hash set BEFORE SQL INSERT so it is part of the immutable persisted row
+- backfill uses queryset .update() to bypass append-only save() guard — intentional
+
+### Tests
+27 new tests (357 total, all passing). Covers: canonical string determinism, genesis
+hash, second-entry chaining, independent vault chains, tamper detection, legacy
+entry skipping, backfill with mixed entries, management command.
+
+### Foundation for Session 24
+chain_hash will be the event_hash payload in per-event Solana emission.

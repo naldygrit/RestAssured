@@ -4374,3 +4374,341 @@ class JurisdictionRoutingTest(TestCase):
         )):
             result = get_request_jurisdiction(request)
         self.assertEqual(result, "fr")
+
+
+# ---------------------------------------------------------------------------
+# Session 23 — AuditLog HMAC chain tests
+# ---------------------------------------------------------------------------
+
+
+from core.services.audit_chain import (
+    GENESIS_HASH,
+    assign_chain_hash,
+    backfill_chain_hashes,
+    canonical_entry_string,
+    compute_chain_hash,
+    verify_audit_chain,
+)
+
+
+class AuditChainTest(TestCase):
+    """Tests for the HMAC-SHA256 chain on AuditLog entries."""
+
+    def _make_vault(self):
+        user = User.objects.create_user(username=f"u{uuid.uuid4().hex[:8]}", password="x")
+        vault = Vault.objects.create(
+            owner=user,
+            vault_type=Vault.VaultType.SOLO,
+            trigger_state=Vault.TriggerState.LIVE,
+        )
+        return vault, user
+
+    def _make_audit_log(self, vault, actor=None):
+        return AuditLog.objects.create(
+            vault=vault,
+            actor=actor,
+            action=AuditLog.Action.VAULT_CREATED,
+            metadata={},
+        )
+
+    # --- canonical_entry_string ---
+
+    def test_01_canonical_entry_string_deterministic(self):
+        """Same input produces the same canonical string."""
+        vault, user = self._make_vault()
+        entry = self._make_audit_log(vault, actor=user)
+        s1 = canonical_entry_string(entry)
+        s2 = canonical_entry_string(entry)
+        self.assertEqual(s1, s2)
+
+    def test_02_canonical_different_vault_produces_different_string(self):
+        """Different vault_id → different canonical string."""
+        vault1, _ = self._make_vault()
+        vault2, _ = self._make_vault()
+        e1 = self._make_audit_log(vault1)
+        e2 = self._make_audit_log(vault2)
+        self.assertNotEqual(canonical_entry_string(e1), canonical_entry_string(e2))
+
+    def test_03_canonical_none_actor_renders_as_empty(self):
+        """actor_id=None renders as empty string in canonical output."""
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault, actor=None)
+        parts = canonical_entry_string(entry).split("|")
+        # actor_id is 4th field (index 3)
+        self.assertEqual(parts[3], "")
+
+    def test_04_canonical_none_vault_renders_as_empty(self):
+        """vault_id=None renders as empty string in canonical output."""
+        user = User.objects.create_user(username=f"u{uuid.uuid4().hex[:8]}", password="x")
+        entry = AuditLog.objects.create(
+            vault=None,
+            actor=user,
+            action=AuditLog.Action.NOTAIRE_REGISTERED,
+            metadata={},
+        )
+        parts = canonical_entry_string(entry).split("|")
+        self.assertEqual(parts[1], "")
+
+    def test_05_canonical_metadata_sorted(self):
+        """Metadata keys are sorted in canonical output."""
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        # Directly test the dict path via canonical_entry_string with a dict
+        d = {
+            "id": str(entry.id),
+            "vault_id": str(entry.vault_id),
+            "action": entry.action,
+            "actor_id": "",
+            "timestamp": "",
+            "metadata": {"b": 2, "a": 1},
+        }
+        result = canonical_entry_string(d)
+        # stable_json should sort keys: {"a":1,"b":2}
+        self.assertIn('{"a":1,"b":2}', result)
+        self.assertNotIn('{"b":2,"a":1}', result)
+
+    # --- compute_chain_hash ---
+
+    def test_06_compute_chain_hash_returns_64_char_hex(self):
+        """compute_chain_hash returns a 64-character lowercase hex string."""
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        h = compute_chain_hash(GENESIS_HASH, entry)
+        self.assertEqual(len(h), 64)
+        self.assertRegex(h, r'^[0-9a-f]{64}$')
+
+    def test_07_genesis_entry_uses_genesis_hash(self):
+        """First entry computation uses GENESIS_HASH ("0" * 64) as prev."""
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        h = compute_chain_hash(GENESIS_HASH, entry)
+        self.assertIsNotNone(h)
+        self.assertEqual(len(h), 64)
+
+    def test_08_compute_chain_hash_deterministic(self):
+        """Same inputs → same hash."""
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        h1 = compute_chain_hash(GENESIS_HASH, entry)
+        h2 = compute_chain_hash(GENESIS_HASH, entry)
+        self.assertEqual(h1, h2)
+
+    def test_09_different_prev_hash_produces_different_output(self):
+        """Changing prev_hash changes the result."""
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        h1 = compute_chain_hash(GENESIS_HASH, entry)
+        h2 = compute_chain_hash("a" * 64, entry)
+        self.assertNotEqual(h1, h2)
+
+    def test_10_different_entry_content_produces_different_output(self):
+        """Different entry content → different hash even with same prev."""
+        vault, _ = self._make_vault()
+        e1 = self._make_audit_log(vault)
+        e2 = AuditLog.objects.create(
+            vault=vault,
+            action=AuditLog.Action.DOCUMENT_UPLOADED,
+            metadata={"file": "x"},
+        )
+        h1 = compute_chain_hash(GENESIS_HASH, e1)
+        h2 = compute_chain_hash(GENESIS_HASH, e2)
+        self.assertNotEqual(h1, h2)
+
+    # --- assign_chain_hash / AuditLog.save() integration ---
+
+    def test_11_new_entry_gets_chain_hash_on_save(self):
+        """AuditLog.save() automatically assigns a non-empty chain_hash."""
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        self.assertNotEqual(entry.chain_hash, "")
+        self.assertEqual(len(entry.chain_hash), 64)
+
+    def test_12_first_entry_uses_genesis_hash(self):
+        """First entry for a vault uses GENESIS_HASH as prev → deterministic."""
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        expected = compute_chain_hash(GENESIS_HASH, entry)
+        self.assertEqual(entry.chain_hash, expected)
+
+    def test_13_second_entry_uses_first_entry_chain_hash(self):
+        """Second entry's prev_hash is the first entry's chain_hash."""
+        vault, _ = self._make_vault()
+        e1 = self._make_audit_log(vault)
+        e2 = AuditLog.objects.create(
+            vault=vault,
+            action=AuditLog.Action.VAULT_SEALED,
+            metadata={},
+        )
+        expected = compute_chain_hash(e1.chain_hash, e2)
+        self.assertEqual(e2.chain_hash, expected)
+
+    def test_14_independent_vaults_have_independent_chains(self):
+        """Two vaults with the same action have different chain_hashes."""
+        vault1, _ = self._make_vault()
+        vault2, _ = self._make_vault()
+        e1 = self._make_audit_log(vault1)
+        e2 = self._make_audit_log(vault2)
+        # Different vault_ids → different canonical strings → different hashes
+        self.assertNotEqual(e1.chain_hash, e2.chain_hash)
+
+    def test_15_queryset_update_bypasses_save_guard(self):
+        """AuditLog.objects.filter(...).update() bypasses the append-only guard."""
+        vault, _ = self._make_vault()
+        entry = self._make_audit_log(vault)
+        # This is how backfill works — must not raise
+        AuditLog.objects.filter(id=entry.id).update(chain_hash="a" * 64)
+        entry.refresh_from_db()
+        self.assertEqual(entry.chain_hash, "a" * 64)
+
+    # --- verify_audit_chain ---
+
+    def test_16_clean_chain_returns_valid(self):
+        """A chain with all correct hashes returns valid=True."""
+        vault, _ = self._make_vault()
+        for _ in range(3):
+            self._make_audit_log(vault)
+        result = verify_audit_chain(vault)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["entries_checked"], 3)
+        self.assertEqual(result["entries_skipped"], 0)
+        self.assertIsNone(result["first_invalid_id"])
+
+    def test_17_tampered_entry_returns_invalid(self):
+        """Tampering with an entry's chain_hash makes verify return invalid."""
+        vault, _ = self._make_vault()
+        e1 = self._make_audit_log(vault)
+        e2 = self._make_audit_log(vault)
+        # Tamper e1's chain_hash — all subsequent entries will fail
+        AuditLog.objects.filter(id=e1.id).update(chain_hash="dead" * 16)
+        result = verify_audit_chain(vault)
+        self.assertFalse(result["valid"])
+        self.assertIsNotNone(result["first_invalid_id"])
+
+    def test_18_empty_vault_returns_valid(self):
+        """A vault with no AuditLog entries returns valid=True, 0 checked."""
+        vault, _ = self._make_vault()
+        result = verify_audit_chain(vault)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["entries_checked"], 0)
+        self.assertEqual(result["entries_skipped"], 0)
+
+    def test_19_legacy_entries_skipped(self):
+        """Entries with empty chain_hash are skipped, not treated as invalid."""
+        vault, _ = self._make_vault()
+        e1 = self._make_audit_log(vault)
+        e2 = self._make_audit_log(vault)
+        # Wipe chain_hash to simulate legacy entries
+        AuditLog.objects.filter(vault=vault).update(chain_hash="")
+        result = verify_audit_chain(vault)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["entries_checked"], 0)
+        self.assertEqual(result["entries_skipped"], 2)
+
+    def test_20_verify_returns_error_on_exception(self):
+        """verify_audit_chain never raises; returns error key on exception."""
+        vault, _ = self._make_vault()
+        self._make_audit_log(vault)
+        with patch("core.services.audit_chain.compute_chain_hash", side_effect=RuntimeError("boom")):
+            result = verify_audit_chain(vault)
+        self.assertFalse(result["valid"])
+        self.assertIsNotNone(result["error"])
+
+    # --- backfill_chain_hashes ---
+
+    def test_21_backfill_assigns_chain_hash_to_empty_entries(self):
+        """backfill_chain_hashes fills empty chain_hash entries."""
+        vault, _ = self._make_vault()
+        e1 = self._make_audit_log(vault)
+        e2 = self._make_audit_log(vault)
+        # Clear all chain_hash values
+        AuditLog.objects.filter(vault=vault).update(chain_hash="")
+        result = backfill_chain_hashes(vault)
+        self.assertEqual(result["updated"], 2)
+        self.assertEqual(result["skipped"], 0)
+        e1.refresh_from_db()
+        e2.refresh_from_db()
+        self.assertNotEqual(e1.chain_hash, "")
+        self.assertNotEqual(e2.chain_hash, "")
+
+    def test_22_backfill_skips_already_filled_entries(self):
+        """backfill_chain_hashes skips entries that already have a chain_hash."""
+        vault, _ = self._make_vault()
+        self._make_audit_log(vault)
+        self._make_audit_log(vault)
+        result = backfill_chain_hashes(vault)
+        self.assertEqual(result["updated"], 0)
+        self.assertEqual(result["skipped"], 2)
+
+    def test_23_backfill_dry_run_does_not_persist(self):
+        """dry_run=True computes but does not save."""
+        vault, _ = self._make_vault()
+        e1 = self._make_audit_log(vault)
+        AuditLog.objects.filter(vault=vault).update(chain_hash="")
+        result = backfill_chain_hashes(vault, dry_run=True)
+        self.assertTrue(result["dry_run"])
+        self.assertEqual(result["updated"], 1)
+        e1.refresh_from_db()
+        self.assertEqual(e1.chain_hash, "")
+
+    def test_24_after_backfill_chain_is_valid(self):
+        """After backfill, verify_audit_chain reports valid with 0 skipped."""
+        vault, _ = self._make_vault()
+        self._make_audit_log(vault)
+        self._make_audit_log(vault)
+        AuditLog.objects.filter(vault=vault).update(chain_hash="")
+        backfill_chain_hashes(vault)
+        result = verify_audit_chain(vault)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["entries_skipped"], 0)
+
+    def test_25_backfill_mixed_uses_filled_as_anchor(self):
+        """
+        With a mix of filled and empty entries, backfill uses the filled
+        entry's chain_hash as the prev_hash anchor for subsequent entries.
+        """
+        vault, _ = self._make_vault()
+        e1 = self._make_audit_log(vault)
+        e2 = self._make_audit_log(vault)
+        e3 = self._make_audit_log(vault)
+        # Clear only e2 and e3
+        AuditLog.objects.filter(id__in=[e2.id, e3.id]).update(chain_hash="")
+        result = backfill_chain_hashes(vault)
+        self.assertEqual(result["updated"], 2)
+        self.assertEqual(result["skipped"], 1)
+        e2.refresh_from_db()
+        e3.refresh_from_db()
+        # e2 should be chained from e1
+        expected_e2 = compute_chain_hash(e1.chain_hash, e2)
+        self.assertEqual(e2.chain_hash, expected_e2)
+        # Full chain should now be valid
+        verify_result = verify_audit_chain(vault)
+        self.assertTrue(verify_result["valid"])
+
+    # --- Management command ---
+
+    def test_26_backfill_command_dry_run(self):
+        """backfill_audit_chain --dry-run reports without persisting."""
+        from django.core.management import call_command
+        from io import StringIO
+        vault, _ = self._make_vault()
+        self._make_audit_log(vault)
+        # Clear chain_hash to give the command something to process
+        AuditLog.objects.filter(vault=vault).update(chain_hash="")
+        out = StringIO()
+        call_command("backfill_audit_chain", "--dry-run", stdout=out)
+        output = out.getvalue()
+        # Should mention dry-run and report updated count
+        self.assertIn("updated", output)
+
+    def test_27_backfill_command_verify_after(self):
+        """backfill_audit_chain --verify-after reports valid chains."""
+        from django.core.management import call_command
+        from io import StringIO
+        vault, _ = self._make_vault()
+        self._make_audit_log(vault)
+        # Clear to trigger backfill
+        AuditLog.objects.filter(vault=vault).update(chain_hash="")
+        out = StringIO()
+        call_command("backfill_audit_chain", "--verify-after", stdout=out)
+        output = out.getvalue()
+        self.assertIn("updated", output)

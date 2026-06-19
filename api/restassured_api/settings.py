@@ -282,6 +282,17 @@ CHAIN_SIDECAR_URL: str | None = os.environ.get("CHAIN_SIDECAR_URL")
 CHAIN_SIDECAR_AUTH_TOKEN: str | None = os.environ.get("CHAIN_SIDECAR_AUTH_TOKEN")
 
 # ---------------------------------------------------------------------------
+# Session 23 — AuditLog HMAC chain
+#
+# AUDIT_CHAIN_HMAC_KEY — Secret key for HMAC-SHA256 chain on AuditLog entries.
+#                        Must be set in production.
+#                        If unset, a dev fallback is used with a startup warning.
+#                        Rotate this key only with a full chain backfill —
+#                        changing it invalidates all existing chain_hash values.
+# ---------------------------------------------------------------------------
+AUDIT_CHAIN_HMAC_KEY: str | None = os.environ.get("AUDIT_CHAIN_HMAC_KEY")
+
+# ---------------------------------------------------------------------------
 # Session 22 — Jurisdiction-gated architecture
 #
 # ACTIVE_JURISDICTIONS — comma-separated list of jurisdiction codes that are
