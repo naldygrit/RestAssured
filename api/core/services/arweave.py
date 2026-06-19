@@ -66,11 +66,14 @@ def upload_document(document_id: str, encrypted_bytes: bytes) -> dict:
         "document_id": str(document_id),
         "encrypted_bytes_b64": base64.b64encode(encrypted_bytes).decode("ascii"),
     }
+    _auth = os.environ.get("CHAIN_SIDECAR_AUTH_TOKEN", "")
+    _headers = {"X-Internal-Auth": _auth} if _auth else {}
     try:
         resp = requests.post(
             f"{sidecar_url.rstrip('/')}/upload",
             json=payload,
             timeout=30,
+            headers=_headers,
         )
         resp.raise_for_status()
         data = resp.json()

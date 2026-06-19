@@ -26,37 +26,80 @@ Always cd to api/ before running manage.py commands.
 
 ## Current state
 
-Sessions 1-19 complete.
-Tests: 228 passing.
+Sessions 1-21 complete. Build complete for pilot launch.
+Tests: 258 Django passing + 11 Foundry passing.
 Head migration:
-  0014_session19_notaire_directory_invite_checkout.
-Last session (19) built:
-  Notaire directory endpoint with city filter.
-  ClientInvite model + token-based accept flow.
-  GET /api/v1/notaires/directory/
-  POST /api/v1/notaires/clients/invite/
-  GET /api/v1/notaires/clients/invites/
-  POST /api/v1/invites/{token}/accept/
-  POST /api/v1/vaults/checkout/ (mode=payment)
-  POST /api/v1/vaults/{vault_id}/maintenance/checkout/
-    (mode=subscription)
-  Webhook router extended — three branches:
-    recovery_case_id → recovery fee handler
-    vault_type (no recovery_case_id) → vault purchase
-    subscription_type=maintenance → maintenance sub
-  Stripe Connect transfer deferred (CSN clearance).
-  plenitude_purchased field added to Vault.
-  NotairePartner: city, departement, display_name,
-    is_plenitude_capable fields added.
+  0016_session21_l2_audit_anchor.
+Last sessions (20-21) built — dual-chain audit anchoring:
+  Session 20 (Solana):
+    AuditAnchor model + AuditLog.anchor FK
+      (migration 0015_session20_audit_anchor_solana).
+    core/services/anchor.py — SHA-256 binary Merkle root
+      (mirrored in services/chain/src/merkle.ts) +
+      anchor_batch() (Solana via sidecar / mock).
+    Chain sidecar POST /anchor (Solana memo via
+      @solana/web3.js; mock when no SOLANA keypair).
+    manage.py anchor_audit_logs [--dry-run].
+  Session 21 (L2 / Base):
+    Foundry contract contracts/audit-anchor/AuditAnchor.sol
+      (anchorBatch / getRecord / verifyBatch; authority-gated).
+    AuditAnchor extended with l2_tx_hash, l2_contract_address,
+      l2_chain, l2_sequence_number, l2_anchored_at
+      (migration 0016_session21_l2_audit_anchor).
+    Chain sidecar POST /anchor-l2 (ethers + AuditAnchor
+      contract; mock when L2 env vars unset).
+    anchor_batch_l2(), anchor_batch_l2_record(),
+      anchor_batch_both() (partial-failure tolerant).
+    anchor_audit_logs --chain solana|l2|both.
+  Deployed to local anvil (smoke); real /anchor-l2 tx and
+    on-chain verifyBatch confirmed. Same Merkle root on both
+    chains for the same batch.
 
 ## Session roadmap
 
-Session 20 — Solana/Anchor audit log (NEXT)
-Session 21 — Solidity/Base AuditAnchor contract
+Session 20 — Solana/Anchor audit log — COMPLETE
+Session 21 — Solidity/Base AuditAnchor contract — COMPLETE
 
-Pending (not yet scheduled):
-  www pricing audit — verify fr.json/en.json prices
-    match locked pricing model across all pages.
+No further build sessions scheduled.
+Build complete for pilot launch. Remaining work is
+non-build — see "Pending legal hard stops" and
+operational items (Solana keypair funding, Base Sepolia
+deployment, eIDAS qualified timestamp partner).
+
+## L2 Chain Decision
+
+Chosen: Base (mainnet), with Base Sepolia for dev/test.
+  - Why: Base reached Stage 1 decentralization (permissionless
+    fault proofs + Security Council, 2025) with the 2026 "Azul"
+    upgrade pushing toward Stage 2. Base settles to and posts
+    data availability on Ethereum L1, so 20-year verifiability
+    rests on Ethereum's permanence, not Base's brand. Backed by
+    Coinbase (regulated, MiCA-registered) — strongest
+    institutional-longevity story for a French legaltech product.
+    Per-tx cost is fractions of a cent; full EVM/Solidity/Foundry
+    support; Base Sepolia is a first-class testnet.
+  - Ruled out — Optimism: technically equivalent, but as of 2026
+    Base is migrating off the OP Stack to its own unified stack;
+    aligning with OP would couple us to a relationship the
+    dominant partner is unwinding. Superchain governance is
+    irrelevant to a write-once-read-forever anchor.
+  - Ruled out — Arbitrum: viable, but no institutional/distribution
+    edge over Base and weaker recognition with French notaires.
+  - Ruled out — Polygon: PoS chain, not an Ethereum-settled rollup
+    in the same trust model; weaker L1-inherited permanence for a
+    20-year legal-evidence requirement.
+  - Caveats / reconsideration triggers: (1) Legal weight comes
+    from Ethereum L1 + an eIDAS-qualified timestamp on the SAME
+    Merkle root — anchor on-chain AND obtain a qualified
+    horodatage; do not rely on the L2 alone. (2) Re-evaluate if
+    Base launches a native token that changes fee/governance, if
+    Coinbase deprioritizes Base, or if the stack migration
+    degrades L1 DA guarantees. (3) For redundancy the same 32-byte
+    root can be cheaply re-anchored to Ethereum L1 directly
+    (~yearly) given the low frequency.
+  Base Sepolia: RPC https://sepolia.base.org, chain ID 84532,
+    explorer https://sepolia.basescan.org. Mainnet later: chain
+    ID 8453, RPC https://mainnet.base.org, BaseScan basescan.org.
 
 ## Key product decisions (locked)
 
@@ -115,9 +158,34 @@ maintenance checkout metadata.
 2. Plénitude / CSN déontologie — notaire referral
    fee structure must be cleared before Stripe Connect
    transfer is built or notaire channel goes live.
+   Specific questions for notarial deontology specialist:
+   (a) Is the €100 Plénitude Stripe Connect payment
+   permissible under CSN 2024 RPN, or is it a
+   prohibited avantage pécuniaire / apport d'affaires?
+   (b) What disclosure language is required for heirs
+   regarding RA's 1.5% recovery fee?
+   (c) Does a free notaire dashboard constitute an
+   in-kind advantage creating independent obligations?
 3. Active-at-death policy — avocat confirmation
    required before production. Internal policy
    written in PRODUCT.md, needs legal sign-off.
+4. TVA classification of 1.5% recovery fee — likely
+   20% standard rate but requires tax counsel
+   confirmation before first recovery case.
+5. ACPR/DSP2 scope — confirm asset-discovery activities
+   (coordinating bank/insurer contact) do not require
+   PISP/AISP licensing. Keep RA at mandat administratif
+   level acting under notaire authority.
+
+## Key product decisions (locked — notaire channel)
+
+Notaire dashboard: free during pilot phase.
+Paid professional subscription introduced once
+succession workflow ROI is demonstrable from
+real succession data. No pricing shown on www
+during pilot. Two separate commercial
+relationships: notaire pays for workflow tool,
+estate pays for recovery service.
 
 ## Key technical facts
 
@@ -140,6 +208,61 @@ Concierge letters: La Poste LReL (not LRE).
 
 INSEE ingestion: python manage.py ingest_insee_deaths
   Audit-flag only. Zero auto-trigger path.
+
+Audit anchoring (Sessions 20-21):
+  Chosen L2: Base (Base Sepolia for testnet). Solana is the
+    second chain for dual-chain redundancy.
+  Contract: contracts/audit-anchor/ (Foundry). AuditAnchor.sol —
+    anchorBatch(bytes32 merkleRoot, uint32 batchSize),
+    getRecord(seq), verifyBatch(seq, root); authority-gated,
+    append-only records. authority MUST equal the wallet that
+    calls anchorBatch (Deploy.s.sol uses vm.addr(pk), NOT
+    msg.sender — else NotAuthority).
+  ABI path: contracts/audit-anchor/out/AuditAnchor.sol/AuditAnchor.json
+  Local smoke deploy (anvil): contract
+    0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512 — local only,
+    redeploy per environment. Base Sepolia deploy is TODO.
+  Merkle root: SHA-256 binary tree, duplicate-last on odd levels.
+    Leaf = SHA-256(utf8(id|action|timestamp|user_id|vault_id|
+    stable_json(metadata))). Implemented identically in
+    api/core/services/anchor.py (compute_merkle_root) and
+    services/chain/src/merkle.ts — change BOTH or roots diverge.
+    Locked test vector (1 entry {id:test-1,VAULT_CREATED,
+    2026-06-19T00:00:00Z,nulls,{}}):
+    02eba0b3471a8bf1430b1256bb091b16a7fd1af7d56fca6b135771aa03314407
+  Dual-chain: manage.py anchor_audit_logs --chain solana|l2|both.
+    Partial anchoring — one chain failing does NOT block the other;
+    anchor_chain is downgraded both→solana/l2. anchor_batch_both
+    raises only if BOTH chains fail.
+  Env vars (read at call time, never module load):
+    Django: CHAIN_SIDECAR_URL (unset → mock, Django computes root).
+    Sidecar Solana: SOLANA_RPC_URL + SOLANA_SECRET_KEY (+ optional
+      SOLANA_CLUSTER); mock otherwise.
+    Sidecar L2 (generic aliases the sidecar uses): L2_RPC_URL,
+      L2_CONTRACT_ADDRESS, L2_PRIVATE_KEY (+ optional L2_CHAIN);
+      mock when L2_RPC_URL or L2_CONTRACT_ADDRESS unset.
+    services/chain/.env is gitignored — holds the Arweave JWK and
+      L2 config; never commit it.
+  Foundry: ~/.foundry/bin (forge/cast/anvil v1.7.1). forge-std in
+    contracts/audit-anchor/lib/ (gitignored — run forge install).
+  Note: contracts/ is a new top-level dir (outside the original
+    CLAUDE.md folder map) — added with approval for Session 21.
+
+Code review fixes (post-Session 21 /code-review ultra, 2026-06-19):
+  5 of 15 findings fixed; 10 triaged to later sessions.
+  Fix 1: Sidecar auth — X-Internal-Auth header on all non-health routes.
+    SIDECAR_AUTH_TOKEN in services/chain/.env (unset = dev mode, no enforcement).
+    CHAIN_SIDECAR_AUTH_TOKEN in Django settings. Header sent by anchor.py and
+    arweave.py when the env var is non-empty.
+  Fix 2: _solana_result() — "merkle_root" key validated inside try/except;
+    absent key raises AnchorError, not uncaught KeyError.
+  Fix 3: _l2_response() — same validation for /anchor-l2 response.
+  Fix 4: l2.ts — tx.wait(1) returning null (reorg) now throws instead of
+    recording the dropped tx hash as a confirmed anchor.
+  Fix 5: l2.ts — sequence number parsed from AuditAnchored event log in the
+    receipt, not from contract.sequenceNumber() (which races under concurrency).
+  Remaining 10 findings: #6-#11 to fix pre-Base-Sepolia deploy; #12-#15
+    lower severity, triaged to Session 22 backlog.
 
 ClientInvite: token = secrets.token_urlsafe(48),
   expires 30 days, unique per (notaire, email).

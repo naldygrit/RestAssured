@@ -21,6 +21,8 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
 DEBUG = os.environ.get("DEBUG", "False").lower() == "true"
 
+APPEND_SLASH = False
+
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
 # Public base URL of the API — used to build admin-invite links in emails.
@@ -261,3 +263,19 @@ LA_POSTE_SANDBOX: bool = os.environ.get("LA_POSTE_SANDBOX", "false").lower() == 
 # ---------------------------------------------------------------------------
 ARWEAVE_SIDECAR_URL: str | None = os.environ.get("ARWEAVE_SIDECAR_URL")
 ARWEAVE_GATEWAY_URL: str = os.environ.get("ARWEAVE_GATEWAY_URL", "https://arweave.net")
+
+# ---------------------------------------------------------------------------
+# Session 20/21 — Audit-log anchoring (via chain sidecar)
+#
+# CHAIN_SIDECAR_URL — Internal URL of services/chain/ Node.js sidecar
+#                     (e.g. http://localhost:4000). When absent, anchor_batch()
+#                     runs in mock mode (Django computes the Merkle root,
+#                     records MOCK-SOLANA-{uuid}, no HTTP call).
+# The sidecar itself runs Solana / L2 in mock mode when its own chain env vars
+# (Solana keypair, L2_RPC_URL / L2_CONTRACT_ADDRESS) are unset.
+# Read at call time in core/services/anchor.py — never at module load.
+# ---------------------------------------------------------------------------
+CHAIN_SIDECAR_URL: str | None = os.environ.get("CHAIN_SIDECAR_URL")
+# Shared secret sent as X-Internal-Auth on every sidecar POST.
+# Must match SIDECAR_AUTH_TOKEN in services/chain/.env. Unset = auth skipped.
+CHAIN_SIDECAR_AUTH_TOKEN: str | None = os.environ.get("CHAIN_SIDECAR_AUTH_TOKEN")

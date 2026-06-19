@@ -1169,3 +1169,335 @@ Session 14 (Arweave):
 **Next session:** Session 15 — Wire real Turbo upload in sidecar + L2 AuditAnchor table (additive, no migration to existing tables). First: fund Arweave wallet, set `ARWEAVE_WALLET_JWK` in sidecar env, `npm install @ardrive/turbo-sdk` in `services/chain/`. Python venv: `/home/grit/code/restassured/api/.venv/bin/python3.12`.
 
 ---
+
+## Session 15 — Schema Reconciliation + WWW Pipeline Conformance
+
+**Date:** 2026-06-18  
+**Branch:** session/13-death-trigger  
+**Tests:** 168/168 Django · 7/7 typecheck · 4/4 pnpm build
+
+### Track 1 — Schema Reconciliation ✅
+
+**Migration `0012_session15_schema_reconciliation`** applied clean:
+- `vault_type` choices: `gardien_family → proche`, `gardien_mjpm → mjpm`, `famille` removed
+- New fields on `Vault`: `canal` (TextChoices: a_self/a_plenitude/proche/direct/mjpm, default a_self), `plenitude_chosen` (Bool, default False), `notaire_confirmed` (Bool, default False)
+- RunPython backfill: idempotent, canal derived from PlenitudePurchase join
+- Dev DB empty — staging/prod run required to verify backfill before promotion
+
+**Downstream updates (same commit scope):**
+- `serializers.py`: `_CONDITION_DEFAULT` GARDIEN_FAMILY → PROCHE; `VaultCreateSerializer.ALLOWED_TYPES` updated; `get_family_complexity` updated
+- `api_views.py`: death declaration trigger comments updated (Gardien → Proche/MJPM)
+- `tests.py`: 5 occurrences updated (`gardien_mjpm → mjpm`, `gardien_family → proche`, 2× `VaultType.GARDIEN_MJPM → MJPM`)
+- `apps/app` wizard `page.tsx`: CONSUMER_VAULT_TYPES, TYPE_OPTIONS, Step2 conditional updated
+- `packages/types/src/vault.ts`: VaultType enum rewritten (PROCHE, MJPM, Canal added); CONDITION_DEFAULTS updated
+- `apps/app/src/components/vault/VaultTypeSelector.tsx`: GUARDIAN card → PROCHE
+
+### Track 2 — WWW Pipeline Conformance ✅
+
+All changes applied in sync to `en.json` and `fr.json`:
+
+| Conflict/Gap | Change |
+|---|---|
+| **A** — Proximity auto-assign | "matched by proximity" → directory+invite model (2 occurrences each locale) |
+| **B** — Proche card = MJPM copy | Rewritten as informal-family product; tier/desc/price corrected |
+| **C** — Plénitude optional for Proche | Proche card: €220+optional → €320 all-in; FAQ explicitly carves out Proche |
+| **D** — MJPM onboarding self-serve | ctaSub: added notaire-mediated activation sentence |
+| **E** — No Proche situation card | Fifth situation added to `familles.situations` (auto-renders via `.map()`) |
+| **F** — "Deux clés" wrong | `securityBody`: "Two keys" → "Three fragments" (correct Shamir 2-of-3 description) |
+| Notaires pricing stale | `dashboardNote`: €10/vault/yr → €99/month Solo · €299/month Cabinet |
+| Notaires motions | New keys `motionsTitle`, `motions`, `inviteClientCta` added (component wiring deferred) |
+| Notaires MJPM link | New keys `mjpmLinkLabel`, `mjpmLinkBody` added |
+
+**Note:** New notaires section keys (`motionsTitle`, `motions`, `inviteClientCta`, `mjpmLinkLabel`, `mjpmLinkBody`) require component updates to render — keys are present in both locales but the `NotairesPage` component does not yet iterate them. Wire in next www session.
+
+### Track 3 — Arweave Turbo SDK ⏭ SKIPPED
+
+`ARWEAVE_WALLET_JWK` not set in env. Mock mode remains active. No code change.
+
+### Deferred
+
+- **MJPM recurring SaaS billing**: Ward entity, €25/org/month + €2.50/ward/month, Stripe subscription lifecycle — requires product council pass before implementation.
+- **Notaire directory + invite flow**: Needed to fully resolve "matched by proximity" → actual directory model beyond copy. Copy updated; directory build is a separate session.
+- **Staging/prod migration verification**: `backfill_canal` RunPython is idempotent but unverified against live rows. Verify before promoting to prod.
+
+**Next session:** Session 16 — ERC-4337 smart account provisioning OR Arweave Turbo wiring (once wallet funded). Pre-session: fund Arweave wallet, set `ARWEAVE_WALLET_JWK` in sidecar env.
+
+## Session 16 — Arweave Turbo SDK Wiring
+
+**Date:** 2026-06-18  
+**Branch:** session/13-death-trigger  
+**Tests:** 168/168 Django · 7/7 typecheck · 4/4 pnpm build
+
+### Changes
+
+**`services/chain/src/index.ts`** — real Turbo upload wired:
+- `TurboFactory.authenticated({ privateKey: JSON.parse(walletJwk) })` initialised at startup (synchronous)
+- `POST /upload` now async; calls `turbo.uploadFile({ fileStreamFactory, fileSizeFactory })`, returns `result.id` as `tx_id`
+- Mock fallback preserved: if `ARWEAVE_WALLET_JWK` absent at startup, sidecar returns `SIDECAR-MOCK-{uuid}`
+- `/health` now exposes `mode: "real" | "mock"`
+- Security: JWK never logged, never returned in any response
+
+**`api/.env`** — `ARWEAVE_SIDECAR_URL=http://localhost:4000` added; Django now calls sidecar for real uploads in dev
+
+**`api/core/tests.py`** — `DocumentArchiveMockModeTest` now uses `@override_settings(ARWEAVE_SIDECAR_URL=None)` + manual `os.environ.pop` so the 168 tests remain in mock mode even when `api/.env` sets the sidecar URL. Root cause: `settings.ARWEAVE_SIDECAR_URL` is set at Django startup from `.env`; `@override_settings` is the correct override mechanism.
+
+**`apps/app/tsconfig.json`** — `"zod/v4/core": ["./node_modules/zod/v4/core"]` added to `paths`. Fixes a pre-existing pnpm peer dep type resolution issue: TypeScript was resolving `zod/v4/core` from `@hookform/resolvers`' location in the pnpm virtual store, landing at `.pnpm/node_modules/zod → zod@3.25.76` (minor: 0), while user code used `zod@4.4.3` (minor: 4). The `paths` entry anchors resolution to the correct version for `apps/app`.
+
+### Smoke test result
+
+```
+curl POST http://localhost:4000/upload → {"tx_id":"zABbif6fJv33y5CmvBmDByfPIXi_lmIWjmwX_57W6Lg","gateway_url":"https://arweave.net/zABbif6fJv33y5CmvBmDByfPIXi_lmIWjmwX_57W6Lg"}
+```
+
+Real 43-char Arweave tx_id confirmed. Files under 100 KiB are free on Turbo — test payload consumed no credits.
+
+### Deferred / pre-conditions for next sessions
+
+- **Top-up reminder:** Fund wallet at turbo.ar.io before launch — $20 covers the pilot
+- **Session 17 (L2 audit anchor):** AuditAnchor table + Merkle root → Base/Optimism via viem. Requires: `ETHEREUM_RPC_URL`, funded EOA for gas, `viem` added to `services/chain/`
+- **MJPM SaaS billing:** Ward entity rework, €25/org/month + €2.50/ward/month — separate product council session required before implementation
+- **Notaires component wiring:** `motionsTitle`, `motions`, `inviteClientCta`, `mjpmLinkLabel`, `mjpmLinkBody` keys exist in both locale files but not yet rendered — must close before Session 18
+
+---
+
+## www Pricing Audit — June 2026
+
+**Branch:** session/13-death-trigger (unscheduled audit task)
+
+### What was audited
+
+Full audit of `apps/www/src/messages/fr.json`, `apps/www/src/messages/en.json`, and all `*.tsx` files in `apps/www/src/` for price and label compliance against the locked pricing model (June 2026 pricing council decision recorded in PRODUCT.md and `docs/handoff.md`).
+
+### Violations found and fixed
+
+| File | Violation | Fix |
+|---|---|---|
+| `fr.json` + `en.json` | Solo price €149 → should be €179 (home + coffres sections) | Fixed both |
+| `fr.json` + `en.json` | À deux price €250 → should be €299 | Fixed both |
+| `fr.json` + `en.json` | Proche price €320 → should be €349 | Fixed both |
+| `fr.json` + `en.json` | Solo Plénitude extra showed "€249" (wrong — it's the add-on €100, not the total) | Changed to "+ Plénitude €100 · versé à votre notaire" |
+| `fr.json` + `en.json` | Maintenance/Vigil price €49/year → should be €69/year | Fixed both |
+| `fr.json` + `en.json` | Concierge add-on in home.vaults[0].addOns showed €99 → should be €149 | Fixed both |
+| `fr.json` | "Veille Testamentaire" used as consumer label in home.addOns and timeline.steps[2].desc | Changed to "Maintenance du coffre" |
+| `en.json` | "Veille Testamentaire" used as consumer label in home.addOns | Changed to "Vault maintenance" |
+| `fr.json` + `en.json` | notaires.honoraireBody total "€249"/"249 €" wrong (Solo €179 + Plénitude €100 = €279) | Fixed to €279 |
+| `fr.json` + `en.json` | notaires.raAmount "€149"/"149 €" wrong (Solo is now €179) | Fixed to €179 |
+| `coffres/page.tsx` | Hardcoded "Veille Testamentaire" label on line 64 | Changed to "Maintenance du coffre" |
+| `coffres/page.tsx` | Hardcoded €99 Concierge price on line 80 | Now uses `{t("conciergePrice")}` (new translation key = €149) |
+
+### "RA ne perçoit rien" coverage
+
+Added to every Plénitude add-on mention:
+- `home.vaults[0].addOns[0]` (fr): "RA ne perçoit rien"
+- `home.vaults[0].addOns[0]` (en): "RA takes nothing"
+- `coffres.vaults[0].extra` (fr+en): "versé à votre notaire" / "paid to your notaire"
+- `coffres.vaults[1].extra` (fr+en): same
+- `notaires.honoraireSub` was already correct ("RestAssured ne prélève rien sur vos honoraires. Zéro.")
+
+### "Veille Testamentaire" remaining (intentional — B2B context)
+
+Left in place: MJPM section in home.vaults[1] and mjpm.wardDesc — these describe the B2B MJPM product where "Veille Testamentaire" is the product name in a professional/B2B context.
+
+### Typecheck result
+
+```
+Tasks: 7 successful, 7 total
+```
+
+
+---
+
+## Session 13-death-trigger — Notaire Dashboard Pricing Council (2026-06-19)
+
+**Branch:** `session/13-death-trigger`
+
+**Purpose:** Multi-model advisory council on whether RestAssured should charge notaires
+a monthly subscription for dashboard access (€99/month Pro, €299/month Cabinet) or
+make it free forever.
+
+### Method
+
+Structured 6-step council using PAL MCP with five independent advisor personas on
+frontier models. Two tripwire models pre-checked HIGH-STAKES legal claims before
+advisors convened. One peer review round. Gemini synthesis + Claude committed call.
+
+### Tripwire result (HIGH-STAKES confirmed — two models AGREE)
+
+**Claim 1** (no disclosure obligation to heirs about 1.5% recovery fee): UNCERTAIN
+  — HIGH confidence in the uncertainty (GPT-5.2 and Gemini-2.5-Pro both).
+**Claim 2** (€100 Plénitude + estate fee = probable conflict of interest under
+  CSN 2024): TRUE — MEDIUM-HIGH to HIGH confidence (both models).
+
+Both tripwire models flagged: the Plénitude €100 structure creates a probable
+"avantage pécuniaire" or "apport d'affaires" conflict under CSN RPN 2024.
+This is the gating issue; dashboard pricing is secondary.
+
+### Advisor positions
+
+**A — Contrarian (GPT-5.2):** Both paid and free fail on separate grounds.
+Paid: sporadic use, reputation liability (explaining 1.5% to grieving heirs),
+"paying to access my own clients." Free: signals data capture / lock-in.
+Core flaw: RA monetises at death → notaires suspect the rail is the real target.
+
+**B — First-Principles (DeepSeek R1):** Notaire = distribution partner not customer
+→ subscription misaligned. Doctolib analogy fails all four structural dimensions.
+LTV math: free model = €8.78M vs paid = €6.80M over 3 years (+€1.98M for free).
+Free MORE necessary because double extraction (estate fee + notaire fee) kills channel.
+
+**C — Expansionist (Gemini-2.5-Pro):** Dashboard is not a SaaS revenue line, it's
+the cost of acquiring a proprietary notarial distribution network. Pennylane model
+(free partner tools → 4,500+ firms) is the right comparator. €240k ARR at 200
+études is not fundable at Series A. The network is the 10x exit asset. Rev share
+(10-20% of recovery fee) held in reserve as growth accelerant.
+
+**D — Regulator (GPT-5):** Multiple HIGH-STAKES regulatory risks BEFORE any notaire
+channel launch — not contingent on dashboard pricing: (1) €100 Plénitude = PROBABLE
+avantage pécuniaire, (2) 1.5% recovery fee disclosure to heirs, (3) beyond CSN:
+ACPR/AMF (financial/insurance asset recovery), DSP2 (if RA holds money), PSAN
+(crypto shard = potential custody), TVA 20% on recovery fee (not clear if exempt),
+Code de la consommation bereavement context, Sapin II anti-corruption (notaires =
+public officers). The dashboard pricing is the wrong first question.
+
+**E — Executor (GPT-5.2 + Claude):** Critical finding: notaire "paid tiers" exist
+ONLY in marketing copy — no Django billing model, no NotairePartner subscription ID,
+no webhook handler for notaire subscriptions exists. is_active_partner is managed by
+Stripe Connect onboarding (account.updated webhook), not payment subscription.
+Switching to free = ZERO backend changes. Plénitude Connect payout = TODO (blocked
+on CSN clearance). Recovery fee share = ~2 sessions (also blocked on CSN).
+
+### Peer review gaps (both reviewers named the same two missing items)
+
+1. NPV timing: vault-to-death may be 15-25 years; recovery fee cash flows are
+   heavily time-discounted. Near-term subscription revenue has survival value
+   the recovery fee doesn't provide. Noted but doesn't change the call at pre-revenue
+   stage where distribution velocity matters more.
+2. Heir's post-mortem experience: 1.5% fee from unknown company on estate statement
+   alongside notaire emoluments can feel predatory. Requires product mitigation:
+   vault-holder acknowledges recovery fee at creation; RA provides heirs a clear
+   account of what asset discovery was done. Product design task, not pricing.
+
+### Chairman verdict
+
+**Free forever — conditional on legal clearance.**
+
+Rationale: D is the gating constraint. B's LTV math (+€1.98M over 3 years) and C's
+network argument (the dashboard is CAC not ARR) are compelling. E confirms zero
+backend cost to go free. A's trust concerns are real but are solved by legal
+structure and communication clarity, not by charging money.
+
+What we lose: ~€240k near-term subscription ARR and a commitment signal from
+notaires (paying = skin in game). This matters for runway but not for the strategic
+call at pre-revenue launch stage.
+
+### Decisions locked
+
+1. Notaire dashboard: FREE FOREVER (conditional on Plénitude legal clearance).
+2. Do not build subscription billing for notaires.
+3. Remove paid tier copy from fr.json + en.json (€99/Pro, €299/Cabinet).
+4. Rev share model (10-20% of recovery fee to notaire) — held in reserve.
+
+### Legal blockers added to handoff.md
+
+New hard stops added:
+- TVA classification of 1.5% fee (tax counsel)
+- ACPR/DSP2 scope for asset-discovery activities
+- Specific questions for notarial deontology lawyer now listed in handoff.md
+
+### Next session
+
+Session 20 — Solana/Anchor audit log (per roadmap).
+
+## Sessions 20-21 — Dual-Chain Audit Anchoring (Solana + Base L2) (2026-06-19)
+
+**Note on scope:** This session was issued as "Session 21 — Solidity L2
+AuditAnchor" but assumed Session 20 (Solana anchoring, AuditAnchor model,
+POST /anchor, anchor service) already existed. It did not — handoff.md and the
+code both had head migration 0014 with no AuditAnchor model and a sidecar with
+only /health + /upload. Surfaced the mismatch; user chose to build Session 20
+first, then Session 21. Both delivered in one session.
+
+### Session 20 — Solana anchoring
+- AuditAnchor model + AuditLog.anchor FK (migration 0015). Entries linked via
+  queryset .update() to bypass AuditLog's append-only save() guard (records
+  provenance, not event mutation).
+- core/services/anchor.py: SHA-256 binary Merkle root (duplicate-last on odd),
+  serialize_entries, anchor_batch() (Solana via sidecar / local mock).
+- Chain sidecar: src/merkle.ts (byte-identical to anchor.py — verified
+  cross-language on 3 vectors), src/solana.ts (Memo program via @solana/web3.js,
+  mock when no keypair), POST /anchor.
+- manage.py anchor_audit_logs [--dry-run]. Admin registration. 16 tests.
+
+### Session 21 — L2 / Base
+- L2 decision: Base (Base Sepolia testnet). Legal weight = Ethereum L1
+  settlement + eIDAS qualified timestamp, not the L2 brand. Full rationale in
+  handoff.md "L2 Chain Decision".
+- Foundry project contracts/audit-anchor/: AuditAnchor.sol (anchorBatch /
+  getRecord / verifyBatch, authority-gated), 11 forge tests, Deploy.s.sol.
+  Fixed an authority bug — Deploy must use vm.addr(pk), not msg.sender, or the
+  sidecar's wallet hits NotAuthority.
+- AuditAnchor extended: l2_tx_hash, l2_contract_address, l2_chain,
+  l2_sequence_number, l2_anchored_at (migration 0016).
+- Chain sidecar: src/l2.ts (ethers + AuditAnchor contract, mock when L2 env
+  unset), POST /anchor-l2, /health reports solana + l2 mode. dotenv added.
+- anchor_batch_l2 (dict), anchor_batch_l2_record, anchor_batch_both
+  (partial-failure tolerant; raises only if both chains fail).
+  anchor_audit_logs --chain solana|l2|both. 12 tests.
+
+### Verification (all run, all green)
+- pnpm typecheck: pass (all packages).
+- Django: 256 tests pass (was 228; +16 S20, +12 S21).
+- forge build + forge test: 11 pass.
+- Deployed AuditAnchor to local anvil →
+  0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512 (authority 0xf39Fd6…).
+- Smoke: POST /anchor-l2 returned real tx_hash 0x74a952…, seq 1; POST /anchor
+  returned MOCK-SOLANA-… — SAME Merkle root 02eba0… on both. cast verifyBatch
+  confirmed the root stored on-chain (true for correct, false for wrong).
+- Contract address + L2 config recorded in services/chain/.env (gitignored).
+
+### New dependencies
+- @solana/web3.js, ethers, dotenv (services/chain).
+- Foundry v1.7.1 installed to ~/.foundry/bin; forge-std in lib/ (gitignored).
+
+### Notes / follow-ups
+- Build complete for pilot. Remaining is non-build: Base Sepolia deployment,
+  Solana keypair funding, eIDAS qualified-timestamp partner, legal hard stops.
+- services/chain/.env holds a real Arweave JWK — never commit (gitignored).
+- /ultrareview (gstack alias, blocked) not run — crypto here is integration of
+  SHA-256 hashing + audited SDKs (@solana/web3.js, ethers), no hand-rolled
+  primitives in packages/crypto. Recommend /code-review ultra before merge.
+
+### Next session
+None scheduled — build sessions 1-21 complete.
+
+---
+
+## Code Review Fixes — Sessions 20-21 (2026-06-19)
+
+**Scope:** 5 of 15 findings from /code-review ultra (local max-effort run).
+
+### Fixed
+- **#1 Sidecar auth (Critical):** Added X-Internal-Auth middleware to all
+  non-/health sidecar routes. SIDECAR_AUTH_TOKEN env var gates enforcement;
+  unset = dev mode (no crash). Django anchor.py and arweave.py send the header
+  when CHAIN_SIDECAR_AUTH_TOKEN is set. Settings and .env updated.
+- **#2 _solana_result() KeyError (High):** "merkle_root" presence validated
+  inside try/except; absent key raises AnchorError instead of uncaught KeyError.
+- **#3 _l2_response() KeyError (High):** Same fix for /anchor-l2 path.
+- **#4 Null receipt guard (High):** tx.wait(1) returning null (reorg) now
+  throws an error; dropped tx hash no longer recorded as a confirmed anchor.
+- **#5 Sequence number from event log (High):** Replaced contract.sequenceNumber()
+  call (racy under concurrency) with AuditAnchored event parsing from the receipt.
+
+### Verification
+- Django: 258 tests pass (was 256; +2 new tests for fixes #2 and #3).
+- pnpm typecheck: pass (7 packages, 0 errors).
+
+### Remaining findings (triaged, not fixed this session)
+- #6–#11: l2_anchored_at fallback, Solana getSignatureStatus race, base64
+  validation, root consistency, canonical leaf None handling, float divergence —
+  to address pre-Base-Sepolia deploy.
+- #12–#15: ClientInvite updated_at, unique_together re-invite, l2_merkle_root
+  orphan, PositiveIntegerField overflow — Session 22 backlog.
+
+### Next session
+None scheduled.

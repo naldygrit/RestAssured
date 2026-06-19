@@ -8,6 +8,7 @@ Run: python manage.py test core
 
 import base64
 import hashlib
+import os
 import uuid
 from datetime import timedelta
 from unittest.mock import patch
@@ -15,7 +16,7 @@ from unittest.mock import patch
 import stripe
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -23,7 +24,8 @@ from rest_framework.test import APIClient
 from unittest.mock import MagicMock
 
 from core.admin_invite import create_and_send_invite
-from core.models import AdminInvitation, AuditLog, Beneficiary, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, INSEEDeathRecord, MJPMMeasure, MJPMOrganisation, NotairePartner, ShareEscrow, UserProfile, Vault, VaultOwnership
+from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, INSEEDeathRecord, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
+from core.services.recovery import can_release_shard_c
 
 User = get_user_model()
 
@@ -248,7 +250,7 @@ class VaultCreateTest(TestCase):
     def test_rejects_mjpm_vault_type(self):
         user = self._make_family_user("kim@restassured.fr")
         resp = self._auth_client(user).post(
-            self.URL, {"vault_type": "gardien_mjpm"}, format="json"
+            self.URL, {"vault_type": "mjpm"}, format="json"
         )
         self.assertEqual(resp.status_code, 400)
 
@@ -292,10 +294,10 @@ class VaultCreateTest(TestCase):
         cp = ConditionalPermission.objects.get(beneficiary=b)
         self.assertEqual(cp.condition_type, ConditionalPermission.ConditionType.AFTER_SECOND_DEATH)
 
-    def test_conditional_permission_default_for_gardien_family(self):
+    def test_conditional_permission_default_for_proche(self):
         user = self._make_family_user("gardien_cp@restassured.fr")
         payload = {
-            "vault_type": "gardien_family",
+            "vault_type": "proche",
             "beneficiaries": [{"name": "Charlie", "beneficiary_type": "heir"}],
         }
         self._auth_client(user).post(self.URL, payload, format="json")
@@ -1331,7 +1333,7 @@ class MJPMDashboardTest(TestCase):
         org = user.mjpm_organisation
         ward_owner = self._make_family_user("ward_owner@restassured.fr")
         vault = Vault.objects.create(
-            vault_type=Vault.VaultType.GARDIEN_MJPM,
+            vault_type=Vault.VaultType.MJPM,
             owner=ward_owner,
             ward_name="Marie Dupont",
             mjpm_organisation=org,
@@ -1355,7 +1357,7 @@ class MJPMDashboardTest(TestCase):
         org2 = user2.mjpm_organisation
         other_owner = self._make_family_user("other_ward@restassured.fr")
         vault = Vault.objects.create(
-            vault_type=Vault.VaultType.GARDIEN_MJPM,
+            vault_type=Vault.VaultType.MJPM,
             owner=other_owner,
             ward_name="Other Ward",
             mjpm_organisation=org2,
@@ -1893,10 +1895,10 @@ class DeathDeclarationPostTest(DeathDeclarationTestBase):
         vault.refresh_from_db()
         self.assertEqual(vault.trigger_state, Vault.TriggerState.FULLY_TRIGGERED)
 
-    def test_gardien_vault_skips_half_triggered(self):
+    def test_proche_vault_skips_half_triggered(self):
         owner = self._make_family_user("owner4@test.fr")
         notaire_user, partner = self._make_notaire("n4@decl.fr")
-        vault = self._create_vault(owner, vault_type="gardien_family", notaire=partner)
+        vault = self._create_vault(owner, vault_type="proche", notaire=partner)
 
         resp = self._client(notaire_user).post(self._url(vault), self._payload(), format="json")
         self.assertEqual(resp.status_code, 201)
@@ -2277,8 +2279,19 @@ class DocumentArchiveTestBase(TestCase):
         return self._client(user).post(self._url(), payload, format="json")
 
 
+@override_settings(ARWEAVE_SIDECAR_URL=None)
 class DocumentArchiveMockModeTest(DocumentArchiveTestBase):
     """Mock mode (no ARWEAVE_SIDECAR_URL) — default state."""
+
+    def setUp(self):
+        super().setUp()
+        # Remove from os.environ too; arweave.py checks both sources.
+        self._saved_sidecar_url = os.environ.pop("ARWEAVE_SIDECAR_URL", None)
+
+    def tearDown(self):
+        if self._saved_sidecar_url is not None:
+            os.environ["ARWEAVE_SIDECAR_URL"] = self._saved_sidecar_url
+        super().tearDown()
 
     def test_mock_returns_201_with_mock_tx_id(self):
         resp = self._post()
@@ -2398,3 +2411,1310 @@ class DocumentArchiveSidecarTest(DocumentArchiveTestBase):
         self.assertEqual(resp.status_code, 502)
         self.doc.refresh_from_db()
         self.assertEqual(self.doc.arweave_tx_id, "")
+
+
+# ---------------------------------------------------------------------------
+# Session 18 — RecoveryCase + RecoveryFee
+# ---------------------------------------------------------------------------
+
+from decimal import Decimal
+
+
+class RecoveryCaseTestBase(TestCase):
+    """Shared helpers for RecoveryCase/RecoveryFee tests."""
+
+    def _make_family_user(self, email="rc_owner@test.fr"):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _make_active_notaire(self, email="rc_notaire@test.fr"):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        partner = NotairePartner.objects.create(
+            user=user, etude_name="Étude RC", is_active_partner=True,
+        )
+        return user, partner
+
+    def _make_vault(self, owner, notaire=None):
+        vault = Vault.objects.create(owner=owner, vault_type=Vault.VaultType.SOLO, notaire=notaire)
+        VaultOwnership.objects.create(vault=vault, user=owner, role=VaultOwnership.Role.PRIMARY_OWNER, granted_by=owner)
+        return vault
+
+    def _client(self, user):
+        c = APIClient()
+        c.force_authenticate(user=user)
+        return c
+
+    def _recovery_url(self, vault):
+        return f"/api/v1/notaires/vaults/{vault.id}/recovery/"
+
+    def _approve_url(self, vault):
+        return f"/api/v1/notaires/vaults/{vault.id}/recovery/approve/"
+
+    def _fee_url(self, vault):
+        return f"/api/v1/notaires/vaults/{vault.id}/recovery/fee/"
+
+
+class RecoveryCaseOpenTest(RecoveryCaseTestBase):
+    """POST /api/v1/notaires/vaults/{id}/recovery/ — open a recovery case."""
+
+    def test_notaire_can_open_recovery_case(self):
+        owner = self._make_family_user("open_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("open_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        resp = self._client(notaire_user).post(
+            self._recovery_url(vault),
+            {"death_verified_at": "2026-06-01T12:00:00Z"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["status"], "open")
+        self.assertTrue(RecoveryCase.objects.filter(vault=vault).exists())
+
+    def test_recovery_case_permitted_without_maintenance_subscription(self):
+        """Active-at-death policy: no billing check at case creation."""
+        owner = self._make_family_user("nomaint_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("nomaint_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        # Vault has no MaintenanceSubscription record at all
+        self.assertFalse(hasattr(vault, "maintenance_subscription") and vault.maintenance_subscription)
+        resp = self._client(notaire_user).post(self._recovery_url(vault), {}, format="json")
+        self.assertEqual(resp.status_code, 201)
+
+    def test_409_if_recovery_case_already_exists(self):
+        owner = self._make_family_user("dup_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("dup_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        RecoveryCase.objects.create(vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.OPEN)
+        resp = self._client(notaire_user).post(self._recovery_url(vault), {}, format="json")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.data["code"], "RECOVERY_CASE_ALREADY_EXISTS")
+
+    def test_404_if_vault_belongs_to_different_notaire(self):
+        owner = self._make_family_user("cross_owner@test.fr")
+        _, partner1 = self._make_active_notaire("cross_n1@test.fr")
+        notaire_user2, _ = self._make_active_notaire("cross_n2@test.fr")
+        vault = self._make_vault(owner, notaire=partner1)
+        resp = self._client(notaire_user2).post(self._recovery_url(vault), {}, format="json")
+        self.assertEqual(resp.status_code, 404)
+
+    def test_audit_log_recovery_case_opened(self):
+        owner = self._make_family_user("audit_rc_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("audit_rc_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        self._client(notaire_user).post(self._recovery_url(vault), {}, format="json")
+        self.assertTrue(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.RECOVERY_CASE_OPENED).exists()
+        )
+
+    def test_get_returns_404_when_no_recovery_case(self):
+        owner = self._make_family_user("get_norc_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("get_norc_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        resp = self._client(notaire_user).get(self._recovery_url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_get_returns_recovery_case(self):
+        owner = self._make_family_user("get_rc_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("get_rc_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        RecoveryCase.objects.create(vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.OPEN)
+        resp = self._client(notaire_user).get(self._recovery_url(vault))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["status"], "open")
+
+    def test_unauthenticated_returns_403(self):
+        owner = self._make_family_user("unauth_rc_owner@test.fr")
+        _, partner = self._make_active_notaire("unauth_rc_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        resp = APIClient().post(self._recovery_url(vault), {}, format="json")
+        self.assertIn(resp.status_code, [401, 403])
+
+
+class RecoveryCaseApproveTest(RecoveryCaseTestBase):
+    """POST /api/v1/notaires/vaults/{id}/recovery/approve/"""
+
+    def test_approve_transitions_awaiting_docs_to_approved(self):
+        owner = self._make_family_user("appr_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("appr_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.AWAITING_DOCS,
+        )
+        resp = self._client(notaire_user).post(self._approve_url(vault))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["status"], "approved")
+
+    def test_approve_sets_approved_by_and_approved_at(self):
+        owner = self._make_family_user("appr2_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("appr2_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        rc = RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.AWAITING_DOCS,
+        )
+        self._client(notaire_user).post(self._approve_url(vault))
+        rc.refresh_from_db()
+        self.assertEqual(rc.approved_by, notaire_user)
+        self.assertIsNotNone(rc.approved_at)
+
+    def test_approve_400_if_status_not_awaiting_docs(self):
+        owner = self._make_family_user("appr3_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("appr3_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.OPEN,
+        )
+        resp = self._client(notaire_user).post(self._approve_url(vault))
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data["code"], "INVALID_STATUS_TRANSITION")
+
+    def test_approve_creates_status_changed_audit_log(self):
+        owner = self._make_family_user("appr4_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("appr4_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.AWAITING_DOCS,
+        )
+        self._client(notaire_user).post(self._approve_url(vault))
+        self.assertTrue(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.RECOVERY_CASE_STATUS_CHANGED).exists()
+        )
+
+    def test_approve_404_no_recovery_case(self):
+        owner = self._make_family_user("appr5_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("appr5_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        resp = self._client(notaire_user).post(self._approve_url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+
+class RecoveryFeeComputeTest(TestCase):
+    """RecoveryFee.compute_fee() — floor €300, normal, cap €5,000."""
+
+    def test_floor_applies_below_20000(self):
+        # 1.5% of €10,000 = €150 → floor → €300
+        self.assertEqual(RecoveryFee.compute_fee(Decimal("10000")), Decimal("300"))
+
+    def test_normal_rate_between_floor_and_cap(self):
+        # 1.5% of €100,000 = €1,500
+        self.assertEqual(RecoveryFee.compute_fee(Decimal("100000")), Decimal("1500.00"))
+
+    def test_cap_applies_above_333333(self):
+        # 1.5% of €500,000 = €7,500 → cap → €5,000
+        self.assertEqual(RecoveryFee.compute_fee(Decimal("500000")), Decimal("5000"))
+
+    def test_exact_floor_boundary(self):
+        # 1.5% of €20,000 = €300 exactly = floor
+        self.assertEqual(RecoveryFee.compute_fee(Decimal("20000")), Decimal("300"))
+
+    def test_exact_cap_boundary(self):
+        # 1.5% of €333333.33 ≈ €5000 = cap
+        result = RecoveryFee.compute_fee(Decimal("333333.34"))
+        self.assertEqual(result, Decimal("5000"))
+
+
+class RecoveryFeeCreateTest(RecoveryCaseTestBase):
+    """POST /api/v1/notaires/vaults/{id}/recovery/fee/"""
+
+    def _make_approved_case(self, vault, notaire_user):
+        return RecoveryCase.objects.create(
+            vault=vault,
+            initiated_by=notaire_user,
+            status=RecoveryCase.Status.APPROVED,
+        )
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_creates_recovery_fee_and_checkout_session(self, mock_session, mock_key):
+        mock_session.return_value = {"id": "cs_test_abc", "url": "https://checkout.stripe.com/test"}
+        owner = self._make_family_user("fee_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("fee_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        self._make_approved_case(vault, notaire_user)
+
+        resp = self._client(notaire_user).post(
+            self._fee_url(vault), {"estate_value": "100000"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["fee_amount"], "1500.00")
+        self.assertEqual(resp.data["estate_value"], "100000.00")
+        self.assertIn("checkout_url", resp.data)
+        self.assertTrue(RecoveryFee.objects.filter(recovery_case__vault=vault).exists())
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_stripe_checkout_session_has_correct_metadata(self, mock_session, mock_key):
+        mock_session.return_value = {"id": "cs_meta_test", "url": "https://checkout.stripe.com/meta"}
+        owner = self._make_family_user("meta_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("meta_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        rc = self._make_approved_case(vault, notaire_user)
+
+        self._client(notaire_user).post(
+            self._fee_url(vault), {"estate_value": "100000"}, format="json"
+        )
+
+        call_kwargs = mock_session.call_args[1]
+        self.assertEqual(call_kwargs["metadata"]["recovery_case_id"], str(rc.id))
+        self.assertEqual(call_kwargs["metadata"]["vault_id"], str(vault.id))
+        self.assertEqual(call_kwargs["mode"], "payment")
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_400_if_recovery_case_not_approved(self, mock_session, mock_key):
+        owner = self._make_family_user("notapproved_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("notapproved_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        RecoveryCase.objects.create(vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.OPEN)
+
+        resp = self._client(notaire_user).post(
+            self._fee_url(vault), {"estate_value": "100000"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data["code"], "RECOVERY_CASE_NOT_APPROVED")
+        mock_session.assert_not_called()
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_409_if_recovery_fee_already_exists(self, mock_session, mock_key):
+        mock_session.return_value = {"id": "cs_dup", "url": "https://checkout.stripe.com/dup"}
+        owner = self._make_family_user("dupfee_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("dupfee_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        rc = self._make_approved_case(vault, notaire_user)
+        RecoveryFee.objects.create(
+            recovery_case=rc,
+            estate_value=Decimal("100000"),
+            fee_amount=Decimal("1500"),
+        )
+
+        resp = self._client(notaire_user).post(
+            self._fee_url(vault), {"estate_value": "100000"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.data["code"], "RECOVERY_FEE_ALREADY_EXISTS")
+
+
+class RecoveryWebhookTest(RecoveryCaseTestBase):
+    """Stripe checkout.session.completed webhook handling for recovery fees."""
+
+    def _post_event(self, event_payload: dict):
+        import json
+        return APIClient().post(
+            "/api/v1/notaires/stripe/webhook/",
+            data=json.dumps(event_payload),
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="valid_sig",
+        )
+
+    def _checkout_completed_event(self, recovery_case_id, vault_id, payment_intent="pi_test"):
+        return {
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "id": "cs_test",
+                    "payment_intent": payment_intent,
+                    "metadata": {
+                        "recovery_case_id": str(recovery_case_id),
+                        "vault_id": str(vault_id),
+                    },
+                }
+            },
+        }
+
+    def _make_paid_setup(self):
+        """Returns (vault, rc, rf, notaire_user) with fee unpaid."""
+        owner = self._make_family_user("wh_owner@test.fr")
+        notaire_user, partner = self._make_active_notaire("wh_notaire@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        rc = RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.PAYMENT_PENDING,
+        )
+        rf = RecoveryFee.objects.create(
+            recovery_case=rc,
+            estate_value=Decimal("100000"),
+            fee_amount=Decimal("1500"),
+            stripe_checkout_session_id="cs_test",
+            paid=False,
+        )
+        return vault, rc, rf, notaire_user
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_sets_recovery_fee_paid(self, mock_construct, mock_key, mock_secret):
+        vault, rc, rf, _ = self._make_paid_setup()
+        event = self._checkout_completed_event(rc.id, vault.id)
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        rf.refresh_from_db()
+        self.assertTrue(rf.paid)
+        self.assertIsNotNone(rf.paid_at)
+        self.assertEqual(rf.stripe_payment_intent_id, "pi_test")
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_transitions_recovery_case_to_paid(self, mock_construct, mock_key, mock_secret):
+        vault, rc, rf, _ = self._make_paid_setup()
+        event = self._checkout_completed_event(rc.id, vault.id)
+        mock_construct.return_value = event
+        self._post_event(event)
+        rc.refresh_from_db()
+        self.assertEqual(rc.status, RecoveryCase.Status.PAID)
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_creates_recovery_fee_paid_and_shard_release_unlocked_audit_logs(self, mock_construct, mock_key, mock_secret):
+        vault, rc, rf, _ = self._make_paid_setup()
+        event = self._checkout_completed_event(rc.id, vault.id)
+        mock_construct.return_value = event
+        self._post_event(event)
+        self.assertTrue(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.RECOVERY_FEE_PAID).exists()
+        )
+        self.assertTrue(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.SHARD_RELEASE_UNLOCKED).exists()
+        )
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_can_release_shard_c_true_after_webhook(self, mock_construct, mock_key, mock_secret):
+        vault, rc, rf, _ = self._make_paid_setup()
+        self.assertFalse(can_release_shard_c(vault))
+        event = self._checkout_completed_event(rc.id, vault.id)
+        mock_construct.return_value = event
+        self._post_event(event)
+        vault.refresh_from_db()
+        self.assertTrue(can_release_shard_c(vault))
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_idempotent_if_already_paid(self, mock_construct, mock_key, mock_secret):
+        vault, rc, rf, _ = self._make_paid_setup()
+        rf.paid = True
+        rf.save()
+        event = self._checkout_completed_event(rc.id, vault.id)
+        mock_construct.return_value = event
+        # Should not create duplicate audit logs
+        before_count = AuditLog.objects.filter(action=AuditLog.Action.RECOVERY_FEE_PAID).count()
+        self._post_event(event)
+        after_count = AuditLog.objects.filter(action=AuditLog.Action.RECOVERY_FEE_PAID).count()
+        self.assertEqual(before_count, after_count)
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_ignores_checkout_event_without_recovery_case_id(self, mock_construct, mock_key, mock_secret):
+        event = {
+            "type": "checkout.session.completed",
+            "data": {"object": {"id": "cs_other", "metadata": {}}},
+        }
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+
+
+class CanReleaseShardCTest(RecoveryCaseTestBase):
+    """can_release_shard_c() helper — billing-status-independent gate."""
+
+    def test_returns_false_when_no_recovery_case(self):
+        owner = self._make_family_user("norc_crs@test.fr")
+        _, partner = self._make_active_notaire("norc_crs_n@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        self.assertFalse(can_release_shard_c(vault))
+
+    def test_returns_false_when_recovery_case_exists_but_no_fee(self):
+        owner = self._make_family_user("nofee_crs@test.fr")
+        notaire_user, partner = self._make_active_notaire("nofee_crs_n@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        RecoveryCase.objects.create(vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.APPROVED)
+        self.assertFalse(can_release_shard_c(vault))
+
+    def test_returns_false_when_fee_not_paid(self):
+        owner = self._make_family_user("notpaid_crs@test.fr")
+        notaire_user, partner = self._make_active_notaire("notpaid_crs_n@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        rc = RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.PAYMENT_PENDING,
+        )
+        RecoveryFee.objects.create(
+            recovery_case=rc, estate_value=Decimal("100000"), fee_amount=Decimal("1500"), paid=False,
+        )
+        self.assertFalse(can_release_shard_c(vault))
+
+    def test_returns_true_when_fee_paid_and_status_paid(self):
+        owner = self._make_family_user("paid_crs@test.fr")
+        notaire_user, partner = self._make_active_notaire("paid_crs_n@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        rc = RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.PAID,
+        )
+        RecoveryFee.objects.create(
+            recovery_case=rc, estate_value=Decimal("100000"), fee_amount=Decimal("1500"), paid=True,
+        )
+        self.assertTrue(can_release_shard_c(vault))
+
+    def test_returns_true_when_fee_paid_and_status_released(self):
+        owner = self._make_family_user("released_crs@test.fr")
+        notaire_user, partner = self._make_active_notaire("released_crs_n@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        rc = RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.RELEASED,
+        )
+        RecoveryFee.objects.create(
+            recovery_case=rc, estate_value=Decimal("100000"), fee_amount=Decimal("1500"), paid=True,
+        )
+        self.assertTrue(can_release_shard_c(vault))
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Notaire directory
+# ---------------------------------------------------------------------------
+
+
+class NotaireDirectoryTest(TestCase):
+    """GET /api/v1/notaires/directory/"""
+
+    URL = "/api/v1/notaires/directory/"
+
+    def _make_family_user(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _make_notaire_user(self, email, active=True, city="Paris"):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        partner = NotairePartner.objects.create(
+            user=user, etude_name="Étude Test", is_active_partner=active,
+            city=city, display_name=f"Maître {email.split('@')[0]}",
+        )
+        return user, partner
+
+    def _client(self, user):
+        c = APIClient()
+        c.force_authenticate(user=user)
+        return c
+
+    def test_returns_active_notaires_only(self):
+        owner = self._make_family_user("dir_owner@test.fr")
+        _, active = self._make_notaire_user("dir_active@test.fr", active=True)
+        _, inactive = self._make_notaire_user("dir_inactive@test.fr", active=False)
+        resp = self._client(owner).get(self.URL)
+        self.assertEqual(resp.status_code, 200)
+        ids = [r["id"] for r in resp.data["results"]]
+        self.assertIn(str(active.id), ids)
+        self.assertNotIn(str(inactive.id), ids)
+
+    def test_city_filter_case_insensitive(self):
+        owner = self._make_family_user("dir_city_owner@test.fr")
+        _, lyon_n = self._make_notaire_user("dir_lyon@test.fr", city="Lyon")
+        _, paris_n = self._make_notaire_user("dir_paris@test.fr", city="Paris")
+        resp = self._client(owner).get(self.URL + "?city=lyon")
+        ids = [r["id"] for r in resp.data["results"]]
+        self.assertIn(str(lyon_n.id), ids)
+        self.assertNotIn(str(paris_n.id), ids)
+
+    def test_notaire_role_gets_403(self):
+        notaire_user, _ = self._make_notaire_user("dir_block@test.fr")
+        resp = self._client(notaire_user).get(self.URL)
+        self.assertEqual(resp.status_code, 403)
+
+    def test_mjpm_role_gets_403(self):
+        mjpm_user = User.objects.create_user(
+            username="dir_mjpm@test.fr", email="dir_mjpm@test.fr", password="pass!"
+        )
+        UserProfile.objects.create(user=mjpm_user, role=UserProfile.Role.MJPM_PRACTITIONER)
+        resp = self._client(mjpm_user).get(self.URL)
+        self.assertEqual(resp.status_code, 403)
+
+    def test_no_private_fields_in_response(self):
+        owner = self._make_family_user("dir_priv_owner@test.fr")
+        self._make_notaire_user("dir_priv_notaire@test.fr", active=True)
+        resp = self._client(owner).get(self.URL)
+        for result in resp.data["results"]:
+            self.assertNotIn("stripe_connect_account_id", result)
+            self.assertNotIn("siret", result)
+            self.assertIn("city", result)
+            self.assertIn("departement", result)
+            self.assertIn("is_plenitude_capable", result)
+
+    def test_unauthenticated_returns_401(self):
+        resp = APIClient().get(self.URL)
+        self.assertIn(resp.status_code, [401, 403])
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Client invite (notaire side)
+# ---------------------------------------------------------------------------
+
+
+class ClientInviteNotaireTest(TestCase):
+    """POST /api/v1/notaires/clients/invite/ and GET /api/v1/notaires/clients/invites/"""
+
+    POST_URL = "/api/v1/notaires/clients/invite/"
+    LIST_URL = "/api/v1/notaires/clients/invites/"
+
+    def _make_active_notaire(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        partner = NotairePartner.objects.create(
+            user=user, etude_name="Étude Invite", is_active_partner=True,
+        )
+        return user, partner
+
+    def _make_family_user(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _client(self, user):
+        c = APIClient()
+        c.force_authenticate(user=user)
+        return c
+
+    @patch("core.api_views.send_mail")
+    def test_post_creates_invite_returns_201(self, mock_mail):
+        notaire_user, partner = self._make_active_notaire("inv_n@test.fr")
+        resp = self._client(notaire_user).post(
+            self.POST_URL,
+            {"email": "client@example.com", "first_name": "Marie", "last_name": "Fontaine"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertIn("invite_id", resp.data)
+        self.assertTrue(ClientInvite.objects.filter(notaire=partner, email="client@example.com").exists())
+        mock_mail.assert_called_once()
+
+    @patch("core.api_views.send_mail")
+    def test_409_duplicate_email_same_notaire(self, mock_mail):
+        notaire_user, partner = self._make_active_notaire("inv_dup_n@test.fr")
+        ClientInvite.objects.create(
+            notaire=partner, email="dup@example.com",
+            first_name="X", last_name="Y", accepted=False,
+        )
+        resp = self._client(notaire_user).post(
+            self.POST_URL,
+            {"email": "dup@example.com", "first_name": "X", "last_name": "Y"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.data["code"], "INVITE_ALREADY_PENDING")
+
+    def test_409_if_existing_user_profile(self):
+        notaire_user, _ = self._make_active_notaire("inv_exist_n@test.fr")
+        self._make_family_user("existing@example.com")
+        resp = self._client(notaire_user).post(
+            self.POST_URL,
+            {"email": "existing@example.com", "first_name": "X", "last_name": "Y"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.data["code"], "USER_ALREADY_EXISTS")
+
+    def test_unauthenticated_returns_403(self):
+        resp = APIClient().post(
+            self.POST_URL,
+            {"email": "x@x.com", "first_name": "X", "last_name": "Y"},
+            format="json",
+        )
+        self.assertIn(resp.status_code, [401, 403])
+
+    def test_family_user_cannot_invite(self):
+        owner = self._make_family_user("inv_family_n@test.fr")
+        resp = self._client(owner).post(
+            self.POST_URL,
+            {"email": "x@x.com", "first_name": "X", "last_name": "Y"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 403)
+
+    @patch("core.api_views.send_mail")
+    def test_get_list_returns_notaires_invites(self, mock_mail):
+        notaire_user, partner = self._make_active_notaire("inv_list_n@test.fr")
+        ClientInvite.objects.create(
+            notaire=partner, email="a@ex.com", first_name="A", last_name="B",
+        )
+        resp = self._client(notaire_user).get(self.LIST_URL)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.data), 1)
+        self.assertEqual(resp.data[0]["email"], "a@ex.com")
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Client invite accept (public endpoint)
+# ---------------------------------------------------------------------------
+
+
+class ClientInviteAcceptTest(TestCase):
+    """POST /api/v1/invites/{token}/accept/"""
+
+    def _make_active_notaire(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        partner = NotairePartner.objects.create(
+            user=user, etude_name="Étude Accept", is_active_partner=True,
+        )
+        return user, partner
+
+    def _make_invite(self, notaire, email="invitee@example.com", accepted=False, days_offset=10):
+        from django.utils import timezone as tz
+        return ClientInvite.objects.create(
+            notaire=notaire,
+            email=email,
+            first_name="Marie",
+            last_name="Fontaine",
+            expires_at=tz.now() + timedelta(days=days_offset),
+            accepted=accepted,
+        )
+
+    def _url(self, token):
+        return f"/api/v1/invites/{token}/accept/"
+
+    def test_valid_token_creates_user_marks_accepted(self):
+        _, partner = self._make_active_notaire("acc_n@test.fr")
+        invite = self._make_invite(partner)
+        resp = APIClient().post(self._url(invite.token))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.data["user_created"])
+        self.assertEqual(resp.data["email"], "invitee@example.com")
+        invite.refresh_from_db()
+        self.assertTrue(invite.accepted)
+        self.assertIsNotNone(invite.accepted_at)
+        self.assertTrue(User.objects.filter(email="invitee@example.com").exists())
+
+    def test_expired_token_returns_410(self):
+        _, partner = self._make_active_notaire("acc_exp_n@test.fr")
+        invite = self._make_invite(partner, email="expired@example.com", days_offset=-1)
+        resp = APIClient().post(self._url(invite.token))
+        self.assertEqual(resp.status_code, 410)
+
+    def test_already_accepted_token_returns_410(self):
+        _, partner = self._make_active_notaire("acc_used_n@test.fr")
+        invite = self._make_invite(partner, email="used@example.com", accepted=True)
+        resp = APIClient().post(self._url(invite.token))
+        self.assertEqual(resp.status_code, 410)
+
+    def test_invalid_token_returns_404(self):
+        resp = APIClient().post("/api/v1/invites/notarealtoken/accept/")
+        self.assertEqual(resp.status_code, 404)
+
+    def test_existing_user_email_accepted_user_created_false(self):
+        _, partner = self._make_active_notaire("acc_exist_n@test.fr")
+        User.objects.create_user(
+            username="already@example.com", email="already@example.com", password="pass!"
+        )
+        invite = self._make_invite(partner, email="already@example.com")
+        resp = APIClient().post(self._url(invite.token))
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.data["user_created"])
+        invite.refresh_from_db()
+        self.assertTrue(invite.accepted)
+
+    def test_audit_log_created_on_accept(self):
+        _, partner = self._make_active_notaire("acc_audit_n@test.fr")
+        invite = self._make_invite(partner, email="audit_acc@example.com")
+        APIClient().post(self._url(invite.token))
+        self.assertTrue(
+            AuditLog.objects.filter(action=AuditLog.Action.NOTAIRE_CLIENT_INVITED).exists()
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Vault checkout (Stripe)
+# ---------------------------------------------------------------------------
+
+
+class VaultCheckoutTest(TestCase):
+    """POST /api/v1/vaults/checkout/"""
+
+    URL = "/api/v1/vaults/checkout/"
+
+    def _make_family_user(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _client(self, user):
+        c = APIClient()
+        c.force_authenticate(user=user)
+        return c
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_returns_checkout_url(self, mock_session, mock_key):
+        mock_session.return_value = {"url": "https://checkout.stripe.com/pay/cs_test"}
+        user = self._make_family_user("checkout_owner@test.fr")
+        resp = self._client(user).post(
+            self.URL, {"vault_type": "solo", "plenitude": False}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("checkout_url", resp.data)
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_proche_always_includes_plenitude_line_item(self, mock_session, mock_key):
+        mock_session.return_value = {"url": "https://checkout.stripe.com/pay/cs_proche"}
+        user = self._make_family_user("proche_checkout@test.fr")
+        self._client(user).post(
+            self.URL, {"vault_type": "proche", "plenitude": False}, format="json"
+        )
+        call_kwargs = mock_session.call_args[1]
+        names = [li["price_data"]["product_data"]["name"] for li in call_kwargs["line_items"]]
+        self.assertTrue(any("Plénitude" in n for n in names))
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_vault_metadata_has_no_recovery_case_id(self, mock_session, mock_key):
+        mock_session.return_value = {"url": "https://checkout.stripe.com/pay/cs_nometa"}
+        user = self._make_family_user("nometa_owner@test.fr")
+        self._client(user).post(
+            self.URL, {"vault_type": "solo", "plenitude": False}, format="json"
+        )
+        metadata = mock_session.call_args[1]["metadata"]
+        self.assertNotIn("recovery_case_id", metadata)
+        self.assertIn("vault_type", metadata)
+        self.assertIn("user_id", metadata)
+
+
+class VaultCheckoutWebhookTest(TestCase):
+    """Stripe webhook vault_type branch creates Vault."""
+
+    def _make_family_user(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _make_active_notaire(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        partner = NotairePartner.objects.create(
+            user=user, etude_name="Étude WH", is_active_partner=True,
+        )
+        return user, partner
+
+    def _post_event(self, event_payload):
+        import json
+        return APIClient().post(
+            "/api/v1/notaires/stripe/webhook/",
+            data=json.dumps(event_payload),
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="valid_sig",
+        )
+
+    def _vault_purchase_event(self, user, vault_type="solo", plenitude="false", notaire_id=""):
+        return {
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "id": "cs_vault_test",
+                    "metadata": {
+                        "vault_type": vault_type,
+                        "user_id": str(user.id),
+                        "plenitude": plenitude,
+                        "notaire_id": notaire_id,
+                    },
+                }
+            },
+        }
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_webhook_vault_type_creates_vault(self, mock_construct, mock_key, mock_secret):
+        user = self._make_family_user("wh_vault_owner@test.fr")
+        event = self._vault_purchase_event(user)
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(Vault.objects.filter(owner=user, vault_type="solo").exists())
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_webhook_vault_type_with_notaire_id_assigns_notaire(self, mock_construct, mock_key, mock_secret):
+        user = self._make_family_user("wh_notaire_owner@test.fr")
+        _, partner = self._make_active_notaire("wh_notaire@test.fr")
+        event = self._vault_purchase_event(user, notaire_id=str(partner.id))
+        mock_construct.return_value = event
+        self._post_event(event)
+        vault = Vault.objects.get(owner=user)
+        self.assertEqual(vault.notaire_id, partner.id)
+        self.assertTrue(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.NOTAIRE_ASSIGNED).exists()
+        )
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_webhook_proche_sets_plenitude_purchased(self, mock_construct, mock_key, mock_secret):
+        user = self._make_family_user("wh_proche_owner@test.fr")
+        event = self._vault_purchase_event(user, vault_type="proche")
+        mock_construct.return_value = event
+        self._post_event(event)
+        vault = Vault.objects.get(owner=user)
+        self.assertTrue(vault.plenitude_purchased)
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Maintenance checkout
+# ---------------------------------------------------------------------------
+
+
+class MaintenanceCheckoutTest(TestCase):
+    """POST /api/v1/vaults/{vault_id}/maintenance/checkout/"""
+
+    def _make_family_user(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _make_vault(self, owner):
+        vault = Vault.objects.create(owner=owner, vault_type=Vault.VaultType.SOLO)
+        VaultOwnership.objects.create(
+            vault=vault, user=owner, role=VaultOwnership.Role.PRIMARY_OWNER, granted_by=owner,
+        )
+        return vault
+
+    def _client(self, user):
+        c = APIClient()
+        c.force_authenticate(user=user)
+        return c
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_returns_checkout_url(self, mock_session, mock_key):
+        mock_session.return_value = {"url": "https://checkout.stripe.com/pay/cs_maint"}
+        user = self._make_family_user("maint_owner@test.fr")
+        vault = self._make_vault(user)
+        resp = self._client(user).post(f"/api/v1/vaults/{vault.id}/maintenance/checkout/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("checkout_url", resp.data)
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_400_if_already_active_maintenance_subscription(self, mock_session, mock_key):
+        user = self._make_family_user("maint_dup@test.fr")
+        vault = self._make_vault(user)
+        MaintenanceSubscription.objects.create(
+            vault=vault, status=MaintenanceSubscription.Status.ACTIVE,
+        )
+        resp = self._client(user).post(f"/api/v1/vaults/{vault.id}/maintenance/checkout/")
+        self.assertEqual(resp.status_code, 400)
+        mock_session.assert_not_called()
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_webhook_maintenance_creates_subscription(self, mock_construct, mock_key, mock_secret):
+        import json
+        user = self._make_family_user("maint_wh_owner@test.fr")
+        vault = self._make_vault(user)
+        event = {
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "id": "cs_maint_wh",
+                    "subscription": "sub_test123",
+                    "metadata": {
+                        "vault_id": str(vault.id),
+                        "subscription_type": "maintenance",
+                    },
+                }
+            },
+        }
+        mock_construct.return_value = event
+        resp = APIClient().post(
+            "/api/v1/notaires/stripe/webhook/",
+            data=json.dumps(event),
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="valid_sig",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(
+            MaintenanceSubscription.objects.filter(
+                vault=vault, status=MaintenanceSubscription.Status.ACTIVE
+            ).exists()
+        )
+
+
+# ---------------------------------------------------------------------------
+# Session 20 — Solana audit anchoring tests
+# ---------------------------------------------------------------------------
+
+from io import StringIO  # noqa: E402
+from django.core.management import call_command  # noqa: E402
+from core.services import anchor as anchor_service  # noqa: E402
+
+
+class MerkleRootTest(TestCase):
+    """compute_merkle_root determinism. Vectors are mirrored in merkle.ts —
+    the same inputs must yield these exact roots in the Node sidecar."""
+
+    E1 = [{"id": "test-1", "action": "VAULT_CREATED", "timestamp": "2026-06-19T00:00:00Z",
+           "user_id": None, "vault_id": None, "metadata": {}}]
+    E2 = E1 + [{"id": "test-2", "action": "VAULT_SEALED", "timestamp": "2026-06-19T01:00:00Z",
+                "user_id": "u1", "vault_id": "v1", "metadata": {"b": 2, "a": 1}}]
+    E3 = E2 + [{"id": "test-3", "action": "DOCUMENT_UPLOADED", "timestamp": "2026-06-19T02:00:00Z",
+                "user_id": None, "vault_id": "v1", "metadata": {}}]
+
+    def test_single_entry_vector(self):
+        self.assertEqual(
+            anchor_service.compute_merkle_root(self.E1),
+            "02eba0b3471a8bf1430b1256bb091b16a7fd1af7d56fca6b135771aa03314407",
+        )
+
+    def test_two_entry_vector(self):
+        self.assertEqual(
+            anchor_service.compute_merkle_root(self.E2),
+            "131081cef862729d68caf498656c242198356c9f36ac1d13f7d392d5fddd1d3b",
+        )
+
+    def test_three_entry_vector_duplicate_last(self):
+        self.assertEqual(
+            anchor_service.compute_merkle_root(self.E3),
+            "45eb695203389c4882c0e6e0158e266fc315b52379aeb77f6cbd31cb6a4f80c6",
+        )
+
+    def test_metadata_key_order_irrelevant(self):
+        a = [{"id": "x", "action": "A", "timestamp": "T", "user_id": None,
+              "vault_id": None, "metadata": {"a": 1, "b": 2}}]
+        b = [{"id": "x", "action": "A", "timestamp": "T", "user_id": None,
+              "vault_id": None, "metadata": {"b": 2, "a": 1}}]
+        self.assertEqual(
+            anchor_service.compute_merkle_root(a),
+            anchor_service.compute_merkle_root(b),
+        )
+
+    def test_empty_raises(self):
+        with self.assertRaises(anchor_service.AnchorError):
+            anchor_service.compute_merkle_root([])
+
+    def test_root_is_64_hex(self):
+        root = anchor_service.compute_merkle_root(self.E1)
+        self.assertEqual(len(root), 64)
+        int(root, 16)  # parses as hex — raises if not
+
+
+class _AnchorTestBase(TestCase):
+    def _make_entries(self, n=3):
+        return [
+            AuditLog.objects.create(action=AuditLog.Action.VAULT_CREATED, metadata={"i": i})
+            for i in range(n)
+        ]
+
+
+@override_settings(CHAIN_SIDECAR_URL=None)
+class SolanaAnchorMockTest(_AnchorTestBase):
+    def setUp(self):
+        self._saved = os.environ.pop("CHAIN_SIDECAR_URL", None)
+
+    def tearDown(self):
+        if self._saved is not None:
+            os.environ["CHAIN_SIDECAR_URL"] = self._saved
+
+    def test_creates_anchor_record(self):
+        anchor = anchor_service.anchor_batch(self._make_entries())
+        self.assertEqual(anchor.batch_size, 3)
+        self.assertEqual(anchor.anchor_chain, AuditAnchor.Chain.SOLANA)
+        self.assertEqual(anchor.solana_cluster, "mock")
+        self.assertTrue(anchor.solana_tx_signature.startswith("MOCK-SOLANA-"))
+        self.assertEqual(len(anchor.merkle_root), 64)
+        self.assertIsNotNone(anchor.solana_anchored_at)
+
+    def test_links_entries(self):
+        entries = self._make_entries()
+        anchor = anchor_service.anchor_batch(entries)
+        self.assertEqual(anchor.entries.count(), 3)
+        for e in entries:
+            e.refresh_from_db()
+            self.assertEqual(e.anchor_id, anchor.id)
+
+    def test_no_http_call_in_mock_mode(self):
+        with patch("core.services.anchor.requests.post") as mock_post:
+            anchor_service.anchor_batch(self._make_entries())
+        mock_post.assert_not_called()
+
+    def test_empty_batch_raises(self):
+        with self.assertRaises(anchor_service.AnchorError):
+            anchor_service.anchor_batch([])
+
+
+class SolanaAnchorSidecarTest(_AnchorTestBase):
+    @patch("core.services.anchor.requests.post")
+    def test_sidecar_response_mapped(self, mock_post):
+        resp = MagicMock()
+        resp.json.return_value = {
+            "tx_signature": "5xSolanaSig", "chain": "solana-devnet",
+            "merkle_root": "ab" * 32, "batch_size": 3, "slot": 12345,
+            "anchored_at": 1750000000,
+        }
+        resp.raise_for_status = MagicMock()
+        mock_post.return_value = resp
+        with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+            anchor = anchor_service.anchor_batch(self._make_entries())
+        self.assertEqual(anchor.solana_tx_signature, "5xSolanaSig")
+        self.assertEqual(anchor.solana_cluster, "solana-devnet")
+        self.assertEqual(anchor.solana_slot, 12345)
+        self.assertEqual(anchor.merkle_root, "ab" * 32)
+        self.assertEqual(anchor.anchor_chain, AuditAnchor.Chain.SOLANA)
+        mock_post.assert_called_once()
+        posted = mock_post.call_args[1]["json"]
+        self.assertEqual(len(posted["entries"]), 3)
+        self.assertIn("/anchor", mock_post.call_args[0][0])
+
+    @patch("core.services.anchor.requests.post")
+    def test_sidecar_failure_raises_anchor_error(self, mock_post):
+        mock_post.side_effect = Exception("unreachable")
+        with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+            with self.assertRaises(anchor_service.AnchorError):
+                anchor_service.anchor_batch(self._make_entries())
+
+
+@override_settings(CHAIN_SIDECAR_URL=None)
+class AnchorAuditLogsCommandTest(_AnchorTestBase):
+    def setUp(self):
+        self._saved = os.environ.pop("CHAIN_SIDECAR_URL", None)
+
+    def tearDown(self):
+        if self._saved is not None:
+            os.environ["CHAIN_SIDECAR_URL"] = self._saved
+
+    def _run(self, *args):
+        out = StringIO()
+        call_command("anchor_audit_logs", *args, stdout=out)
+        return out.getvalue()
+
+    def test_anchors_unanchored_entries(self):
+        self._make_entries(4)
+        out = self._run()
+        self.assertIn("Anchored 4 entries on Solana", out)
+        self.assertEqual(AuditAnchor.objects.count(), 1)
+
+    def test_dry_run_no_writes(self):
+        self._make_entries(3)
+        out = self._run("--dry-run")
+        self.assertIn("[dry-run]", out)
+        self.assertEqual(AuditAnchor.objects.count(), 0)
+        self.assertFalse(AuditLog.objects.filter(anchor__isnull=False).exists())
+
+    def test_no_entries_message(self):
+        self.assertIn("No un-anchored", self._run())
+
+    def test_already_anchored_excluded(self):
+        self._make_entries(2)
+        self._run()
+        self._make_entries(1)
+        out = self._run()
+        self.assertIn("Anchored 1 entries", out)
+        self.assertEqual(AuditAnchor.objects.count(), 2)
+
+
+# ---------------------------------------------------------------------------
+# Session 21 — L2 anchoring + dual-chain tests
+# ---------------------------------------------------------------------------
+
+
+def _anchor_resp(json_data):
+    r = MagicMock()
+    r.json.return_value = json_data
+    r.raise_for_status = MagicMock()
+    return r
+
+
+def _dispatching_post(solana_ok=True, l2_ok=True):
+    """Mock requests.post that routes by URL and can fail either leg."""
+    def _post(url, json=None, timeout=None, **kw):
+        n = len((json or {}).get("entries", []))
+        if url.endswith("/anchor-l2"):
+            if not l2_ok:
+                raise Exception("l2 down")
+            return _anchor_resp({
+                "tx_hash": "0x" + "ab" * 32, "chain": "base-sepolia",
+                "contract_address": "0x" + "11" * 20, "merkle_root": "cd" * 32,
+                "batch_size": n, "sequence_number": 5, "anchored_at": 1750000000,
+            })
+        if not solana_ok:
+            raise Exception("solana down")
+        return _anchor_resp({
+            "tx_signature": "SolSig", "chain": "solana-devnet",
+            "merkle_root": "cd" * 32, "batch_size": n, "slot": 99,
+            "anchored_at": 1750000000,
+        })
+    return _post
+
+
+@override_settings(CHAIN_SIDECAR_URL=None)
+class L2AnchorMockTest(_AnchorTestBase):
+    def setUp(self):
+        self._saved = os.environ.pop("CHAIN_SIDECAR_URL", None)
+
+    def tearDown(self):
+        if self._saved is not None:
+            os.environ["CHAIN_SIDECAR_URL"] = self._saved
+
+    def test_anchor_batch_l2_returns_mock_dict(self):
+        data = anchor_service.anchor_batch_l2(self._make_entries())
+        self.assertTrue(data["tx_hash"].startswith("MOCK-L2-"))
+        self.assertEqual(data["chain"], "mock")
+        self.assertEqual(data["contract_address"], "0x" + "0" * 40)
+        self.assertEqual(data["sequence_number"], 0)
+        self.assertEqual(data["batch_size"], 3)
+        self.assertEqual(len(data["merkle_root"]), 64)
+
+    def test_anchor_batch_l2_empty_raises(self):
+        with self.assertRaises(anchor_service.AnchorError):
+            anchor_service.anchor_batch_l2([])
+
+    def test_l2_record_mock(self):
+        anchor = anchor_service.anchor_batch_l2_record(self._make_entries())
+        self.assertEqual(anchor.anchor_chain, AuditAnchor.Chain.L2)
+        self.assertTrue(anchor.l2_tx_hash.startswith("MOCK-L2-"))
+        self.assertEqual(anchor.l2_chain, "mock")
+        self.assertEqual(anchor.entries.count(), 3)
+
+
+class L2AnchorSidecarTest(_AnchorTestBase):
+    @patch("core.services.anchor.requests.post", new_callable=lambda: _dispatching_post())
+    def test_anchor_batch_l2_maps_sidecar(self, _post):
+        with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+            data = anchor_service.anchor_batch_l2(self._make_entries())
+        self.assertEqual(data["tx_hash"], "0x" + "ab" * 32)
+        self.assertEqual(data["chain"], "base-sepolia")
+        self.assertEqual(data["sequence_number"], 5)
+
+    def test_anchor_batch_l2_503_raises(self):
+        resp = MagicMock()
+        resp.raise_for_status.side_effect = Exception("503 Service Unavailable")
+        with patch("core.services.anchor.requests.post", return_value=resp):
+            with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+                with self.assertRaises(anchor_service.AnchorError):
+                    anchor_service.anchor_batch_l2(self._make_entries())
+
+
+@override_settings(CHAIN_SIDECAR_URL=None)
+class DualChainAnchorMockTest(_AnchorTestBase):
+    """Both legs mock-succeed when no sidecar URL is set."""
+    def setUp(self):
+        self._saved = os.environ.pop("CHAIN_SIDECAR_URL", None)
+
+    def tearDown(self):
+        if self._saved is not None:
+            os.environ["CHAIN_SIDECAR_URL"] = self._saved
+
+    def test_both_succeed_single_record(self):
+        anchor = anchor_service.anchor_batch_both(self._make_entries())
+        self.assertEqual(anchor.anchor_chain, AuditAnchor.Chain.BOTH)
+        self.assertTrue(anchor.solana_tx_signature.startswith("MOCK-SOLANA-"))
+        self.assertTrue(anchor.l2_tx_hash.startswith("MOCK-L2-"))
+        self.assertEqual(anchor.entries.count(), 3)
+        self.assertEqual(AuditAnchor.objects.count(), 1)
+
+
+class DualChainPartialFailureTest(_AnchorTestBase):
+    def test_solana_ok_l2_fails_downgrades_to_solana(self):
+        with patch("core.services.anchor.requests.post",
+                   side_effect=_dispatching_post(solana_ok=True, l2_ok=False)):
+            with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+                anchor = anchor_service.anchor_batch_both(self._make_entries())
+        self.assertEqual(anchor.anchor_chain, AuditAnchor.Chain.SOLANA)
+        self.assertEqual(anchor.solana_tx_signature, "SolSig")
+        self.assertEqual(anchor.l2_tx_hash, "")
+        self.assertEqual(anchor.entries.count(), 3)
+
+    def test_l2_ok_solana_fails_downgrades_to_l2(self):
+        with patch("core.services.anchor.requests.post",
+                   side_effect=_dispatching_post(solana_ok=False, l2_ok=True)):
+            with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+                anchor = anchor_service.anchor_batch_both(self._make_entries())
+        self.assertEqual(anchor.anchor_chain, AuditAnchor.Chain.L2)
+        self.assertEqual(anchor.l2_tx_hash, "0x" + "ab" * 32)
+        self.assertEqual(anchor.solana_tx_signature, "")
+        self.assertEqual(anchor.entries.count(), 3)
+
+    def test_both_fail_raises(self):
+        with patch("core.services.anchor.requests.post",
+                   side_effect=_dispatching_post(solana_ok=False, l2_ok=False)):
+            with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+                with self.assertRaises(anchor_service.AnchorError):
+                    anchor_service.anchor_batch_both(self._make_entries())
+
+
+@override_settings(CHAIN_SIDECAR_URL=None)
+class AnchorCommandChainBothTest(_AnchorTestBase):
+    def setUp(self):
+        self._saved = os.environ.pop("CHAIN_SIDECAR_URL", None)
+
+    def tearDown(self):
+        if self._saved is not None:
+            os.environ["CHAIN_SIDECAR_URL"] = self._saved
+
+    def _run(self, *args):
+        out = StringIO()
+        call_command("anchor_audit_logs", *args, stdout=out)
+        return out.getvalue()
+
+    def test_chain_both_creates_single_record(self):
+        self._make_entries(3)
+        out = self._run("--chain", "both")
+        self.assertIn("chain(s)=both", out)
+        self.assertEqual(AuditAnchor.objects.count(), 1)
+        anchor = AuditAnchor.objects.first()
+        self.assertEqual(anchor.anchor_chain, AuditAnchor.Chain.BOTH)
+        self.assertTrue(anchor.solana_tx_signature)
+        self.assertTrue(anchor.l2_tx_hash)
+
+    def test_chain_l2_creates_l2_record(self):
+        self._make_entries(2)
+        out = self._run("--chain", "l2")
+        self.assertIn("on L2", out)
+        anchor = AuditAnchor.objects.first()
+        self.assertEqual(anchor.anchor_chain, AuditAnchor.Chain.L2)
+
+    def test_chain_both_dry_run_no_writes(self):
+        self._make_entries(3)
+        out = self._run("--chain", "both", "--dry-run")
+        self.assertIn("[dry-run]", out)
+        self.assertEqual(AuditAnchor.objects.count(), 0)
+
+
+# ---------------------------------------------------------------------------
+# Code-review fixes (post-Session 21 review)
+# ---------------------------------------------------------------------------
+
+
+class SolanaAnchorMissingMerkleRootTest(_AnchorTestBase):
+    """Fix 2 — _solana_result() must raise AnchorError when sidecar omits merkle_root."""
+
+    @patch("core.services.anchor.requests.post")
+    def test_missing_merkle_root_raises_anchor_error(self, mock_post):
+        resp = MagicMock()
+        resp.json.return_value = {"tx_signature": "abc", "chain": "solana-devnet", "slot": 1, "anchored_at": 1750000000}
+        resp.raise_for_status = MagicMock()
+        mock_post.return_value = resp
+        with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+            with self.assertRaises(anchor_service.AnchorError) as ctx:
+                anchor_service.anchor_batch(self._make_entries())
+        self.assertIn("merkle_root", str(ctx.exception))
+
+
+class L2AnchorMissingMerkleRootTest(_AnchorTestBase):
+    """Fix 3 — _l2_response() must raise AnchorError when sidecar omits merkle_root."""
+
+    @patch("core.services.anchor.requests.post")
+    def test_missing_merkle_root_raises_anchor_error(self, mock_post):
+        resp = MagicMock()
+        resp.json.return_value = {"tx_hash": "0xabc", "chain": "base-sepolia", "contract_address": "0x1", "batch_size": 3, "sequence_number": 1, "anchored_at": 1750000000}
+        resp.raise_for_status = MagicMock()
+        mock_post.return_value = resp
+        with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+            with self.assertRaises(anchor_service.AnchorError) as ctx:
+                anchor_service.anchor_batch_l2_record(self._make_entries())
+        self.assertIn("merkle_root", str(ctx.exception))
+        self.assertFalse(AuditLog.objects.filter(anchor__isnull=False).exists())

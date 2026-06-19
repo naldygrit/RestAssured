@@ -1,28 +1,31 @@
 /**
  * Chain sidecar service — blockchain operations for RestAssured.
  *
- * Session 14: POST /upload — Arweave document storage (mock now, Turbo in Session 15)
- * Session 15: L2 audit log Merkle root anchoring (Base or Optimism via viem)
- * Session 16: ERC-4337 smart account provisioning for heirs (Alchemy Account Kit)
+ * Session 14: POST /upload shell (mock)
+ * Session 16: Arweave Turbo SDK wired — real uploads active when ARWEAVE_WALLET_JWK is set
+ * Session 17: L2 audit log Merkle root anchoring (Base or Optimism via viem)
+ * Session 18: ERC-4337 smart account provisioning for heirs (Alchemy Account Kit)
  *
  * This service is internal only (chain.restassured.fr, not user-facing).
  * The Django API calls it; no external client calls it directly.
  *
- * Session 15 — wiring real Arweave Turbo upload:
- *   1. npm install @ardrive/turbo-sdk
- *   2. Replace mock body in POST /upload with:
- *        const turbo = TurboFactory.authenticated({ privateKey: JSON.parse(walletJwk) })
- *        const { id } = await turbo.uploadFile({ fileStreamFactory: () => Readable.from(buf) })
- *        return res.json({ tx_id: id, gateway_url: `${gateway}/${id}` })
- *   3. Set ARWEAVE_WALLET_JWK env var to the funded wallet JWK JSON.
- *   Django client (core/services/arweave.py) requires no changes — contract is locked.
- *
  * OpenAPI contract (POST /upload):
  *   Request:  { document_id: string, encrypted_bytes_b64: string }
  *   Response: { tx_id: string, gateway_url: string }
+ *
+ * Security:
+ *   ARWEAVE_WALLET_JWK is never logged, never returned in any response.
+ *   Only encrypted bytes are uploaded to Arweave — plaintext never leaves the client.
+ *   tx_id is public by design (Arweave is a public ledger); unreadable without vault key.
  */
+import "dotenv/config";
 import crypto from "crypto";
-import express, { Request, Response } from "express";
+import { Readable } from "stream";
+import express, { Request, Response, NextFunction } from "express";
+import { TurboFactory } from "@ardrive/turbo-sdk";
+import { computeMerkleRoot, AnchorEntry } from "./merkle";
+import { anchorOnSolana, solanaMode } from "./solana";
+import { anchorOnL2, l2Mode, l2ChainName } from "./l2";
 
 const app = express();
 const PORT = process.env.PORT ?? 4000;
@@ -30,19 +33,148 @@ const GATEWAY = (process.env.ARWEAVE_GATEWAY_URL ?? "https://arweave.net").repla
 
 app.use(express.json({ limit: "50mb" }));
 
+// Shared-secret auth. Django sends X-Internal-Auth: $CHAIN_SIDECAR_AUTH_TOKEN.
+// If SIDECAR_AUTH_TOKEN is unset, auth is skipped entirely (dev / mock mode).
+const SIDECAR_AUTH_TOKEN = process.env.SIDECAR_AUTH_TOKEN ?? "";
+if (SIDECAR_AUTH_TOKEN) {
+  console.log("[chain-sidecar] Auth enforced via X-Internal-Auth header");
+} else {
+  console.warn("[chain-sidecar] SIDECAR_AUTH_TOKEN not set — auth skipped (dev mode)");
+}
+app.use((req: Request, res: Response, next: NextFunction) => {
+  // GET /health is exempt — used by orchestration health checks.
+  if (req.path === "/health" && req.method === "GET") return next();
+  if (!SIDECAR_AUTH_TOKEN) return next();
+  if (req.headers["x-internal-auth"] !== SIDECAR_AUTH_TOKEN) {
+    res.status(401).json({ error: "unauthorized" });
+    return;
+  }
+  next();
+});
+
+// Initialise Turbo client once at startup. TurboFactory.authenticated() is synchronous.
+// If wallet is absent or malformed, fall back to mock mode rather than crashing.
+let turbo: ReturnType<typeof TurboFactory.authenticated> | null = null;
+const walletJwk = process.env.ARWEAVE_WALLET_JWK;
+if (walletJwk) {
+  try {
+    turbo = TurboFactory.authenticated({ privateKey: JSON.parse(walletJwk) });
+    console.log("[chain-sidecar] Turbo client initialised — real uploads active");
+  } catch (err) {
+    console.error("[chain-sidecar] Turbo init failed — falling back to mock mode:", err);
+  }
+} else {
+  console.warn("[chain-sidecar] ARWEAVE_WALLET_JWK not set — mock mode active");
+}
+
 app.get("/health", (_req: Request, res: Response) => {
-  res.json({ status: "ok", service: "chain-sidecar", sessions_built: ["session-14-shell"] });
+  res.json({
+    status: "ok",
+    service: "chain-sidecar",
+    mode: turbo ? "real" : "mock",
+    solana: solanaMode(),
+    l2: l2Mode(),
+    l2_chain: l2ChainName(),
+    sessions_built: [
+      "session-14-shell",
+      "session-16-turbo",
+      "session-20-solana-anchor",
+      "session-21-l2-anchor",
+    ],
+  });
+});
+
+/**
+ * Validate and coerce a request body of audit-log entries into AnchorEntry[].
+ * Shared by POST /anchor (Solana) and POST /anchor-l2 (Session 21).
+ * Returns null with the entries unset when the body is malformed.
+ */
+function parseEntries(body: unknown): AnchorEntry[] | null {
+  const entries = (body as { entries?: unknown })?.entries;
+  if (!Array.isArray(entries) || entries.length === 0) return null;
+  for (const e of entries) {
+    if (!e || typeof e !== "object") return null;
+    const r = e as Record<string, unknown>;
+    if (typeof r.id !== "string" || typeof r.action !== "string" || typeof r.timestamp !== "string") {
+      return null;
+    }
+  }
+  return entries as AnchorEntry[];
+}
+
+/**
+ * POST /anchor — Solana memo anchoring (Session 20).
+ *
+ * Body:  { entries: [{ id, action, timestamp, user_id, vault_id, metadata }] }
+ * Computes the Merkle root, writes it to Solana (or mock), returns:
+ *   { tx_signature, chain, merkle_root, batch_size, slot, anchored_at }
+ */
+app.post("/anchor", async (req: Request, res: Response) => {
+  const entries = parseEntries(req.body);
+  if (!entries) {
+    res.status(400).json({ error: "entries must be a non-empty array of {id, action, timestamp, ...}" });
+    return;
+  }
+
+  const merkleRoot = computeMerkleRoot(entries);
+  try {
+    const result = await anchorOnSolana(merkleRoot);
+    res.json({
+      tx_signature: result.tx_signature,
+      chain: result.chain,
+      merkle_root: merkleRoot,
+      batch_size: entries.length,
+      slot: result.slot,
+      anchored_at: result.anchored_at,
+    });
+  } catch (err) {
+    console.error("[chain-sidecar] Solana anchor failed:", err);
+    res.status(503).json({ error: "solana_unavailable" });
+  }
+});
+
+/**
+ * POST /anchor-l2 — L2 (Base) anchoring (Session 21).
+ *
+ * Body:  { entries: [{ id, action, timestamp, user_id, vault_id, metadata }] }
+ * Computes the SAME Merkle root as POST /anchor, writes it to the AuditAnchor
+ * contract (or mock), returns:
+ *   { tx_hash, chain, contract_address, merkle_root, batch_size,
+ *     sequence_number, anchored_at }
+ */
+app.post("/anchor-l2", async (req: Request, res: Response) => {
+  const entries = parseEntries(req.body);
+  if (!entries) {
+    res.status(400).json({ error: "entries must be a non-empty array of {id, action, timestamp, ...}" });
+    return;
+  }
+
+  const merkleRoot = computeMerkleRoot(entries);
+  try {
+    const result = await anchorOnL2(merkleRoot, entries.length);
+    res.json({
+      tx_hash: result.tx_hash,
+      chain: result.chain,
+      contract_address: result.contract_address,
+      merkle_root: merkleRoot,
+      batch_size: entries.length,
+      sequence_number: result.sequence_number,
+      anchored_at: result.anchored_at,
+    });
+  } catch (err) {
+    console.error("[chain-sidecar] L2 anchor failed:", err);
+    res.status(503).json({ error: "l2_rpc_unavailable" });
+  }
 });
 
 /**
  * POST /upload
  *
- * Session 14 shell — returns a deterministic MOCK tx_id derived from document_id.
- * No network call. Swap body for real Turbo SDK call in Session 15.
- *
- * Contract is locked: request/response shape MUST NOT change when Turbo is wired.
+ * Real mode (ARWEAVE_WALLET_JWK set): uploads via ArDrive Turbo SDK, returns real tx_id.
+ * Mock mode (no wallet): returns SIDECAR-MOCK-{uuid}, no network call.
+ * Files under 100 KiB are free on Turbo — test payloads will not consume credits.
  */
-app.post("/upload", (req: Request, res: Response) => {
+app.post("/upload", async (req: Request, res: Response) => {
   const { document_id, encrypted_bytes_b64 } = req.body as {
     document_id?: string;
     encrypted_bytes_b64?: string;
@@ -53,17 +185,27 @@ app.post("/upload", (req: Request, res: Response) => {
     return;
   }
 
-  // Session 14 shell: deterministic mock tx_id so repeated calls are idempotent.
-  // Replace this block with Turbo SDK upload in Session 15.
-  const mockTxId = `SIDECAR-MOCK-${crypto.randomUUID()}`;
-  const walletJwk = process.env.ARWEAVE_WALLET_JWK;
-  if (walletJwk) {
-    // Wallet is configured — real upload should happen here (Session 15).
-    console.warn("[chain-sidecar] ARWEAVE_WALLET_JWK set but Turbo SDK not yet wired. Returning mock.");
+  if (!turbo) {
+    const mockTxId = `SIDECAR-MOCK-${crypto.randomUUID()}`;
+    console.log(`[chain-sidecar] mock upload document_id=${document_id} tx_id=${mockTxId}`);
+    res.json({ tx_id: mockTxId, gateway_url: `${GATEWAY}/${mockTxId}` });
+    return;
   }
 
-  console.log(`[chain-sidecar] upload document_id=${document_id} tx_id=${mockTxId} (mock)`);
-  res.json({ tx_id: mockTxId, gateway_url: `${GATEWAY}/${mockTxId}` });
+  try {
+    const buffer = Buffer.from(encrypted_bytes_b64, "base64");
+    const result = await turbo.uploadFile({
+      fileStreamFactory: () => Readable.from(buffer),
+      fileSizeFactory: () => buffer.length,
+    });
+    const tx_id = result.id;
+    const gateway_url = `${GATEWAY}/${tx_id}`;
+    console.log(`[chain-sidecar] uploaded document_id=${document_id} tx_id=${tx_id}`);
+    res.json({ tx_id, gateway_url });
+  } catch (err) {
+    console.error(`[chain-sidecar] upload failed document_id=${document_id}:`, err);
+    res.status(500).json({ error: "Arweave upload failed", detail: String(err) });
+  }
 });
 
 app.listen(PORT, () => {
