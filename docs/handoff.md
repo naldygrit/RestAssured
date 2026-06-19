@@ -147,6 +147,38 @@ ClientInvite: token = secrets.token_urlsafe(48),
   Password reset flow required for new users to set
   their password after invite acceptance.
 
+Dev environment ports (pinned):
+  apps/www  → localhost:3000 (next dev --turbopack)
+  apps/app  → localhost:3001 (next dev --turbopack --port 3001,
+    set in apps/app/package.json)
+  Django    → localhost:8000 (manage.py runserver 8000)
+  Start all: pnpm dev from monorepo root + separate
+    Django runserver.
+
+apps/app API proxy: next.config.ts has rewrites +
+  skipTrailingSlashRedirect: true to forward /api/*
+  to http://localhost:8000/api/*. Django setting
+  APPEND_SLASH = False to avoid POST redirect errors.
+  apps/app/src/middleware.ts returns NextResponse.next()
+  for /api/ paths — bypasses next-intl middleware so
+  rewrites are reached.
+
+Login serializer: CustomTokenObtainPairSerializer
+  overrides __init__ to make 'username' optional and
+  accepts 'email' field — maps email → username in
+  validate(). Frontend sends email, not username.
+
+apps/www uses src/proxy.ts (not src/middleware.ts) for
+  next-intl locale routing. Do not create middleware.ts
+  in apps/www — it conflicts.
+
+Dashboard at /dashboard redirects to /coffre/nouveau
+  when user has no vault (button CTA). Full wizard
+  lives at apps/app/src/app/[locale]/coffre/nouveau/.
+
+Dev superuser: admin@restassured.fr / ra-admin-2026
+  (local only — never commit credentials).
+
 ## End-of-session update instructions
 
 At the end of every session, Claude Code must update
