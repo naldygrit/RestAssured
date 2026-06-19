@@ -9,6 +9,7 @@ export const metadata: Metadata = {
 
 type CicladeRow = { institution: string; type: string; reference: string; solde: string; statut: string };
 type CicladeHeaders = { institution: string; type: string; reference: string; balance: string; status: string };
+type Motion = { label: string; body: string };
 
 export default async function NotairesPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -19,6 +20,7 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
   const caseFileItems = t.raw("caseFileItems") as string[];
   const cicladeRows = t.raw("cicladeRows") as CicladeRow[];
   const cicladeHeaders = t.raw("cicladeHeaders") as CicladeHeaders;
+  const motions = t.raw("motions") as Motion[];
 
   return (
     <>
@@ -74,6 +76,33 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
           <div className="mt-10 rounded-sm border px-5 py-3"
             style={{ borderColor: "rgba(196,160,80,0.2)", background: "#ffffff" }}>
             <span className="text-sm font-semibold text-ra-forest">{t("dashboardLabel")}</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-white py-20 sm:py-28"
+        style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <h2 className="text-3xl font-medium tracking-tight text-ra-forest sm:text-4xl"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}>
+            {t("motionsTitle")}
+          </h2>
+          <div className="mt-10 grid gap-6 sm:grid-cols-2">
+            {motions.map((motion, i) => (
+              <div key={i} className="rounded-sm border bg-ra-parchment p-8"
+                style={{ borderColor: "rgba(196,160,80,0.2)" }}>
+                <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-ra-amber">
+                  {motion.label}
+                </p>
+                <p className="text-sm leading-relaxed text-slate-600">{motion.body}</p>
+                {i === 1 && (
+                  <a href="https://app.restassured.fr/dossiers"
+                    className="mt-6 inline-block rounded bg-ra-forest px-5 py-2.5 text-xs font-semibold text-ra-ivory transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2">
+                    {t("inviteClientCta")}
+                  </a>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -244,6 +273,17 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
               {t("formNote")}
             </p>
           </form>
+          <div className="mt-10 border-t pt-8 text-center"
+            style={{ borderColor: "rgba(196,160,80,0.15)" }}>
+            <p className="text-xs font-semibold uppercase tracking-widest"
+              style={{ color: "rgba(232,217,176,0.45)" }}>
+              {t("mjpmLinkLabel")}
+            </p>
+            <a href="/partenaires/mjpm"
+              className="mt-2 inline-block text-sm text-ra-amber hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber">
+              {t("mjpmLinkBody")}
+            </a>
+          </div>
         </div>
       </section>
     </>

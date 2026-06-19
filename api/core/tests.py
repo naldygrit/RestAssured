@@ -25,7 +25,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from core.admin_invite import create_and_send_invite
-from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, INSEEDeathRecord, JurisdictionConfig, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
+from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services.recovery import can_release_shard_c
 from core.middleware import JurisdictionMiddleware
 from core.utils.jurisdiction import (
@@ -748,6 +748,159 @@ class ShardBReleaseTest(TestCase):
         vault = self._create_vault_with_notaire(owner, partner)
         resp = self._auth_client(notaire_user).post(f"/api/v1/vaults/{vault.id}/shards/B/release/")
         self.assertEqual(resp.status_code, 404)
+
+
+# ---------------------------------------------------------------------------
+# Session 25 — Shard custody (KMS envelope encryption)
+# ---------------------------------------------------------------------------
+
+
+class ShardCustodyTest(TestCase):
+    """core.services.shard_custody — dev-fallback envelope backend."""
+
+    def test_round_trip(self):
+        from core.services import shard_custody
+        shard = b"\x11\x22\x33\x44" * 8
+        blob = shard_custody.encrypt_shard(shard)
+        self.assertEqual(shard_custody.decrypt_shard(blob), shard)
+
+    def test_blob_is_envelope_format_not_legacy(self):
+        from core.services import shard_custody
+        blob = shard_custody.encrypt_shard(b"\xab" * 32)
+        self.assertTrue(blob.startswith(shard_custody.MAGIC))
+        self.assertFalse(shard_custody.is_legacy_blob(blob))
+
+    def test_plaintext_shard_absent_from_blob(self):
+        from core.services import shard_custody
+        shard = b"\x7e" * 48  # distinctive, unlikely to appear by chance
+        blob = shard_custody.encrypt_shard(shard)
+        self.assertNotIn(shard, blob)
+
+    def test_distinct_dek_per_shard(self):
+        # Same plaintext encrypts to different blobs (fresh DEK + nonce each time).
+        from core.services import shard_custody
+        shard = b"\x00" * 32
+        self.assertNotEqual(
+            shard_custody.encrypt_shard(shard), shard_custody.encrypt_shard(shard)
+        )
+
+    def test_tampered_blob_fails_to_decrypt(self):
+        from core.services import shard_custody
+        blob = bytearray(shard_custody.encrypt_shard(b"\x55" * 32))
+        blob[-1] ^= 0xFF  # flip a ciphertext bit → GCM auth tag must reject
+        with self.assertRaises(Exception):
+            shard_custody.decrypt_shard(bytes(blob))
+
+    def test_legacy_blob_detected_and_decryptable(self):
+        # Reproduce a Session 9 legacy blob and confirm detection + decrypt.
+        import os as _os
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        from core.services import shard_custody
+
+        shard = b"\x9a" * 32
+        legacy_key = shard_custody._legacy_key()
+        nonce = _os.urandom(12)
+        legacy_blob = nonce + AESGCM(legacy_key).encrypt(nonce, shard, None)
+
+        self.assertTrue(shard_custody.is_legacy_blob(legacy_blob))
+        self.assertEqual(shard_custody.decrypt_legacy_blob(legacy_blob), shard)
+
+    def test_okms_selected_when_env_configured(self):
+        from unittest.mock import patch
+        from core.services import shard_custody
+        env = {
+            "OKMS_BASE_URL": "https://eu-west-rbx.okms.ovh.net",
+            "OKMS_ID": "okms-uuid-123",
+            "OKMS_KEY_ID": "key-123",
+            "OKMS_CLIENT_CERT_FILE": "/tmp/cert.pem",
+            "OKMS_CLIENT_KEY_FILE": "/tmp/key.pem",
+        }
+        with patch.dict("os.environ", env):
+            backend = shard_custody.get_backend()
+        self.assertIsInstance(backend, shard_custody._OvhKmsBackend)
+
+    def test_dev_fallback_selected_when_env_absent(self):
+        from unittest.mock import patch
+        from core.services import shard_custody
+        with patch.dict("os.environ", {}, clear=False):
+            for k in ("OKMS_BASE_URL", "OKMS_ID", "OKMS_KEY_ID"):
+                __import__("os").environ.pop(k, None)
+            backend = shard_custody.get_backend()
+        self.assertIsInstance(backend, shard_custody._DevFallbackBackend)
+
+
+class RewrapShardsCommandTest(TestCase):
+    """manage.py rewrap_shards — legacy → envelope migration."""
+
+    def setUp(self):
+        import tempfile
+        self._dir = tempfile.mkdtemp(prefix="ra-rewrap-test-")
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self._dir, ignore_errors=True)
+
+    def _write_legacy(self, shard: bytes) -> str:
+        import os as _os
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        from core.services import shard_custody
+        shard_hash = hashlib.sha256(shard).hexdigest()
+        key = shard_custody._legacy_key()
+        nonce = _os.urandom(12)
+        blob = nonce + AESGCM(key).encrypt(nonce, shard, None)
+        with open(_os.path.join(self._dir, f"{shard_hash}.enc"), "wb") as fh:
+            fh.write(blob)
+        return shard_hash
+
+    def test_rewraps_legacy_blob_to_envelope(self):
+        import os as _os
+        from django.core.management import call_command
+        from core.services import shard_custody
+
+        shard = b"\xc3" * 32
+        shard_hash = self._write_legacy(shard)
+        path = _os.path.join(self._dir, f"{shard_hash}.enc")
+
+        with self.settings(SHARD_STORAGE_DIR=self._dir):
+            call_command("rewrap_shards")
+
+        with open(path, "rb") as fh:
+            new_blob = fh.read()
+        self.assertFalse(shard_custody.is_legacy_blob(new_blob))
+        self.assertEqual(shard_custody.decrypt_shard(new_blob), shard)
+
+    def test_dry_run_leaves_blob_untouched(self):
+        import os as _os
+        from django.core.management import call_command
+        from core.services import shard_custody
+
+        shard = b"\xd4" * 32
+        shard_hash = self._write_legacy(shard)
+        path = _os.path.join(self._dir, f"{shard_hash}.enc")
+        before = open(path, "rb").read()
+
+        with self.settings(SHARD_STORAGE_DIR=self._dir):
+            call_command("rewrap_shards", "--dry-run")
+
+        self.assertEqual(open(path, "rb").read(), before)
+        self.assertTrue(shard_custody.is_legacy_blob(before))
+
+    def test_already_envelope_blob_skipped(self):
+        import os as _os
+        from django.core.management import call_command
+        from core.services import shard_custody
+
+        shard = b"\xe5" * 32
+        shard_hash = hashlib.sha256(shard).hexdigest()
+        path = _os.path.join(self._dir, f"{shard_hash}.enc")
+        envelope = shard_custody.encrypt_shard(shard)
+        with open(path, "wb") as fh:
+            fh.write(envelope)
+
+        with self.settings(SHARD_STORAGE_DIR=self._dir):
+            call_command("rewrap_shards")
+
+        self.assertEqual(open(path, "rb").read(), envelope)
 
 
 # ---------------------------------------------------------------------------
@@ -1814,6 +1967,111 @@ class KycSessionTest(TestCase):
         vault = self._create_vault(user)
         resp = APIClient().post(self._url(vault))
         self.assertEqual(resp.status_code, 401)
+
+
+# ---------------------------------------------------------------------------
+# Session 12 — KYC Webhook Tests (identity.verification_session.verified)
+# ---------------------------------------------------------------------------
+
+
+class KycWebhookTest(TestCase):
+    """POST /api/v1/notaires/stripe/webhook/ — identity.verification_session.verified."""
+
+    def _make_family_user(self, email: str = "kyc_hook@restassured.fr"):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _create_vault(self, owner):
+        vault = Vault.objects.create(owner=owner, vault_type="solo", jurisdiction="fr")
+        VaultOwnership.objects.create(vault=vault, user=owner, role=VaultOwnership.Role.PRIMARY_OWNER, granted_by=owner)
+        return vault
+
+    def _make_event(self, session_id: str, vault_id: str):
+        return {
+            "type": "identity.verification_session.verified",
+            "data": {
+                "object": {
+                    "id": session_id,
+                    "status": "verified",
+                    "metadata": {"vault_id": vault_id},
+                }
+            },
+        }
+
+    def _post(self, payload):
+        import json
+        return APIClient().post(
+            "/api/v1/notaires/stripe/webhook/",
+            data=json.dumps(payload),
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="valid_sig",
+        )
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_creates_identity_record_and_audit_log(self, mock_construct, _mk, _ms):
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        session_id = "vs_webhook_001"
+        event = self._make_event(session_id, str(vault.id))
+        mock_construct.return_value = event
+
+        resp = self._post(event)
+
+        self.assertEqual(resp.status_code, 200)
+        identity = Identity.objects.get(user=user, provider=Identity.Provider.STRIPE_IDENTITY)
+        expected_hash = hashlib.sha256(session_id.encode()).hexdigest()
+        self.assertEqual(identity.provider_verification_id, expected_hash)
+        self.assertEqual(identity.status, Identity.Status.VERIFIED)
+        self.assertIsNotNone(identity.verified_at)
+        self.assertNotIn(session_id, identity.provider_verification_id)
+
+        log = AuditLog.objects.get(vault=vault, action=AuditLog.Action.KYC_COMPLETED)
+        self.assertEqual(log.metadata["session_id_hash"], expected_hash)
+        self.assertNotIn(session_id, str(log.metadata))
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_idempotent_on_duplicate_event(self, mock_construct, _mk, _ms):
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        session_id = "vs_webhook_002"
+        event = self._make_event(session_id, str(vault.id))
+        mock_construct.return_value = event
+
+        self._post(event)
+        self._post(event)  # second call — must not create a second Identity
+
+        self.assertEqual(Identity.objects.filter(user=user).count(), 1)
+        self.assertEqual(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.KYC_COMPLETED).count(), 1
+        )
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_silently_ignores_missing_vault_id(self, mock_construct, _mk, _ms):
+        event = {
+            "type": "identity.verification_session.verified",
+            "data": {"object": {"id": "vs_webhook_003", "status": "verified", "metadata": {}}},
+        }
+        mock_construct.return_value = event
+        resp = self._post(event)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(Identity.objects.exists())
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_silently_ignores_nonexistent_vault(self, mock_construct, _mk, _ms):
+        event = self._make_event("vs_webhook_004", "00000000-0000-0000-0000-000000000000")
+        mock_construct.return_value = event
+        resp = self._post(event)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(Identity.objects.exists())
 
 
 # ---------------------------------------------------------------------------

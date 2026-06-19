@@ -524,6 +524,52 @@ function Step4() {
   );
 }
 
+// ─── Password strength meter ───────────────────────────────────────────────────
+
+function _passwordLevel(pw: string): 0 | 1 | 2 | 3 {
+  if (pw.length === 0) return 0;
+  let score = 0;
+  if (pw.length >= 12) score++;
+  if (pw.length >= 16) score++;
+  if (/[a-z]/.test(pw)) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^a-zA-Z0-9]/.test(pw)) score++;
+  if (score >= 6) return 3;
+  if (score >= 4) return 2;
+  if (score >= 2) return 1;
+  return 0;
+}
+
+const _STRENGTH_META: Array<{ label: string; color: string }> = [
+  { label: "Faible", color: "#ef4444" },
+  { label: "Moyen", color: "#f59e0b" },
+  { label: "Bon", color: "#22c55e" },
+  { label: "Fort", color: "#16a34a" },
+];
+
+function PasswordStrengthBar({ password }: { password: string }) {
+  if (!password) return null;
+  const level = _passwordLevel(password);
+  const { label, color } = _STRENGTH_META[level];
+  return (
+    <div className="mt-2" aria-label={`Force du mot de passe : ${label}`}>
+      <div className="flex gap-1">
+        {([0, 1, 2, 3] as const).map((i) => (
+          <div
+            key={i}
+            className="h-1 flex-1 rounded-full"
+            style={{ background: i <= level ? color : "rgba(196,160,80,0.15)" }}
+          />
+        ))}
+      </div>
+      <p className="mt-1 text-xs font-semibold" style={{ color }}>
+        {label}
+      </p>
+    </div>
+  );
+}
+
 // ─── Step 5: Key ceremony ─────────────────────────────────────────────────────
 
 function Step5({
@@ -586,6 +632,7 @@ function Step5({
               className="w-full rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
               style={inputStyle}
             />
+            <PasswordStrengthBar password={password} />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">

@@ -1569,3 +1569,75 @@ swallowed), queryset.update() does not trigger signal, chain integrity after
 3 entries, chain_hash matching, regression across action types. Fixed existing
 test_sidecar_response_mapped to account for per-event calls alongside batch
 /anchor call.
+
+---
+
+## Session 25 — Shard B custody: KMS envelope encryption (2026-06-19)
+
+Branch: session/13-death-trigger
+
+### What was built
+- **api/core/services/shard_custody.py** — envelope encryption for shard-at-rest,
+  replacing the Session 9 placeholder (`PBKDF2(SECRET_KEY)` single-key scheme).
+  - Per-shard 256-bit DEK (AES-256-GCM via the `cryptography` SDK) encrypts the
+    shard; DEK is wrapped by a KEK held in the backend. We author no crypto.
+  - Versioned blob format: `MAGIC(b"RAKMS\x02") | wrapped_dek_len(2) | wrapped_dek
+    | nonce(12) | ciphertext`. Legacy Session 9 blobs (`nonce|ct`, no magic) are
+    detected by `is_legacy_blob()`.
+  - Two swappable backends, selected by env (mirrors arweave/anchor mock-vs-real):
+    **OVHcloud KMS** (`OKMS_*` set) and **dev fallback** (`PBKDF2(SECRET_KEY)`,
+    warns on every use, same blob format).
+- **api/core/api_views.py** — `_encrypt_shard`/`_decrypt_shard` now delegate to
+  the custody service; dropped `_derive_shard_key` and the orphaned `AESGCM`
+  import. Test patch points (`_store_shard`/`_load_shard`/`_decrypt_shard`) kept.
+- **manage.py rewrap_shards** (`--dry-run`) — migrates legacy blobs to envelopes,
+  verifying the decrypted plaintext still hashes to the filename before rewrap.
+- **settings.py** — documented OKMS env vars (read at call time, fail-at-use).
+- 11 new tests (392 total): round-trip, envelope-vs-legacy detection, distinct
+  DEK per shard, GCM tamper rejection, no-plaintext-in-blob, backend selection,
+  rewrap (apply / dry-run / skip-already-envelope).
+
+### Why OVHcloud KMS (not AWS/GCP)
+RA hosts on OVHcloud + Coolify. OVH is French-sovereign; AWS/GCP KMS would
+reintroduce US CLOUD-Act exposure (ANSSI/SecNumCloud requires keys held by an
+EU entity immune from extraterritorial law). OKMS gives REST/KMIP +
+GenerateDataKey envelope primitive over mTLS, colocated with the workload.
+Swappable interface keeps HashiCorp Vault Transit as a fallback if OKMS (Labs)
+maturity blocks. The 4 unverified OKMS REST wire-format values are isolated as
+env-overridable constants with a VERIFY marker; the dev fallback uses none of
+them, so all logic is testable without OKMS.
+
+### TOP OPEN RISK — carry into next session
+**Shard C is still retained by RA.** `ShardCCustodyView` stores Shard C with the
+SAME server-side encrypt+store path as B. With RA holding BOTH B and C, a single
+server compromise yields a 2-of-3 reconstruction — the threshold model collapses
+to 1-of-1. KMS-hardening B does NOT fix this. Next session must: stop RA
+retaining C (encrypt-to-notaire at ceremony, RA keeps hash only) + deliver to
+notaire (notaire dashboard primary; eIDAS LRE — La Poste/AR24 — as legal
+proof-of-transmission; physical LRAR as fallback). Dependency: notaire
+encryption keypair at onboarding.
+
+### OKMS wire format — RESOLVED
+Confirmed against okms-sdk-go. Env vars: OKMS_BASE_URL, OKMS_ID,
+OKMS_KEY_ID, OKMS_CLIENT_CERT_FILE, OKMS_CLIENT_KEY_FILE.
+  GenerateDataKey → POST /okms/resource/{okmsId}/servicekey/{keyId}/datakey
+                    → { plaintext: b64(DEK), ciphertext: b64(wrapped DEK) }
+  DecryptDataKey  → POST /okms/resource/{okmsId}/servicekey/{keyId}/datakey/decrypt
+                    body { ciphertext } → { plaintext }
+The VERIFY markers are gone — values are baked in.
+
+### Review gate
+Internal adversarial review (subagent): verdict SAFE-TO-COMMIT. Envelope scheme
+sound — fresh DEK+nonce per shard, GCM tamper-detection, fail-closed backend
+selection (partial OKMS config raises, never silently uses dev KEK), no secret
+leakage in error paths. Applied the one SHOULD-FIX: removed the no-op
+`b"\x00" * len(dek)` rebinds (CPython can't zeroize immutable bytes) and added an
+honest memory-hygiene note to the module docstring.
+NOTE: official `/code-review ultra` is user-triggered/billed — run it on this
+branch before merge.
+
+### Follow-up (next session, with Shard C work)
+Read-path integrity: ShardBReleaseView returns the decrypted shard without
+re-verifying sha256(shard) == escrow.shard_hash. Pre-existing (not a regression).
+Add a re-hash check on release, or bind shard_hash as GCM AAD. Low severity
+(release is notaire-authenticated + per-vault scoped).

@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 
 import stripe
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -23,7 +22,8 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.flags import FLAGS, get_flag
-from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration, Document, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, Vault, VaultOwnership
+from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration, Document, Identity, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, Vault, VaultOwnership
+from core.services import shard_custody
 from core.services.arweave import upload_document as _arweave_upload
 from core.permissions import IsFamilyUser, IsActiveNotaire, IsActiveMJPM, IsMJPMPractitioner, IsNotaire
 from core.serializers import (
@@ -56,41 +56,23 @@ from core.serializers import (
 
 
 # ---------------------------------------------------------------------------
-# Session 9 — Shard-at-rest encryption (PLACEHOLDER)
+# Session 25 — Shard-at-rest custody via KMS envelope encryption.
 #
-# Encrypted shards are stored on the local filesystem at SHARD_STORAGE_DIR.
-# REPLACE with KMS envelope encryption (AWS KMS / GCP Cloud KMS) before
-# Session 24 (security audit) or any production deployment.
+# The encrypt/decrypt primitives now live in core.services.shard_custody, which
+# wraps each shard's DEK with a KEK held in OVHcloud KMS (dev fallback when
+# OKMS_* env is unset). Encrypted blobs are stored on the local filesystem at
+# SHARD_STORAGE_DIR — safe now because the wrapped DEK is useless without the KMS.
+# These thin wrappers preserve the call sites + test patch points below.
 # ---------------------------------------------------------------------------
 
-def _derive_shard_key() -> bytes:
-    """Derive 32-byte AES-256 key from Django SECRET_KEY for shard at-rest encryption.
-
-    Uses PBKDF2-HMAC-SHA256 with a fixed info string for domain separation.
-    PLACEHOLDER — not production-grade. Must be replaced with KMS before launch.
-    """
-    return hashlib.pbkdf2_hmac(
-        "sha256",
-        settings.SECRET_KEY.encode("utf-8"),
-        b"restassured-shard-encryption-v1",
-        iterations=100_000,
-        dklen=32,
-    )
-
-
 def _encrypt_shard(shard_bytes: bytes) -> bytes:
-    """Encrypt shard with AES-256-GCM. Returns 12-byte nonce prepended to ciphertext."""
-    key = _derive_shard_key()
-    nonce = os.urandom(12)
-    ct = AESGCM(key).encrypt(nonce, shard_bytes, None)
-    return nonce + ct
+    """Envelope-encrypt a shard via the KMS-backed custody service."""
+    return shard_custody.encrypt_shard(shard_bytes)
 
 
 def _decrypt_shard(blob: bytes) -> bytes:
-    """Decrypt blob produced by _encrypt_shard. Raises cryptography.exceptions.InvalidTag on failure."""
-    key = _derive_shard_key()
-    nonce, ct = blob[:12], blob[12:]
-    return AESGCM(key).decrypt(nonce, ct, None)
+    """Decrypt an envelope blob produced by _encrypt_shard."""
+    return shard_custody.decrypt_shard(blob)
 
 
 def _shard_path(shard_hash: str) -> Path:
@@ -723,6 +705,9 @@ class StripeWebhookView(APIView):
 
         if event["type"] == "checkout.session.completed":
             return _route_checkout_completed(event, request)
+
+        if event["type"] == "identity.verification_session.verified":
+            return _handle_identity_verified(event, request)
 
         if event["type"] != "account.updated":
             return Response(status=status.HTTP_200_OK)
@@ -2276,3 +2261,61 @@ class MaintenanceCheckoutView(APIView):
         )
 
         return Response({"checkout_url": checkout_session["url"]})
+
+
+def _handle_identity_verified(event: dict, request: Request) -> Response:
+    """
+    Handle identity.verification_session.verified webhook.
+
+    Flow:
+      1. Extract session_id from event data (never logged).
+      2. Derive session_id_hash = sha256(session_id) — only hash stored.
+      3. Look up vault via metadata.vault_id set at KycSessionView creation time.
+      4. Create Identity record (status=VERIFIED) for vault owner — idempotent.
+      5. Emit KYC_COMPLETED AuditLog.
+
+    Idempotent: if Identity(provider_verification_id=hash) already exists and
+    is VERIFIED, skip creation and return 200.
+    """
+    obj = event.get("data", {}).get("object", {})
+    session_id = obj.get("id", "")
+    metadata = obj.get("metadata", {})
+    vault_id_str = metadata.get("vault_id", "")
+
+    if not session_id or not vault_id_str:
+        return Response(status=status.HTTP_200_OK)
+
+    session_id_hash = hashlib.sha256(session_id.encode()).hexdigest()
+
+    try:
+        vault = Vault.objects.select_related("owner").get(id=vault_id_str)
+    except (Vault.DoesNotExist, ValueError):
+        return Response(status=status.HTTP_200_OK)
+
+    user = vault.owner
+
+    if Identity.objects.filter(
+        user=user,
+        provider=Identity.Provider.STRIPE_IDENTITY,
+        provider_verification_id=session_id_hash,
+        status=Identity.Status.VERIFIED,
+    ).exists():
+        return Response(status=status.HTTP_200_OK)
+
+    Identity.objects.create(
+        user=user,
+        provider=Identity.Provider.STRIPE_IDENTITY,
+        provider_verification_id=session_id_hash,
+        status=Identity.Status.VERIFIED,
+        verified_at=timezone.now(),
+    )
+
+    AuditLog.objects.create(
+        vault=vault,
+        actor=user,
+        action=AuditLog.Action.KYC_COMPLETED,
+        metadata={"session_id_hash": session_id_hash},
+        ip_address=_get_client_ip(request),
+    )
+
+    return Response(status=status.HTTP_200_OK)

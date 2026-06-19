@@ -246,6 +246,11 @@ app.post("/upload", async (req: Request, res: Response) => {
     return;
   }
 
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encrypted_bytes_b64)) {
+    res.status(400).json({ error: "encrypted_bytes_b64 is not valid base64" });
+    return;
+  }
+
   if (!turbo) {
     const mockTxId = `SIDECAR-MOCK-${crypto.randomUUID()}`;
     console.log(`[chain-sidecar] mock upload document_id=${document_id} tx_id=${mockTxId}`);

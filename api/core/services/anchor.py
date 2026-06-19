@@ -63,9 +63,9 @@ def _stable_json(value: object) -> str:
 def _canonical_leaf_string(entry: dict) -> str:
     return "|".join(
         [
-            str(entry.get("id", "")),
-            str(entry.get("action", "")),
-            str(entry.get("timestamp", "")),
+            str(entry.get("id") or ""),
+            str(entry.get("action") or ""),
+            str(entry.get("timestamp") or ""),
             str(entry.get("user_id") or ""),
             str(entry.get("vault_id") or ""),
             _stable_json(entry.get("metadata") or {}),
@@ -327,7 +327,6 @@ def anchor_batch_both(entries: list[AuditLog]) -> AuditAnchor:
         raise AnchorError("Cannot anchor an empty batch.")
 
     serialized = serialize_entries(entries)
-    root = compute_merkle_root(serialized)
 
     solana_res: dict | None = None
     l2_res: dict | None = None
@@ -351,8 +350,17 @@ def anchor_batch_both(entries: list[AuditLog]) -> AuditAnchor:
     else:
         chain = AuditAnchor.Chain.L2
 
+    # Use the sidecar-returned root (what's actually written on-chain) rather than
+    # a locally-computed root, so DB and chain always agree even if there is ever
+    # a Python↔TypeScript serialization divergence.
+    on_chain_root = (
+        (solana_res or {}).get("merkle_root")
+        or (l2_res or {}).get("merkle_root")
+        or compute_merkle_root(serialized)
+    )
+
     anchor = AuditAnchor.objects.create(
-        merkle_root=root,
+        merkle_root=on_chain_root,
         batch_size=len(serialized),
         solana_tx_signature=solana_res["tx_signature"] if solana_res else "",
         solana_slot=solana_res["slot"] if solana_res else None,
@@ -362,7 +370,7 @@ def anchor_batch_both(entries: list[AuditLog]) -> AuditAnchor:
         l2_contract_address=l2_res.get("contract_address", "") if l2_res else "",
         l2_chain=l2_res.get("chain", "") if l2_res else "",
         l2_sequence_number=l2_res.get("sequence_number") if l2_res else None,
-        l2_anchored_at=_ts_to_dt(l2_res.get("anchored_at")) if l2_res else None,
+        l2_anchored_at=(_ts_to_dt(l2_res.get("anchored_at")) or timezone.now()) if l2_res else None,
         anchor_chain=chain,
     )
     _link_entries(anchor, entries)

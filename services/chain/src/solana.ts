@@ -43,7 +43,7 @@ const _keypair: Keypair | null = (() => {
 export interface SolanaAnchorResult {
   tx_signature: string;
   chain: string; // "solana-devnet" | "solana-mainnet-beta" | "mock"
-  slot: number | null;
+  slot: number | null; // null only in mock mode
   anchored_at: number; // unix seconds
 }
 
@@ -87,13 +87,12 @@ export async function anchorOnSolana(merkleRoot: string): Promise<SolanaAnchorRe
   });
   const tx = new Transaction().add(ix);
   const signature = await connection.sendTransaction(tx, [keypair]);
-  await connection.confirmTransaction(signature, "confirmed");
-  const status = await connection.getSignatureStatus(signature);
+  const confirm = await connection.confirmTransaction(signature, "confirmed");
   const cluster = process.env.SOLANA_CLUSTER ?? "devnet";
   return {
     tx_signature: signature,
     chain: `solana-${cluster}`,
-    slot: status?.value?.slot ?? null,
+    slot: confirm.context.slot,
     anchored_at: nowSec,
   };
 }
@@ -139,12 +138,11 @@ export async function anchorEvent(payload: SolanaEventPayload): Promise<SolanaEv
   });
   const tx = new Transaction().add(ix);
   const signature = await connection.sendTransaction(tx, [keypair]);
-  await connection.confirmTransaction(signature, "confirmed");
-  const status = await connection.getSignatureStatus(signature);
+  const confirm = await connection.confirmTransaction(signature, "confirmed");
 
   return {
     tx_signature: signature,
-    slot: status?.value?.slot ?? null,
+    slot: confirm.context.slot,
     cluster,
     mock: false,
     emitted_at: emittedAt,

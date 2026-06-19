@@ -882,7 +882,7 @@ class AuditLog(models.Model):
     Append-only event log for every vault action.
 
     DO NOT UPDATE OR DELETE ENTRIES. save() and delete() are overridden to enforce this.
-    l2_merkle_root and l2_anchored_at are populated in Session 15 (L2 anchoring).
+    L2 anchoring is tracked via the anchor FK → AuditAnchor (Session 20+).
     """
 
     class Action(models.TextChoices):
@@ -953,9 +953,6 @@ class AuditLog(models.Model):
     action = models.CharField(max_length=50, choices=Action.choices)
     metadata = models.JSONField(default=dict)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
-    # L2 Merkle anchoring — populated in Session 15
-    l2_merkle_root = models.CharField(max_length=200, blank=True)
-    l2_anchored_at = models.DateTimeField(null=True, blank=True)
     # Session 20 — batch anchor linkage. Set via queryset .update(), which
     # bypasses the append-only save() guard. This records anchoring provenance
     # (which batch covered this entry); it does not mutate the event itself.
@@ -1052,7 +1049,7 @@ class AuditAnchor(models.Model):
     l2_tx_hash = models.CharField(max_length=66, blank=True, default="")
     l2_contract_address = models.CharField(max_length=42, blank=True, default="")
     l2_chain = models.CharField(max_length=32, blank=True, default="")
-    l2_sequence_number = models.PositiveIntegerField(null=True, blank=True)
+    l2_sequence_number = models.PositiveBigIntegerField(null=True, blank=True)
     l2_anchored_at = models.DateTimeField(null=True, blank=True)
 
     anchor_chain = models.CharField(
@@ -1509,7 +1506,7 @@ class ClientInvite(models.Model):
     """
     Token-based invite sent by a notaire to a prospective client.
 
-    One active invite per (notaire, email) pair — enforced by unique_together.
+    One pending invite per (notaire, email) pair — enforced by partial unique index (accepted=False).
     The token is secrets.token_urlsafe(48) and is the public credential for
     the accept endpoint (no auth required on accept — the token IS the auth).
     Expires 30 days from creation.
@@ -1535,11 +1532,18 @@ class ClientInvite(models.Model):
         help_text="ISO 3166 jurisdiction code. Matches JurisdictionConfig.code.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = "Client Invite"
         verbose_name_plural = "Client Invites"
-        unique_together = [("notaire", "email")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["notaire", "email"],
+                condition=models.Q(accepted=False),
+                name="clientinvite_notaire_email_pending_unique",
+            )
+        ]
         ordering = ["-created_at"]
 
     def save(self, *args, **kwargs) -> None:  # type: ignore[override]

@@ -213,10 +213,23 @@ CORS_ALLOW_CREDENTIALS = True
 OPENFEATURE_PROVIDER = "in_memory"
 
 # ---------------------------------------------------------------------------
-# Session 9 — Shamir shard storage
-# PLACEHOLDER: encrypted shards are stored on the local filesystem.
-# Replace with KMS envelope encryption (AWS KMS / GCP Cloud KMS) before
-# Session 24 (security audit) or any production deployment.
+# Session 9 / 25 — Shamir shard storage + custody
+#
+# Encrypted shard blobs are stored on the local filesystem at SHARD_STORAGE_DIR.
+# At-rest custody is envelope encryption (core/services/shard_custody.py): each
+# shard's DEK is wrapped by a KEK held in OVHcloud KMS — sovereign, HSM-backed,
+# colocated with the OVH/Coolify workload. Filesystem exposure alone reveals
+# nothing without live KMS Decrypt access.
+#
+# OVHcloud KMS is enabled by these env vars (read at call time, never at boot —
+# fail at use, not at server start). When OKMS_BASE_URL/OKMS_ID/OKMS_KEY_ID are
+# unset, shard_custody falls back to a SECRET_KEY-derived dev KEK (local/test):
+#   OKMS_BASE_URL          e.g. https://eu-west-rbx.okms.ovh.net
+#   OKMS_ID                the OKMS instance UUID
+#   OKMS_KEY_ID            the AES KEK key id (created in the OVH control panel)
+#   OKMS_CLIENT_CERT_FILE  mTLS client certificate path
+#   OKMS_CLIENT_KEY_FILE   mTLS client private key path
+# Run `manage.py rewrap_shards` after enabling KMS to migrate legacy blobs.
 # ---------------------------------------------------------------------------
 SHARD_STORAGE_DIR = os.environ.get("SHARD_STORAGE_DIR", str(BASE_DIR / "dev-shards"))
 
