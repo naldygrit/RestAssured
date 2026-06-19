@@ -1,5 +1,5 @@
 """
-core/models.py — Sessions 1, 5, 13.
+core/models.py — Sessions 1, 5, 13, 22.
 
 Session 1: UserProfile, AdminInvitation
 Session 5: NotairePartner, Identity, Vault, VaultOwnership, VaultPurchase,
@@ -8,15 +8,136 @@ Session 5: NotairePartner, Identity, Vault, VaultOwnership, VaultPurchase,
            MJPMOrganisation, MJPMMeasure
 Session 13: Vault.trigger_state (TriggerState state machine),
             DeathDeclaration, INSEEDeathRecord, ClosureLetter
+Session 22: JurisdictionConfig + jurisdiction field on Vault, NotairePartner,
+            RecoveryCase, ClientInvite, AuditAnchor
 """
 
 import uuid
 from datetime import timedelta
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
+
+
+# ---------------------------------------------------------------------------
+# Session 22 — Jurisdiction configuration
+# ---------------------------------------------------------------------------
+
+
+class JurisdictionConfig(models.Model):
+    """
+    Jurisdiction-specific configuration for multi-jurisdiction expansion.
+
+    Each row represents one legal jurisdiction. Only active=True jurisdictions
+    are served. France ("fr") is always active and is the only active jurisdiction
+    in Phase 1.
+
+    Activation mechanism: flip active=True in Django admin — no deploy needed.
+    The is_jurisdiction_active() utility in core/utils/jurisdiction.py reads this.
+
+    Legal systems:
+      napoleonic_french  — France, Belgium, Luxembourg, Québec (civil law notaire model)
+      napoleonic_spanish — Spain (notario, legítima differs from réserve héréditaire)
+      germanic_civil     — Austria, Germany (not currently targeted)
+      common_law_pitched — Singapore, UAE DIFC, UK (solicitor/advocate model;
+                           requires government pitch / regulatory accreditation)
+      mixed_civil_islamic — UAE onshore (not DIFC); not currently targeted
+    """
+
+    class LegalSystem(models.TextChoices):
+        NAPOLEONIC_FRENCH = "napoleonic_french", "Napoleonic / French civil law"
+        NAPOLEONIC_SPANISH = "napoleonic_spanish", "Napoleonic / Spanish civil law"
+        GERMANIC_CIVIL = "germanic_civil", "Germanic civil law"
+        COMMON_LAW_PITCHED = "common_law_pitched", "Common law (government pitch model)"
+        MIXED_CIVIL_ISLAMIC = "mixed_civil_islamic", "Mixed civil / Islamic law"
+
+    code = models.CharField(
+        max_length=10,
+        primary_key=True,
+        help_text="ISO 3166 jurisdiction code (e.g. 'fr', 'be-fr', 'lu', 'ca-qc', 'sg').",
+    )
+    name = models.CharField(max_length=100)
+    legal_system = models.CharField(
+        max_length=30,
+        choices=LegalSystem.choices,
+    )
+    partner_role_label = models.CharField(
+        max_length=50,
+        help_text="Consumer-facing label for the professional role in this jurisdiction.",
+    )
+    partner_role_label_en = models.CharField(
+        max_length=50,
+        help_text="English equivalent of the professional role label.",
+    )
+    active = models.BooleanField(
+        default=False,
+        help_text=(
+            "True = this jurisdiction is live. Flip to True in admin to activate — "
+            "no deploy needed. France ('fr') is always active regardless of this flag."
+        ),
+    )
+    recovery_fee_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=4,
+        default=Decimal("0.015"),
+        help_text="Recovery fee as a fraction of estate value (1.5% = 0.015).",
+    )
+    recovery_fee_floor = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("300.00"),
+    )
+    recovery_fee_cap = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("5000.00"),
+    )
+    currency = models.CharField(max_length=3, default="EUR")
+    vault_price_solo = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("179.00")
+    )
+    vault_price_a_deux = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("299.00")
+    )
+    vault_price_proche = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("349.00")
+    )
+    plenitude_price = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("100.00")
+    )
+    maintenance_price = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("69.00")
+    )
+    concierge_price = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("149.00")
+    )
+    competitor_context = models.TextField(
+        blank=True,
+        default="",
+        help_text="Notes on local competitors per jurisdiction.",
+    )
+    notes = models.TextField(
+        blank=True,
+        default="",
+        help_text=(
+            "Legal clearances required, regulatory body, entry status, "
+            "and any open questions before activation."
+        ),
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Jurisdiction Config"
+        verbose_name_plural = "Jurisdiction Configs"
+        ordering = ["code"]
+
+    def __str__(self) -> str:
+        status = "active" if self.active else "inactive"
+        return f"{self.name} ({self.code}) — {status}"
 
 
 # ---------------------------------------------------------------------------
@@ -150,7 +271,16 @@ class Identity(models.Model):
 
 class NotairePartner(models.Model):
     """
-    Notaire registered as a RestAssured partner. Receives Shard C and Plénitude payouts.
+    Professional partner who holds Shard C.
+    In France: notaire (government-appointed civil law officer).
+    In common law markets (sg, gb, ae-difc): accredited solicitor or advocate under
+    the Digital Succession Officer framework.
+    In Spanish civil law (es): notario.
+    In Belgian Dutch (be-nl): notaris.
+    The jurisdiction field determines the actual professional role. The model name
+    reflects the French origin of the product.
+
+    Receives Shard C and Plénitude payouts.
     Stripe Connect account wired in Session 10 (onboarding dashboard).
     """
 
@@ -163,10 +293,31 @@ class NotairePartner(models.Model):
     etude_name = models.CharField(max_length=200)
     siret = models.CharField(max_length=14, blank=True)
     department = models.CharField(max_length=3, blank=True)
+    # Session 19 — directory fields
+    display_name = models.CharField(max_length=200, blank=True, default="")
+    city = models.CharField(max_length=100, blank=True, default="")
+    departement = models.CharField(
+        max_length=3,
+        blank=True,
+        default="",
+        help_text="INSEE département code (e.g. '75', '69').",
+    )
+    is_plenitude_capable = models.BooleanField(
+        default=True,
+        help_text="Whether this étude participates in the Plénitude service.",
+    )
+    # France-only (FCDDV) — see is_jurisdiction_active("fr")
     fcddv_registered = models.BooleanField(default=False)
     # Populated in Session 10 after Stripe Connect onboarding
     stripe_connect_account_id = models.CharField(max_length=100, blank=True)
     is_active_partner = models.BooleanField(default=False)
+    # Session 22 — jurisdiction-gated architecture
+    jurisdiction = models.CharField(
+        max_length=10,
+        default="fr",
+        db_index=True,
+        help_text="ISO 3166 jurisdiction code. Matches JurisdictionConfig.code.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -219,9 +370,10 @@ class Vault(models.Model):
     Primary vault entity. One vault per protected person.
 
     vault_type determines access rules, co-ownership structure, and key ceremony.
+    canal records how the vault entered the system and the notaire's role tier.
     owner = the account holder who pays and controls the vault.
-      For Gardien vaults, owner = the mandataire (guardian), not the ward.
-    ward_name = human-readable name of the protected adult for Gardien vaults
+      For Proche/MJPM vaults, owner = the guardian/mandataire, not the ward.
+    ward_name = human-readable name of the protected adult for Proche/MJPM vaults
       where the ward has no RA account.
     notaire = the partner notaire who holds Shard C.
     """
@@ -229,12 +381,23 @@ class Vault(models.Model):
     class VaultType(models.TextChoices):
         SOLO = "solo", "Solo"
         A_DEUX = "a_deux", "À deux"
-        FAMILLE = "famille", "Famille"
-        GARDIEN_FAMILY = "gardien_family", "Gardien (famille)"
-        GARDIEN_MJPM = "gardien_mjpm", "Gardien (MJPM)"
+        PROCHE = "proche", "Proche"
+        MJPM = "mjpm", "MJPM"
+
+    class Canal(models.TextChoices):
+        A_SELF = "a_self", "A self (en ligne)"
+        A_PLENITUDE = "a_plenitude", "À Plénitude"
+        PROCHE = "proche", "Proche"
+        DIRECT = "direct", "Direct (notaire)"
+        MJPM = "mjpm", "MJPM"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     vault_type = models.CharField(max_length=20, choices=VaultType.choices)
+    canal = models.CharField(
+        max_length=20,
+        choices=Canal.choices,
+        default=Canal.A_SELF,
+    )
     owner = models.ForeignKey(
         get_user_model(),
         on_delete=models.PROTECT,
@@ -261,13 +424,13 @@ class Vault(models.Model):
         Post-mortem state machine for vault transmission.
 
         Transitions:
-          Solo / Gardien:  LIVE → FULLY_TRIGGERED → CLOSED
-          À deux (Joint):  LIVE → HALF_TRIGGERED → FULLY_TRIGGERED → CLOSED
+          Solo / Proche / MJPM:  LIVE → FULLY_TRIGGERED → CLOSED
+          À deux (Joint):        LIVE → HALF_TRIGGERED → FULLY_TRIGGERED → CLOSED
 
         HALF_TRIGGERED applies only to À deux vaults — it represents the first
         partner's death being confirmed while the second is still alive. The vault
         remains sealed; Sequential Release logic waits for the second death.
-        Solo and Protection (Gardien) vaults skip HALF_TRIGGERED entirely.
+        Solo, Proche, and MJPM vaults skip HALF_TRIGGERED entirely.
         """
 
         LIVE = "live", "En vie"
@@ -275,8 +438,20 @@ class Vault(models.Model):
         FULLY_TRIGGERED = "fully_triggered", "Décès confirmé — transmission autorisée"
         CLOSED = "closed", "Clôturé"
 
+    # France-only (FCDDV) — see is_jurisdiction_active("fr")
     fcddv_reference = models.CharField(max_length=100, blank=True)
+    # Session 22 — jurisdiction-gated architecture
+    jurisdiction = models.CharField(
+        max_length=10,
+        default="fr",
+        db_index=True,
+        help_text="ISO 3166 jurisdiction code. Matches JurisdictionConfig.code.",
+    )
     is_active = models.BooleanField(default=True)
+    plenitude_purchased = models.BooleanField(
+        default=False,
+        help_text="Set True when the Plénitude add-on payment completes via Stripe Checkout.",
+    )
     trigger_state = models.CharField(
         max_length=20,
         choices=TriggerState.choices,
@@ -284,6 +459,14 @@ class Vault(models.Model):
         help_text="Post-mortem state machine. See TriggerState docstring for transition rules.",
     )
     sealed_at = models.DateTimeField(null=True, blank=True)
+    plenitude_chosen = models.BooleanField(
+        default=False,
+        help_text="True once the Plénitude add-on has been purchased. Required to seal vault_type=proche or canal=direct.",
+    )
+    notaire_confirmed = models.BooleanField(
+        default=False,
+        help_text="True once the partner notaire has confirmed the Plénitude appointment. Gates Shard C ceremony delivery.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -682,6 +865,16 @@ class AuditLog(models.Model):
         CLOSURE_LETTER_DELIVERED = "closure_letter_delivered", "Lettre de clôture délivrée"
         # Session 14 — Arweave document archival
         DOCUMENT_ARCHIVED = "document_archived", "Document archivé sur Arweave"
+        # Session 18 — Recovery case + fee
+        RECOVERY_CASE_OPENED = "recovery_case_opened", "Dossier de récupération ouvert"
+        RECOVERY_CASE_STATUS_CHANGED = "recovery_case_status_changed", "Statut du dossier modifié"
+        RECOVERY_FEE_PAYMENT_INITIATED = "recovery_fee_payment_initiated", "Paiement des frais initié"
+        RECOVERY_FEE_PAID = "recovery_fee_paid", "Frais de récupération payés"
+        SHARD_RELEASE_UNLOCKED = "shard_release_unlocked", "Libération du Shard C déverrouillée"
+        # Session 19 — Notaire directory + client invite
+        NOTAIRE_CLIENT_INVITED = "notaire_client_invited", "Client invité par notaire"
+        VAULT_PURCHASE_COMPLETED = "vault_purchase_completed", "Achat de coffre complété (Stripe)"
+        MAINTENANCE_SUBSCRIPTION_CREATED = "maintenance_subscription_created", "Abonnement maintenance créé"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     vault = models.ForeignKey(
@@ -704,6 +897,16 @@ class AuditLog(models.Model):
     # L2 Merkle anchoring — populated in Session 15
     l2_merkle_root = models.CharField(max_length=200, blank=True)
     l2_anchored_at = models.DateTimeField(null=True, blank=True)
+    # Session 20 — batch anchor linkage. Set via queryset .update(), which
+    # bypasses the append-only save() guard. This records anchoring provenance
+    # (which batch covered this entry); it does not mutate the event itself.
+    anchor = models.ForeignKey(
+        "AuditAnchor",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="entries",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs) -> None:  # type: ignore[override]
@@ -723,6 +926,77 @@ class AuditLog(models.Model):
 
     def __str__(self) -> str:
         return f"{self.action} — {self.vault} @ {self.created_at:%Y-%m-%d %H:%M}"
+
+
+# ---------------------------------------------------------------------------
+# Session 20 — Audit anchoring (Solana). Session 21 extends with L2 (EVM).
+# ---------------------------------------------------------------------------
+
+
+class AuditAnchor(models.Model):
+    """
+    A batch anchor of AuditLog entries onto external public ledgers.
+
+    The Merkle root is computed off-chain by the chain sidecar (SHA-256 binary
+    tree, duplicate-last on odd levels) over the linked AuditLog entries, then
+    written to a public ledger so the audit trail is independently verifiable.
+
+    Session 20: Solana memo anchoring (merkle_root + solana_* fields).
+    Session 21: L2 / EVM anchoring fields (l2_* fields).
+
+    Linked entries are attached via AuditLog.anchor using a queryset .update(),
+    which bypasses AuditLog's append-only save() guard — anchoring records
+    provenance, it does not mutate the event itself.
+
+    anchor_chain records which ledger(s) hold this batch. A "both" anchor that
+    only partially succeeds is downgraded to the chain that actually succeeded.
+    """
+
+    class Chain(models.TextChoices):
+        SOLANA = "solana", "Solana only"
+        L2 = "l2", "L2 only"
+        BOTH = "both", "Both chains"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    merkle_root = models.CharField(max_length=64)  # SHA-256 hex (64 chars)
+    batch_size = models.PositiveIntegerField()
+
+    # Solana anchoring (Session 20)
+    solana_tx_signature = models.CharField(max_length=128, blank=True, default="")
+    solana_slot = models.PositiveBigIntegerField(null=True, blank=True)
+    solana_cluster = models.CharField(max_length=32, blank=True, default="")
+    solana_anchored_at = models.DateTimeField(null=True, blank=True)
+
+    # L2 / EVM (Base) anchoring (Session 21)
+    l2_tx_hash = models.CharField(max_length=66, blank=True, default="")
+    l2_contract_address = models.CharField(max_length=42, blank=True, default="")
+    l2_chain = models.CharField(max_length=32, blank=True, default="")
+    l2_sequence_number = models.PositiveIntegerField(null=True, blank=True)
+    l2_anchored_at = models.DateTimeField(null=True, blank=True)
+
+    anchor_chain = models.CharField(
+        max_length=20, choices=Chain.choices, default=Chain.SOLANA
+    )
+    # Session 22 — jurisdiction-gated architecture
+    jurisdiction = models.CharField(
+        max_length=10,
+        default="fr",
+        help_text="ISO 3166 jurisdiction code for the batch being anchored.",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Audit Anchor"
+        verbose_name_plural = "Audit Anchors"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return (
+            f"Anchor {self.merkle_root[:12]}… "
+            f"({self.batch_size} entries, {self.anchor_chain})"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -938,3 +1212,180 @@ class ClosureLetter(models.Model):
 
     def __str__(self) -> str:
         return f"{self.recipient_name} ({self.status}) — {self.vault}"
+
+
+# ---------------------------------------------------------------------------
+# Session 18 — Recovery Case + Fee
+# ---------------------------------------------------------------------------
+
+
+class RecoveryCase(models.Model):
+    """
+    Post-mortem recovery dossier opened by the assigned notaire.
+
+    One RecoveryCase per vault (OneToOneField). RecoveryCase creation is
+    permitted regardless of vault maintenance subscription state — see PRODUCT.md
+    active-at-death policy.
+
+    Status machine:
+      OPEN → AWAITING_DOCS → APPROVED → PAYMENT_PENDING → PAID → RELEASED → CLOSED
+    """
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Ouvert"
+        AWAITING_DOCS = "awaiting_docs", "En attente de documents"
+        APPROVED = "approved", "Approuvé"
+        PAYMENT_PENDING = "payment_pending", "Paiement en attente"
+        PAID = "paid", "Payé"
+        RELEASED = "released", "Shard C libéré"
+        CLOSED = "closed", "Clôturé"
+
+    vault = models.OneToOneField(
+        Vault,
+        on_delete=models.PROTECT,
+        related_name="recovery_case",
+    )
+    initiated_by = models.ForeignKey(
+        get_user_model(),
+        on_delete=models.PROTECT,
+        related_name="recovery_cases_initiated",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OPEN,
+    )
+    # Session 22 — denormalised from vault.jurisdiction at creation for query efficiency
+    jurisdiction = models.CharField(
+        max_length=10,
+        default="fr",
+        help_text="Denormalised from vault.jurisdiction at creation. ISO 3166 code.",
+    )
+    death_verified_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(
+        get_user_model(),
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="recovery_cases_approved",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Recovery Case"
+        verbose_name_plural = "Recovery Cases"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"RecoveryCase — {self.vault} ({self.status})"
+
+
+class RecoveryFee(models.Model):
+    """
+    Stripe payment record for the 1.5% recovery fee.
+
+    Fee: 1.5% of estate_value, floor €300, cap €5,000. Computed by compute_fee()
+    and set automatically in save(). The paid flag is the sole unlock condition
+    for shard C release — see PRODUCT.md and can_release_shard_c() in
+    services/recovery.py.
+    """
+
+    recovery_case = models.OneToOneField(
+        RecoveryCase,
+        on_delete=models.PROTECT,
+        related_name="recovery_fee",
+    )
+    estate_value = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        help_text="Gross estate value declared by the notaire (basis for fee calculation).",
+    )
+    fee_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        help_text="Computed: 1.5% of estate_value, floor €300, cap €5,000.",
+    )
+    stripe_checkout_session_id = models.CharField(max_length=255, null=True, blank=True)
+    stripe_payment_intent_id = models.CharField(max_length=255, null=True, blank=True)
+    paid = models.BooleanField(default=False)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @staticmethod
+    def compute_fee(estate_value: Decimal) -> Decimal:
+        raw = max(Decimal("300"), min(Decimal("5000"), estate_value * Decimal("0.015")))
+        return raw.quantize(Decimal("0.01"))
+
+    def save(self, *args, **kwargs) -> None:  # type: ignore[override]
+        if self.estate_value is not None:
+            self.fee_amount = self.compute_fee(self.estate_value)
+        super().save(*args, **kwargs)
+
+    class Meta:
+        verbose_name = "Recovery Fee"
+        verbose_name_plural = "Recovery Fees"
+
+    def __str__(self) -> str:
+        return f"RecoveryFee — {self.recovery_case} €{self.fee_amount} (paid={self.paid})"
+
+
+# ---------------------------------------------------------------------------
+# Session 19 — Client invite (notaire → family user)
+# ---------------------------------------------------------------------------
+
+import secrets as _secrets  # noqa: E402 — local import to avoid polluting top-level namespace
+
+
+class ClientInvite(models.Model):
+    """
+    Token-based invite sent by a notaire to a prospective client.
+
+    One active invite per (notaire, email) pair — enforced by unique_together.
+    The token is secrets.token_urlsafe(48) and is the public credential for
+    the accept endpoint (no auth required on accept — the token IS the auth).
+    Expires 30 days from creation.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    notaire = models.ForeignKey(
+        NotairePartner,
+        on_delete=models.CASCADE,
+        related_name="client_invites",
+    )
+    email = models.EmailField()
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    token = models.CharField(max_length=64, unique=True)
+    accepted = models.BooleanField(default=False)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField()
+    # Session 22 — jurisdiction-gated architecture
+    jurisdiction = models.CharField(
+        max_length=10,
+        default="fr",
+        help_text="ISO 3166 jurisdiction code. Matches JurisdictionConfig.code.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Client Invite"
+        verbose_name_plural = "Client Invites"
+        unique_together = [("notaire", "email")]
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs) -> None:  # type: ignore[override]
+        if not self.token:
+            self.token = _secrets.token_urlsafe(48)
+        if not self.expires_at:
+            self.expires_at = timezone.now() + timedelta(days=30)
+        super().save(*args, **kwargs)
+
+    def is_expired(self) -> bool:
+        return timezone.now() > self.expires_at
+
+    def __str__(self) -> str:
+        status = "accepted" if self.accepted else ("expired" if self.is_expired() else "pending")
+        return f"Invite → {self.email} from {self.notaire} ({status})"

@@ -23,6 +23,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from core.models import AuditLog, ClosureLetter
+from core.utils.jurisdiction import is_jurisdiction_active
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +47,15 @@ def dispatch_lrel(letter: ClosureLetter) -> str | None:
 
     Mock mode: when LA_POSTE_API_KEY is absent, returns a MOCK-{uuid}
                tracking ID without making any HTTP call.
+
+    France-only: La Poste LReL is a France-specific integration.
     """
+    # La Poste LReL is France-only — guard makes the jurisdiction specificity explicit.
+    if not is_jurisdiction_active("fr"):
+        raise NotImplementedError(
+            "La Poste LReL is France-only. Jurisdiction fr is not active."
+        )
+
     api_key: str | None = getattr(settings, "LA_POSTE_API_KEY", None)
 
     if not api_key:

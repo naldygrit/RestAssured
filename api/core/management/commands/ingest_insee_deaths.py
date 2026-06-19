@@ -60,6 +60,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from core.models import AuditLog, DeathDeclaration, INSEEDeathRecord, Vault, VaultOwnership
+from core.utils.jurisdiction import is_jurisdiction_active
 
 User = get_user_model()
 
@@ -144,6 +145,14 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        # France-only integration gate — no-op for France (always active),
+        # but makes the jurisdiction specificity explicit for future readers.
+        if not is_jurisdiction_active("fr"):
+            self.stdout.write(
+                "INSEE ingestion is France-only. Jurisdiction fr is not active."
+            )
+            return
+
         url = options["url"] or os.environ.get("INSEE_FILE_URL")
         if not url:
             raise CommandError(

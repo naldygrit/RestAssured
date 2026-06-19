@@ -279,3 +279,16 @@ CHAIN_SIDECAR_URL: str | None = os.environ.get("CHAIN_SIDECAR_URL")
 # Shared secret sent as X-Internal-Auth on every sidecar POST.
 # Must match SIDECAR_AUTH_TOKEN in services/chain/.env. Unset = auth skipped.
 CHAIN_SIDECAR_AUTH_TOKEN: str | None = os.environ.get("CHAIN_SIDECAR_AUTH_TOKEN")
+
+# ---------------------------------------------------------------------------
+# Session 22 — Jurisdiction-gated architecture
+#
+# ACTIVE_JURISDICTIONS — comma-separated list of jurisdiction codes that are
+#   active in this environment. The database (JurisdictionConfig.active) is the
+#   source of truth; this env var is an OVERRIDE for testing only.
+#   is_jurisdiction_active("fr") always returns True regardless of this setting.
+#   Default: "fr" (France only, Phase 1).
+# ---------------------------------------------------------------------------
+ACTIVE_JURISDICTIONS: list[str] = os.environ.get(
+    "ACTIVE_JURISDICTIONS", "fr"
+).split(",")

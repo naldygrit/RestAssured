@@ -6,11 +6,13 @@ from django.http import HttpRequest
 from core.admin_invite import create_and_send_invite
 from core.models import (
     AdminInvitation,
+    AuditAnchor,
     AuditLog,
     Beneficiary,
     ConditionalPermission,
     Document,
     Identity,
+    JurisdictionConfig,
     MaintenanceSubscription,
     MJPMMeasure,
     MJPMOrganisation,
@@ -24,6 +26,24 @@ from core.models import (
 )
 
 User = get_user_model()
+
+
+@admin.register(JurisdictionConfig)
+class JurisdictionConfigAdmin(admin.ModelAdmin):
+    list_display = (
+        "code",
+        "name",
+        "legal_system",
+        "partner_role_label",
+        "active",
+        "currency",
+        "vault_price_solo",
+        "recovery_fee_rate",
+    )
+    list_editable = ("active",)
+    readonly_fields = ("created_at", "updated_at")
+    ordering = ("code",)
+    search_fields = ("code", "name")
 
 
 class UserProfileInline(admin.StackedInline):
@@ -182,6 +202,44 @@ class AuditLogAdmin(admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False
+
+
+@admin.register(AuditAnchor)
+class AuditAnchorAdmin(admin.ModelAdmin):
+    list_display = (
+        "merkle_root",
+        "batch_size",
+        "anchor_chain",
+        "solana_tx_signature",
+        "l2_tx_hash",
+        "l2_chain",
+        "created_at",
+    )
+    list_filter = ("anchor_chain", "l2_chain")
+    search_fields = ("merkle_root", "solana_tx_signature", "l2_tx_hash")
+    readonly_fields = (
+        "id",
+        "merkle_root",
+        "batch_size",
+        "solana_tx_signature",
+        "solana_slot",
+        "solana_cluster",
+        "solana_anchored_at",
+        "l2_tx_hash",
+        "l2_contract_address",
+        "l2_chain",
+        "l2_sequence_number",
+        "l2_anchored_at",
+        "anchor_chain",
+        "created_at",
+        "updated_at",
+    )
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj=None) -> bool:
         return False
 
 

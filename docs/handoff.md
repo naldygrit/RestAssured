@@ -26,11 +26,20 @@ Always cd to api/ before running manage.py commands.
 
 ## Current state
 
-Sessions 1-21 complete. Build complete for pilot launch.
-Tests: 258 Django passing + 11 Foundry passing.
+Sessions 1-22 complete. Build complete for pilot launch.
+Tests: 285 Django passing + 11 Foundry passing.
 Head migration:
-  0016_session21_l2_audit_anchor.
-Last sessions (20-21) built — dual-chain audit anchoring:
+  0017_session22_jurisdiction_refactor.
+Last session (22) built — jurisdiction-gated refactor:
+  JurisdictionConfig model seeded with fr (active) + 8 inactive jurisdictions
+  (lu, be-fr, be-nl, ca-qc, es, sg, ae-difc, gb). Jurisdiction field added
+  to Vault, NotairePartner, RecoveryCase, ClientInvite, AuditAnchor (default "fr").
+  is_jurisdiction_active() utility in api/core/utils/jurisdiction.py.
+  France-specific integrations gated: INSEE, La Poste LReL, FCDDV.
+  NotairePartner docstring updated for multi-jurisdiction context.
+  Admin: JurisdictionConfig with list_editable active — activate via admin panel,
+  no deploy needed. France behaviour unchanged throughout.
+Sessions 20-21 built — dual-chain audit anchoring:
   Session 20 (Solana):
     AuditAnchor model + AuditLog.anchor FK
       (migration 0015_session20_audit_anchor_solana).
@@ -59,6 +68,7 @@ Last sessions (20-21) built — dual-chain audit anchoring:
 
 Session 20 — Solana/Anchor audit log — COMPLETE
 Session 21 — Solidity/Base AuditAnchor contract — COMPLETE
+Session 22 — Jurisdiction-gated refactor — COMPLETE
 
 No further build sessions scheduled.
 Build complete for pilot launch. Remaining work is
@@ -102,6 +112,16 @@ Chosen: Base (mainnet), with Base Sepolia for dev/test.
     ID 8453, RPC https://mainnet.base.org, BaseScan basescan.org.
 
 ## Key product decisions (locked)
+
+Jurisdiction-gated architecture: JurisdictionConfig model seeded with fr
+  (active), lu, be-fr, be-nl, ca-qc, es, sg, ae-difc, gb (all inactive).
+  Activate via admin panel — no deploy needed. France behaviour unchanged.
+  is_jurisdiction_active() is the gate for all non-France integrations.
+  Expansion plan:
+    Phase 1 (locked): France only
+    Phase 2 (planned): lu, be-fr, ca-qc — civil law notaire model
+    Phase 3 (optioned): es (civil law) or sg/ae-difc/gb (common law pitch)
+  No schema migration needed to activate any seeded jurisdiction.
 
 Pricing model: one-time creation fee (€179 Solo /
   €299 À deux / €349 Proche) + optional annual
@@ -188,6 +208,17 @@ relationships: notaire pays for workflow tool,
 estate pays for recovery service.
 
 ## Key technical facts
+
+Jurisdiction gate: is_jurisdiction_active(code) in
+  api/core/utils/jurisdiction.py. is_jurisdiction_active("fr") always True.
+  All other jurisdictions gated by JurisdictionConfig.active field (DB source
+  of truth; ACTIVE_JURISDICTIONS env var is test-only override).
+  France-specific integrations gated: INSEE ingestion (ingest_insee_deaths
+  management command), La Poste LReL (dispatch_lrel in services/laposte.py),
+  FCDDV fields (fcddv_reference on Vault, fcddv_registered on NotairePartner).
+  NotairePartner model note: partner_role_label varies by jurisdiction —
+  "notaire" (fr/lu/be-fr/ca-qc), "notaris" (be-nl), "notario" (es),
+  "solicitor" (sg/ae-difc/gb). Model name stays NotairePartner (French origin).
 
 Death trigger state machine: LIVE → HALF_TRIGGERED
   (À deux only) → FULLY_TRIGGERED → CLOSED.

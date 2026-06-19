@@ -1,7 +1,7 @@
 """
 Core tests — security fixes (Sessions 1-5), vault endpoint (Session 7),
 beneficiary endpoint (Session 8), Shamir shard endpoints (Session 9),
-death trigger + closure letters (Session 13).
+death trigger + closure letters (Session 13), jurisdiction refactor (Session 22).
 
 Run: python manage.py test core
 """
@@ -24,8 +24,13 @@ from rest_framework.test import APIClient
 from unittest.mock import MagicMock
 
 from core.admin_invite import create_and_send_invite
-from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, INSEEDeathRecord, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
+from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, INSEEDeathRecord, JurisdictionConfig, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services.recovery import can_release_shard_c
+from core.utils.jurisdiction import (
+    get_active_jurisdictions,
+    get_jurisdiction_config,
+    is_jurisdiction_active,
+)
 
 User = get_user_model()
 
@@ -3718,3 +3723,221 @@ class L2AnchorMissingMerkleRootTest(_AnchorTestBase):
                 anchor_service.anchor_batch_l2_record(self._make_entries())
         self.assertIn("merkle_root", str(ctx.exception))
         self.assertFalse(AuditLog.objects.filter(anchor__isnull=False).exists())
+
+
+# ---------------------------------------------------------------------------
+# Session 22 — Jurisdiction-gated refactor tests
+# ---------------------------------------------------------------------------
+
+
+class JurisdictionConfigSeedTest(TestCase):
+    """JurisdictionConfig is seeded by migration 0017 — verify the seed data."""
+
+    def test_france_is_active(self):
+        fr = JurisdictionConfig.objects.get(code="fr")
+        self.assertTrue(fr.active)
+
+    def test_exactly_one_active_jurisdiction_after_seed(self):
+        active = JurisdictionConfig.objects.filter(active=True)
+        self.assertEqual(active.count(), 1)
+        self.assertEqual(active.first().code, "fr")
+
+    def test_all_seeded_jurisdictions_present(self):
+        expected = {"fr", "lu", "be-fr", "be-nl", "ca-qc", "es", "sg", "ae-difc", "gb"}
+        actual = set(JurisdictionConfig.objects.values_list("code", flat=True))
+        self.assertEqual(expected, actual)
+
+    def test_inactive_jurisdictions_are_inactive(self):
+        inactive_codes = {"lu", "be-fr", "be-nl", "ca-qc", "es", "sg", "ae-difc", "gb"}
+        for code in inactive_codes:
+            with self.subTest(code=code):
+                jc = JurisdictionConfig.objects.get(code=code)
+                self.assertFalse(jc.active, f"{code} should be inactive")
+
+    def test_france_fee_config(self):
+        fr = JurisdictionConfig.objects.get(code="fr")
+        from decimal import Decimal
+        self.assertEqual(fr.recovery_fee_rate, Decimal("0.0150"))
+        self.assertEqual(fr.recovery_fee_floor, Decimal("300.00"))
+        self.assertEqual(fr.recovery_fee_cap, Decimal("5000.00"))
+        self.assertEqual(fr.currency, "EUR")
+
+    def test_quebec_cad_currency(self):
+        qc = JurisdictionConfig.objects.get(code="ca-qc")
+        self.assertEqual(qc.currency, "CAD")
+
+    def test_str_repr(self):
+        fr = JurisdictionConfig.objects.get(code="fr")
+        self.assertIn("France", str(fr))
+        self.assertIn("active", str(fr))
+
+
+class IsJurisdictionActiveTest(TestCase):
+    """is_jurisdiction_active() utility — core gate logic."""
+
+    def test_france_always_active(self):
+        self.assertTrue(is_jurisdiction_active("fr"))
+
+    def test_inactive_jurisdiction_returns_false(self):
+        # lu is seeded but inactive
+        self.assertFalse(is_jurisdiction_active("lu"))
+
+    def test_nonexistent_jurisdiction_returns_false(self):
+        self.assertFalse(is_jurisdiction_active("xx"))
+
+    def test_activating_jurisdiction_makes_gate_return_true(self):
+        lu = JurisdictionConfig.objects.get(code="lu")
+        lu.active = True
+        lu.save()
+        self.assertTrue(is_jurisdiction_active("lu"))
+        # Restore
+        lu.active = False
+        lu.save()
+
+    def test_sg_inactive(self):
+        self.assertFalse(is_jurisdiction_active("sg"))
+
+    def test_ae_difc_inactive(self):
+        self.assertFalse(is_jurisdiction_active("ae-difc"))
+
+
+class GetActiveJurisdictionsTest(TestCase):
+    """get_active_jurisdictions() always includes 'fr'."""
+
+    def test_always_includes_fr(self):
+        codes = get_active_jurisdictions()
+        self.assertIn("fr", codes)
+
+    def test_only_active_jurisdictions_returned(self):
+        codes = get_active_jurisdictions()
+        inactive = {"lu", "be-fr", "be-nl", "ca-qc", "es", "sg", "ae-difc", "gb"}
+        for code in inactive:
+            self.assertNotIn(code, codes)
+
+    def test_activating_adds_to_list(self):
+        lu = JurisdictionConfig.objects.get(code="lu")
+        lu.active = True
+        lu.save()
+        codes = get_active_jurisdictions()
+        self.assertIn("lu", codes)
+        self.assertIn("fr", codes)
+        # Restore
+        lu.active = False
+        lu.save()
+
+
+class GetJurisdictionConfigTest(TestCase):
+    """get_jurisdiction_config() returns config or raises."""
+
+    def test_returns_france_config(self):
+        jc = get_jurisdiction_config("fr")
+        self.assertEqual(jc.code, "fr")
+        self.assertEqual(jc.name, "France")
+
+    def test_raises_for_unknown_code(self):
+        with self.assertRaises(JurisdictionConfig.DoesNotExist):
+            get_jurisdiction_config("xx")
+
+
+class JurisdictionFieldDefaultTest(TestCase):
+    """Vault, NotairePartner, RecoveryCase, ClientInvite, AuditAnchor default to 'fr'."""
+
+    def _make_user(self, email="test@example.com"):
+        user = User.objects.create_user(
+            username=email, email=email, password="testpass123"
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        return user
+
+    def _make_notaire_user(self, email="notaire@example.com"):
+        user = User.objects.create_user(
+            username=email, email=email, password="testpass123"
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        return user
+
+    def test_vault_defaults_jurisdiction_fr(self):
+        user = self._make_user()
+        vault = Vault.objects.create(vault_type=Vault.VaultType.SOLO, owner=user)
+        self.assertEqual(vault.jurisdiction, "fr")
+
+    def test_notaire_partner_defaults_jurisdiction_fr(self):
+        user = self._make_notaire_user()
+        np = NotairePartner.objects.create(
+            user=user, etude_name="Test Étude"
+        )
+        self.assertEqual(np.jurisdiction, "fr")
+
+    def test_audit_anchor_defaults_jurisdiction_fr(self):
+        anchor = AuditAnchor.objects.create(
+            merkle_root="a" * 64,
+            batch_size=1,
+        )
+        self.assertEqual(anchor.jurisdiction, "fr")
+
+    def test_recovery_case_defaults_jurisdiction_fr(self):
+        owner = self._make_user("owner2@example.com")
+        notaire_user = self._make_notaire_user("notaire2@example.com")
+        vault = Vault.objects.create(vault_type=Vault.VaultType.SOLO, owner=owner)
+        rc = RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user
+        )
+        self.assertEqual(rc.jurisdiction, "fr")
+
+    def test_client_invite_defaults_jurisdiction_fr(self):
+        notaire_user = self._make_notaire_user("notaire3@example.com")
+        np = NotairePartner.objects.create(
+            user=notaire_user, etude_name="Test Étude 3"
+        )
+        invite = ClientInvite.objects.create(
+            notaire=np,
+            email="client@example.com",
+            first_name="Marie",
+            last_name="Dupont",
+        )
+        self.assertEqual(invite.jurisdiction, "fr")
+
+
+class INSEEGateTest(TestCase):
+    """INSEE management command gate — present and correct."""
+
+    def test_insee_command_has_jurisdiction_gate(self):
+        from core.management.commands.ingest_insee_deaths import Command
+        import inspect
+        source = inspect.getsource(Command.handle)
+        self.assertIn("is_jurisdiction_active", source)
+        self.assertIn('"fr"', source)
+
+    def test_insee_gate_noop_for_france(self):
+        # Gate always returns True for "fr" — France is unconditionally active
+        self.assertTrue(is_jurisdiction_active("fr"))
+
+
+class LaPosteGateTest(TestCase):
+    """La Poste LReL service gate — present and correct."""
+
+    def test_dispatch_lrel_has_jurisdiction_gate(self):
+        from core.services.laposte import dispatch_lrel
+        import inspect
+        source = inspect.getsource(dispatch_lrel)
+        self.assertIn("is_jurisdiction_active", source)
+        self.assertIn('"fr"', source)
+
+    def test_dispatch_lrel_france_active_reaches_mock_mode(self):
+        from core.services.laposte import dispatch_lrel
+        owner = User.objects.create_user(
+            username="laposte_test@example.com",
+            email="laposte_test@example.com",
+            password="testpass123",
+        )
+        UserProfile.objects.create(user=owner, role=UserProfile.Role.FAMILY_USER)
+        vault = Vault.objects.create(vault_type=Vault.VaultType.SOLO, owner=owner)
+        letter = ClosureLetter.objects.create(
+            vault=vault,
+            recipient_name="BNP Paribas",
+            recipient_type=ClosureLetter.RecipientType.BANK,
+        )
+        # France is active — call should reach mock mode (no LA_POSTE_API_KEY in tests)
+        result = dispatch_lrel(letter)
+        self.assertIsNotNone(result)
+        self.assertTrue(result.startswith("MOCK-"))
