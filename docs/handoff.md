@@ -27,9 +27,20 @@ Always cd to api/ before running manage.py commands.
 ## Current state
 
 Sessions 1-22 complete. Build complete for pilot launch.
-Tests: 310 Django passing + 11 Foundry passing.
+Tests: 330 Django passing + 11 Foundry passing.
 Head migration:
   0018_jurisdiction_features_active.
+Last session (13 routing) built — request-level jurisdiction routing:
+  get_request_jurisdiction(request) — resolves active jurisdiction from
+    notaire relationship. Notaire role → NotairePartner.jurisdiction.
+    Family/MJPM role → vault.notaire.jurisdiction (most recent active vault).
+    Fallback → fr. Never raises.
+  get_notaire_jurisdiction(notaire) — safe with None, uses
+    is_jurisdiction_active() not feature gate.
+  JurisdictionMiddleware in api/core/middleware.py — sets
+    request.jurisdiction on every request. Annotation only, no enforcement.
+    Positioned after AuthenticationMiddleware in settings.py.
+  20 new tests (330 total).
 Last session (22b) built — features_active + asset_jurisdictions:
   features_active field on JurisdictionConfig (independent of active).
   Vault.asset_jurisdictions (JSONField) — declared foreign asset jurisdictions,
@@ -235,6 +246,23 @@ relationships: notaire pays for workflow tool,
 estate pays for recovery service.
 
 ## Key technical facts
+
+Request jurisdiction routing: get_request_jurisdiction(request) in
+  api/core/utils/jurisdiction.py — resolves active jurisdiction from notaire
+  relationship, not IP or asset location.
+  Resolution order:
+    notaire role → NotairePartner.jurisdiction (active gate applied)
+    family_user / mjpm_practitioner → vault.notaire.jurisdiction (most recent
+      active vault, active gate applied)
+    fallback → fr
+  get_notaire_jurisdiction(notaire) — returns active jurisdiction for a
+    NotairePartner, "fr" if inactive or None. Uses is_jurisdiction_active()
+    not is_jurisdiction_feature_active().
+  JurisdictionMiddleware in api/core/middleware.py — sets request.jurisdiction
+    on every request. Annotation only, no enforcement. Positioned after
+    AuthenticationMiddleware in settings.py MIDDLEWARE list.
+  Deferred: Signal 2 (user domicile — no domicile field on UserProfile yet).
+    Signal 3 (asset location — not a routing signal, see asset_jurisdictions).
 
 Jurisdiction gate: is_jurisdiction_active(code) in
   api/core/utils/jurisdiction.py. is_jurisdiction_active("fr") always True.

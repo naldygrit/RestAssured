@@ -11,26 +11,29 @@ import hashlib
 import os
 import uuid
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 import stripe
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
-from django.test import TestCase, override_settings
-from django.urls import reverse
+from django.http import JsonResponse
+from django.test import RequestFactory, TestCase, override_settings
+from django.urls import path, reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
-
-from unittest.mock import MagicMock
 
 from core.admin_invite import create_and_send_invite
 from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, INSEEDeathRecord, JurisdictionConfig, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services.recovery import can_release_shard_c
+from core.middleware import JurisdictionMiddleware
 from core.utils.jurisdiction import (
     get_active_jurisdictions,
     get_feature_active_jurisdictions,
     get_jurisdiction_config,
+    get_notaire_jurisdiction,
+    get_request_jurisdiction,
     get_vault_cross_border_jurisdictions,
     has_cross_border_assets,
     is_jurisdiction_active,
@@ -4125,3 +4128,249 @@ class JurisdictionFeaturesTest(TestCase):
     def test_25_ci_notes_contains_aml_high_risk(self):
         ci = JurisdictionConfig.objects.get(code="ci")
         self.assertIn("AML high-risk", ci.notes)
+
+
+# ---------------------------------------------------------------------------
+# Module-level helpers for middleware integration test (case 18/19).
+# urlpatterns here are only active when override_settings(ROOT_URLCONF="core.tests")
+# is applied to a specific test method.
+# ---------------------------------------------------------------------------
+
+def _jurisdiction_echo_view(request):
+    return JsonResponse({"jurisdiction": getattr(request, "jurisdiction", "NOT_SET")})
+
+
+urlpatterns = [
+    path("test-jurisdiction/", _jurisdiction_echo_view, name="test_jurisdiction"),
+]
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — Jurisdiction Routing Tests
+# ---------------------------------------------------------------------------
+
+
+class JurisdictionRoutingTest(TestCase):
+    """
+    Tests for get_request_jurisdiction(), get_notaire_jurisdiction(),
+    and JurisdictionMiddleware.
+
+    Resolution order:
+      notaire role → NotairePartner.jurisdiction (if active)
+      family_user / mjpm_practitioner → vault.notaire.jurisdiction (if active)
+      fallback → "fr"
+    """
+
+    def _make_notaire_user(self, jurisdiction="fr", prefix="notaire"):
+        """Create a User + UserProfile(notaire) + NotairePartner."""
+        email = f"{prefix}_{uuid.uuid4().hex[:8]}@test.com"
+        user = User.objects.create_user(
+            username=email, email=email, password="testpass123"
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        notaire = NotairePartner.objects.create(
+            user=user,
+            etude_name="Test Étude",
+            jurisdiction=jurisdiction,
+        )
+        return user, notaire
+
+    def _make_family_user_with_vault(self, notaire_jurisdiction="fr", role="family_user"):
+        """Create a family/MJPM user + their vault linked to a notaire."""
+        family_email = f"family_{uuid.uuid4().hex[:8]}@test.com"
+        family_user = User.objects.create_user(
+            username=family_email, email=family_email, password="testpass123"
+        )
+        UserProfile.objects.create(user=family_user, role=role)
+        _, notaire = self._make_notaire_user(
+            jurisdiction=notaire_jurisdiction, prefix="linked_notaire"
+        )
+        vault = Vault.objects.create(
+            vault_type=Vault.VaultType.SOLO,
+            owner=family_user,
+            notaire=notaire,
+            is_active=True,
+        )
+        return family_user, vault, notaire
+
+    def _make_request(self, user=None):
+        """Return a GET request with request.user set."""
+        factory = RequestFactory()
+        request = factory.get("/")
+        request.user = AnonymousUser() if user is None else user
+        return request
+
+    # --- Unauthenticated ---
+
+    def test_01_unauthenticated_request_returns_fr(self):
+        request = self._make_request(user=None)
+        self.assertEqual(get_request_jurisdiction(request), "fr")
+
+    def test_02_anonymous_user_returns_fr(self):
+        request = self._make_request()
+        request.user = AnonymousUser()
+        self.assertEqual(get_request_jurisdiction(request), "fr")
+
+    # --- Notaire role ---
+
+    def test_03_notaire_fr_returns_fr(self):
+        user, _ = self._make_notaire_user(jurisdiction="fr")
+        request = self._make_request(user=user)
+        self.assertEqual(get_request_jurisdiction(request), "fr")
+
+    def test_04_notaire_lu_inactive_falls_back_to_fr(self):
+        # lu is inactive by default in seeded data
+        user, _ = self._make_notaire_user(jurisdiction="lu")
+        request = self._make_request(user=user)
+        self.assertEqual(get_request_jurisdiction(request), "fr")
+
+    def test_05_notaire_lu_active_returns_lu(self):
+        JurisdictionConfig.objects.filter(code="lu").update(active=True)
+        user, _ = self._make_notaire_user(jurisdiction="lu")
+        request = self._make_request(user=user)
+        self.assertEqual(get_request_jurisdiction(request), "lu")
+
+    def test_06_notaire_role_no_partner_record_returns_fr(self):
+        email = f"notaire_no_partner_{uuid.uuid4().hex[:8]}@test.com"
+        user = User.objects.create_user(
+            username=email, email=email, password="testpass123"
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        # No NotairePartner created
+        request = self._make_request(user=user)
+        self.assertEqual(get_request_jurisdiction(request), "fr")
+
+    # --- Family role ---
+
+    def test_07_family_vault_notaire_fr_returns_fr(self):
+        user, _, _ = self._make_family_user_with_vault(notaire_jurisdiction="fr")
+        request = self._make_request(user=user)
+        self.assertEqual(get_request_jurisdiction(request), "fr")
+
+    def test_08_family_vault_notaire_lu_active_returns_lu(self):
+        JurisdictionConfig.objects.filter(code="lu").update(active=True)
+        user, _, _ = self._make_family_user_with_vault(notaire_jurisdiction="lu")
+        request = self._make_request(user=user)
+        self.assertEqual(get_request_jurisdiction(request), "lu")
+
+    def test_09_family_vault_notaire_lu_inactive_falls_back_fr(self):
+        # lu is inactive by default
+        user, _, _ = self._make_family_user_with_vault(notaire_jurisdiction="lu")
+        request = self._make_request(user=user)
+        self.assertEqual(get_request_jurisdiction(request), "fr")
+
+    def test_10_family_no_vault_returns_fr(self):
+        email = f"family_novault_{uuid.uuid4().hex[:8]}@test.com"
+        user = User.objects.create_user(
+            username=email, email=email, password="testpass123"
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        request = self._make_request(user=user)
+        self.assertEqual(get_request_jurisdiction(request), "fr")
+
+    def test_11_family_vault_notaire_null_returns_fr(self):
+        email = f"family_nonot_{uuid.uuid4().hex[:8]}@test.com"
+        user = User.objects.create_user(
+            username=email, email=email, password="testpass123"
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+        Vault.objects.create(
+            vault_type=Vault.VaultType.SOLO,
+            owner=user,
+            notaire=None,
+            is_active=True,
+        )
+        request = self._make_request(user=user)
+        self.assertEqual(get_request_jurisdiction(request), "fr")
+
+    def test_12_family_multiple_vaults_uses_most_recent(self):
+        """Most recently created vault's notaire jurisdiction wins."""
+        JurisdictionConfig.objects.filter(code="lu").update(active=True)
+        email = f"family_multi_{uuid.uuid4().hex[:8]}@test.com"
+        user = User.objects.create_user(
+            username=email, email=email, password="testpass123"
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER)
+
+        # Older vault: fr notaire
+        _, fr_notaire = self._make_notaire_user(jurisdiction="fr", prefix="fr_not")
+        Vault.objects.create(
+            vault_type=Vault.VaultType.SOLO,
+            owner=user,
+            notaire=fr_notaire,
+            is_active=True,
+        )
+
+        # Newer vault: lu notaire
+        _, lu_notaire = self._make_notaire_user(jurisdiction="lu", prefix="lu_not")
+        Vault.objects.create(
+            vault_type=Vault.VaultType.SOLO,
+            owner=user,
+            notaire=lu_notaire,
+            is_active=True,
+        )
+
+        request = self._make_request(user=user)
+        self.assertEqual(get_request_jurisdiction(request), "lu")
+
+    # --- MJPM role ---
+
+    def test_13_mjpm_vault_notaire_fr_returns_fr(self):
+        user, _, _ = self._make_family_user_with_vault(
+            notaire_jurisdiction="fr", role="mjpm_practitioner"
+        )
+        request = self._make_request(user=user)
+        self.assertEqual(get_request_jurisdiction(request), "fr")
+
+    # --- get_notaire_jurisdiction() unit tests ---
+
+    def test_14_get_notaire_jurisdiction_none_returns_fr(self):
+        self.assertEqual(get_notaire_jurisdiction(None), "fr")
+
+    def test_15_get_notaire_jurisdiction_lu_inactive_returns_fr(self):
+        _, notaire = self._make_notaire_user(jurisdiction="lu")
+        # lu inactive by default
+        self.assertEqual(get_notaire_jurisdiction(notaire), "fr")
+
+    def test_16_get_notaire_jurisdiction_lu_active_returns_lu(self):
+        JurisdictionConfig.objects.filter(code="lu").update(active=True)
+        _, notaire = self._make_notaire_user(jurisdiction="lu")
+        self.assertEqual(get_notaire_jurisdiction(notaire), "lu")
+
+    def test_17_get_notaire_jurisdiction_empty_string_returns_fr(self):
+        _, notaire = self._make_notaire_user(jurisdiction="fr")
+        notaire.jurisdiction = ""
+        notaire.save()
+        self.assertEqual(get_notaire_jurisdiction(notaire), "fr")
+
+    # --- Middleware ---
+
+    @override_settings(ROOT_URLCONF="core.tests")
+    def test_18_middleware_sets_jurisdiction_on_request(self):
+        """Middleware annotates request.jurisdiction for authenticated notaire."""
+        user, _ = self._make_notaire_user(jurisdiction="fr")
+        self.client.force_login(user)
+        response = self.client.get("/test-jurisdiction/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["jurisdiction"], "fr")
+
+    @override_settings(ROOT_URLCONF="core.tests")
+    def test_19_middleware_unauthenticated_returns_fr(self):
+        """Unauthenticated request through middleware gets jurisdiction='fr'."""
+        response = self.client.get("/test-jurisdiction/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["jurisdiction"], "fr")
+
+    # --- Exception safety ---
+
+    def test_20_broken_userprofile_returns_fr_without_raising(self):
+        """A broken UserProfile lookup returns 'fr' instead of raising."""
+        user, _ = self._make_notaire_user(jurisdiction="fr")
+        request = self._make_request(user=user)
+
+        # Patch user.profile to raise
+        with patch.object(type(user), "profile", new_callable=lambda: property(
+            lambda self: (_ for _ in ()).throw(Exception("db error"))
+        )):
+            result = get_request_jurisdiction(request)
+        self.assertEqual(result, "fr")
