@@ -692,6 +692,19 @@ class ShardBReleaseTest(TestCase):
             delivery_method="server_escrow_placeholder",
         )
 
+    def _make_releasable(self, vault, notaire_user) -> None:
+        # The release gate now requires death confirmed (FULLY_TRIGGERED) + a paid
+        # RecoveryCase before Shard B is released. Tests that exercise the
+        # post-gate behaviour must establish these preconditions.
+        vault.trigger_state = Vault.TriggerState.FULLY_TRIGGERED
+        vault.save(update_fields=["trigger_state"])
+        rc = RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.PAID,
+        )
+        RecoveryFee.objects.create(
+            recovery_case=rc, estate_value=Decimal("100000"), fee_amount=Decimal("1500"), paid=True,
+        )
+
     def test_notaire_can_release_shard_b(self):
         owner = self._make_family_user("release_owner@restassured.fr")
         notaire_user, partner = self._make_notaire_user("release_notaire@restassured.fr")
@@ -699,6 +712,7 @@ class ShardBReleaseTest(TestCase):
         shard_bytes = b"\xfe\xed" * 16
         shard_hash = hashlib.sha256(shard_bytes).hexdigest()
         self._escrow_shard_b(vault, shard_hash)
+        self._make_releasable(vault, notaire_user)
 
         with patch("core.api_views._load_shard") as mock_load, \
              patch("core.api_views._decrypt_shard", return_value=shard_bytes):
@@ -717,6 +731,7 @@ class ShardBReleaseTest(TestCase):
         vault = self._create_vault_with_notaire(owner, partner)
         shard_hash = hashlib.sha256(b"\x01" * 32).hexdigest()
         self._escrow_shard_b(vault, shard_hash)
+        self._make_releasable(vault, notaire_user)
 
         with patch("core.api_views._load_shard", return_value=b"blob"), \
              patch("core.api_views._decrypt_shard", return_value=b"\x01" * 32):
@@ -746,6 +761,7 @@ class ShardBReleaseTest(TestCase):
         owner = self._make_family_user("release_noescrow_owner@restassured.fr")
         notaire_user, partner = self._make_notaire_user("release_noescrow_notaire@restassured.fr")
         vault = self._create_vault_with_notaire(owner, partner)
+        self._make_releasable(vault, notaire_user)  # pass the gate so we reach the missing-escrow path
         resp = self._auth_client(notaire_user).post(f"/api/v1/vaults/{vault.id}/shards/B/release/")
         self.assertEqual(resp.status_code, 404)
 
@@ -755,6 +771,7 @@ class ShardBReleaseTest(TestCase):
         notaire_user, partner = self._make_notaire_user("release_mismatch_notaire@restassured.fr")
         vault = self._create_vault_with_notaire(owner, partner)
         self._escrow_shard_b(vault, "b" * 64)  # hash will NOT match decrypted bytes
+        self._make_releasable(vault, notaire_user)
 
         with patch("core.api_views._load_shard", return_value=b"blob"), \
              patch("core.api_views._decrypt_shard", return_value=b"\x02" * 32):
@@ -770,6 +787,7 @@ class ShardBReleaseTest(TestCase):
         notaire_user, partner = self._make_notaire_user("release_fail_notaire@restassured.fr")
         vault = self._create_vault_with_notaire(owner, partner)
         self._escrow_shard_b(vault, "c" * 64)
+        self._make_releasable(vault, notaire_user)
 
         def _boom(_blob):
             raise RuntimeError("OKMS endpoint /okms/resource/secret unreachable")
@@ -798,6 +816,7 @@ class ShardBReleaseTest(TestCase):
         shard = b"\xab\xcd" * 16
         shard_hash = hashlib.sha256(shard).hexdigest()
         self._escrow_shard_b(vault, shard_hash)
+        self._make_releasable(vault, notaire_user)
         key = shard_custody._legacy_key()
         nonce = _os.urandom(12)
         legacy_blob = nonce + AESGCM(key).encrypt(nonce, shard, None)
@@ -807,6 +826,149 @@ class ShardBReleaseTest(TestCase):
 
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(base64.b64decode(resp.data["shard_b64"]), shard)
+
+
+class ShardBReleaseGateTest(TestCase):
+    """
+    P0 security gate — ShardBReleaseView must refuse to release Shard B unless
+    the vault is FULLY_TRIGGERED (death confirmed) AND can_release_shard_c(vault)
+    is True (RecoveryCase exists + RecoveryFee.paid + status PAID/RELEASED).
+
+    Without this gate, an assigned notaire — who already holds Shard C — could
+    obtain Shard B on a LIVE owner's vault, reconstructing the 2-of-3 Shamir
+    threshold against a living person with no death and no payment. The assigned
+    notaire is authorised to know the vault exists, so a blocked release returns
+    403 (not 404): it is "not releasable yet", not "does not exist".
+    """
+
+    URL = "/api/v1/vaults/{}/shards/B/release/"
+    SHARD = b"\xfe\xed" * 16
+
+    def setUp(self) -> None:
+        from django.core.cache import cache
+        cache.clear()
+
+    def _make_family_user(self, email: str):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _make_notaire_user(self, email: str):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        partner = NotairePartner.objects.create(
+            user=user, etude_name="Étude Test", is_active_partner=True
+        )
+        return user, partner
+
+    def _auth_client(self, user) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    def _vault_with_notaire(self, owner, partner) -> Vault:
+        resp = self._auth_client(owner).post(
+            "/api/v1/vaults/", {"vault_type": "solo"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 201)
+        vault = Vault.objects.get(id=resp.data["id"])
+        vault.notaire = partner
+        vault.save()
+        return vault
+
+    def _escrow_shard_b(self, vault) -> None:
+        ShareEscrow.objects.create(
+            vault=vault,
+            shard_holder=ShareEscrow.ShardHolder.RESTASSURED,
+            shard_hash=hashlib.sha256(self.SHARD).hexdigest(),
+            delivered_at=timezone.now(),
+            delivery_method="server_escrow_placeholder",
+        )
+
+    def _set_trigger_state(self, vault, state) -> None:
+        vault.trigger_state = state
+        vault.save(update_fields=["trigger_state"])
+
+    def _pay_recovery(self, vault, notaire_user) -> None:
+        rc = RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.PAID,
+        )
+        RecoveryFee.objects.create(
+            recovery_case=rc, estate_value=Decimal("100000"), fee_amount=Decimal("1500"), paid=True,
+        )
+
+    def _post_release(self, notaire_user, vault):
+        # Storage is patched so that, if the gate let it through, the release
+        # would succeed (200). Any non-200 therefore comes from the gate, not
+        # from missing/undecryptable storage.
+        with patch("core.api_views._load_shard", return_value=b"blob"), \
+             patch("core.api_views._decrypt_shard", return_value=self.SHARD):
+            return self._auth_client(notaire_user).post(self.URL.format(vault.id))
+
+    def test_blocks_release_when_vault_is_live(self):
+        owner = self._make_family_user("gate_live_o@test.fr")
+        notaire_user, partner = self._make_notaire_user("gate_live_n@test.fr")
+        vault = self._vault_with_notaire(owner, partner)
+        self._escrow_shard_b(vault)
+        # Owner alive (default trigger_state LIVE); paid recovery present but
+        # death never declared — must still be blocked.
+        self._set_trigger_state(vault, Vault.TriggerState.LIVE)
+        self._pay_recovery(vault, notaire_user)
+
+        resp = self._post_release(notaire_user, vault)
+
+        self.assertEqual(resp.status_code, 403)
+        self.assertNotIn("shard_b64", resp.data)
+        self.assertFalse(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.KEY_RECONSTRUCTED).exists()
+        )
+
+    def test_blocks_release_when_triggered_but_no_recovery_case(self):
+        owner = self._make_family_user("gate_norc_o@test.fr")
+        notaire_user, partner = self._make_notaire_user("gate_norc_n@test.fr")
+        vault = self._vault_with_notaire(owner, partner)
+        self._escrow_shard_b(vault)
+        self._set_trigger_state(vault, Vault.TriggerState.FULLY_TRIGGERED)
+        # No RecoveryCase → can_release_shard_c is False.
+
+        resp = self._post_release(notaire_user, vault)
+
+        self.assertEqual(resp.status_code, 403)
+        self.assertNotIn("shard_b64", resp.data)
+
+    def test_blocks_release_when_recovery_fee_unpaid(self):
+        owner = self._make_family_user("gate_unpaid_o@test.fr")
+        notaire_user, partner = self._make_notaire_user("gate_unpaid_n@test.fr")
+        vault = self._vault_with_notaire(owner, partner)
+        self._escrow_shard_b(vault)
+        self._set_trigger_state(vault, Vault.TriggerState.FULLY_TRIGGERED)
+        rc = RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.PAYMENT_PENDING,
+        )
+        RecoveryFee.objects.create(
+            recovery_case=rc, estate_value=Decimal("100000"), fee_amount=Decimal("1500"), paid=False,
+        )
+
+        resp = self._post_release(notaire_user, vault)
+
+        self.assertEqual(resp.status_code, 403)
+        self.assertNotIn("shard_b64", resp.data)
+
+    def test_allows_release_when_triggered_and_fee_paid(self):
+        owner = self._make_family_user("gate_ok_o@test.fr")
+        notaire_user, partner = self._make_notaire_user("gate_ok_n@test.fr")
+        vault = self._vault_with_notaire(owner, partner)
+        self._escrow_shard_b(vault)
+        self._set_trigger_state(vault, Vault.TriggerState.FULLY_TRIGGERED)
+        self._pay_recovery(vault, notaire_user)
+
+        resp = self._post_release(notaire_user, vault)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(base64.b64decode(resp.data["shard_b64"]), self.SHARD)
+        self.assertTrue(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.KEY_RECONSTRUCTED).exists()
+        )
 
 
 # ---------------------------------------------------------------------------

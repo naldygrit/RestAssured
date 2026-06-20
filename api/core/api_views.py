@@ -25,6 +25,7 @@ from core.flags import FLAGS, get_flag
 from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration, Document, Identity, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, Vault, VaultOwnership
 from core.services import shard_custody
 from core.services.arweave import upload_document as _arweave_upload
+from core.services.recovery import can_release_shard_c
 from core.permissions import IsFamilyUser, IsActiveNotaire, IsActiveMJPM, IsMJPMPractitioner, IsNotaire
 from core.serializers import (
     BeneficiaryCreateSerializer,
@@ -438,6 +439,26 @@ class ShardBReleaseView(APIView):
         notaire_profile = getattr(request.user, "notaire_profile", None)
         if notaire_profile is None or vault.notaire_id != notaire_profile.pk:
             raise Http404
+
+        # P0 release gate. Shard B + the notaire's Shard C reconstruct the 2-of-3
+        # threshold, so releasing B to the notaire is permitted ONLY when both:
+        #   1. the vault is FULLY_TRIGGERED — a death has been declared/confirmed
+        #   2. can_release_shard_c(vault) — a paid RecoveryCase exists (PAID/RELEASED)
+        # Without this, an assigned notaire could reconstruct a LIVE owner's vault
+        # on demand. The assigned notaire may know the vault exists, so a blocked
+        # release is 403 ("not releasable yet"), not 404. A single generic message
+        # avoids leaking which precondition failed.
+        # NOTE (council finding B3): RecoveryFee.paid is NOT sufficient for
+        # production — acte de décès / dévolution verification layers on top in the
+        # remediation pass. Wiring the existing gate here closes the bypass now.
+        if (
+            vault.trigger_state != Vault.TriggerState.FULLY_TRIGGERED
+            or not can_release_shard_c(vault)
+        ):
+            return Response(
+                {"detail": "Shard B is not releasable for this vault."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         try:
             escrow = ShareEscrow.objects.get(
