@@ -749,6 +749,65 @@ class ShardBReleaseTest(TestCase):
         resp = self._auth_client(notaire_user).post(f"/api/v1/vaults/{vault.id}/shards/B/release/")
         self.assertEqual(resp.status_code, 404)
 
+    def test_integrity_mismatch_returns_409_no_audit(self):
+        # Decrypted shard does not hash to the escrowed shard_hash → reject.
+        owner = self._make_family_user("release_mismatch_owner@restassured.fr")
+        notaire_user, partner = self._make_notaire_user("release_mismatch_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        self._escrow_shard_b(vault, "b" * 64)  # hash will NOT match decrypted bytes
+
+        with patch("core.api_views._load_shard", return_value=b"blob"), \
+             patch("core.api_views._decrypt_shard", return_value=b"\x02" * 32):
+            resp = self._auth_client(notaire_user).post(f"/api/v1/vaults/{vault.id}/shards/B/release/")
+
+        self.assertEqual(resp.status_code, 409)
+        self.assertFalse(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.KEY_RECONSTRUCTED).exists()
+        )
+
+    def test_decrypt_failure_returns_503_without_leaking(self):
+        owner = self._make_family_user("release_fail_owner@restassured.fr")
+        notaire_user, partner = self._make_notaire_user("release_fail_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        self._escrow_shard_b(vault, "c" * 64)
+
+        def _boom(_blob):
+            raise RuntimeError("OKMS endpoint /okms/resource/secret unreachable")
+
+        with patch("core.api_views._load_shard", return_value=b"blob"), \
+             patch("core.api_views._decrypt_shard", side_effect=_boom):
+            resp = self._auth_client(notaire_user).post(f"/api/v1/vaults/{vault.id}/shards/B/release/")
+
+        self.assertEqual(resp.status_code, 503)
+        self.assertNotIn("OKMS", str(resp.data))  # underlying error not leaked
+        self.assertFalse(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.KEY_RECONSTRUCTED).exists()
+        )
+
+    def test_release_reads_legacy_blob_end_to_end(self):
+        # Pre-Session-25 escrowed Shard B (legacy nonce|ct) must still release —
+        # exercises the real decrypt path, no patching of _decrypt_shard.
+        import os as _os
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        from core.services import shard_custody
+
+        owner = self._make_family_user("release_legacy_owner@restassured.fr")
+        notaire_user, partner = self._make_notaire_user("release_legacy_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+
+        shard = b"\xab\xcd" * 16
+        shard_hash = hashlib.sha256(shard).hexdigest()
+        self._escrow_shard_b(vault, shard_hash)
+        key = shard_custody._legacy_key()
+        nonce = _os.urandom(12)
+        legacy_blob = nonce + AESGCM(key).encrypt(nonce, shard, None)
+
+        with patch("core.api_views._load_shard", return_value=legacy_blob):
+            resp = self._auth_client(notaire_user).post(f"/api/v1/vaults/{vault.id}/shards/B/release/")
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(base64.b64decode(resp.data["shard_b64"]), shard)
+
 
 # ---------------------------------------------------------------------------
 # Session 25 — Shard custody (KMS envelope encryption)
@@ -804,6 +863,37 @@ class ShardCustodyTest(TestCase):
 
         self.assertTrue(shard_custody.is_legacy_blob(legacy_blob))
         self.assertEqual(shard_custody.decrypt_legacy_blob(legacy_blob), shard)
+
+    def test_decrypt_shard_reads_legacy_blob(self):
+        # The read path (decrypt_shard) must transparently read pre-Session-25
+        # legacy blobs so existing escrowed shards survive before rewrap runs.
+        import os as _os
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        from core.services import shard_custody
+
+        shard = b"\x42" * 32
+        key = shard_custody._legacy_key()
+        nonce = _os.urandom(12)
+        legacy_blob = nonce + AESGCM(key).encrypt(nonce, shard, None)
+        self.assertEqual(shard_custody.decrypt_shard(legacy_blob), shard)
+
+    def test_truncated_envelope_raises_shardcustodyerror(self):
+        # A blob with the magic but too short for the length field must raise the
+        # module's normalized error, not a raw struct.error.
+        from core.services import shard_custody
+        truncated = shard_custody.MAGIC + b"\x00"  # 7 bytes, needs >= 8
+        with self.assertRaises(shard_custody.ShardCustodyError):
+            shard_custody.decrypt_shard(truncated)
+
+    def test_partial_okms_config_fails_closed(self):
+        from unittest.mock import patch
+        from core.services import shard_custody
+        # Only some OKMS vars set → must raise, never silently use the dev KEK.
+        with patch.dict("os.environ", {"OKMS_BASE_URL": "https://x.okms.ovh.net"}):
+            for k in ("OKMS_ID", "OKMS_KEY_ID", "OKMS_CLIENT_CERT_FILE", "OKMS_CLIENT_KEY_FILE"):
+                __import__("os").environ.pop(k, None)
+            with self.assertRaises(shard_custody.ShardCustodyError):
+                shard_custody.get_backend()
 
     def test_okms_selected_when_env_configured(self):
         from unittest.mock import patch
@@ -862,7 +952,7 @@ class RewrapShardsCommandTest(TestCase):
         path = _os.path.join(self._dir, f"{shard_hash}.enc")
 
         with self.settings(SHARD_STORAGE_DIR=self._dir):
-            call_command("rewrap_shards")
+            call_command("rewrap_shards", "--allow-dev-kek")
 
         with open(path, "rb") as fh:
             new_blob = fh.read()
@@ -898,9 +988,27 @@ class RewrapShardsCommandTest(TestCase):
             fh.write(envelope)
 
         with self.settings(SHARD_STORAGE_DIR=self._dir):
-            call_command("rewrap_shards")
+            call_command("rewrap_shards", "--allow-dev-kek")
 
         self.assertEqual(open(path, "rb").read(), envelope)
+
+    def test_refuses_without_okms_and_without_flag(self):
+        # Default safety: never re-wrap under the dev KEK unless OKMS is set or
+        # --allow-dev-kek is passed. The legacy blob must be left untouched.
+        import os as _os
+        from django.core.management import call_command
+        from core.services import shard_custody
+
+        shard = b"\xf6" * 32
+        shard_hash = self._write_legacy(shard)
+        path = _os.path.join(self._dir, f"{shard_hash}.enc")
+        before = open(path, "rb").read()
+
+        with self.settings(SHARD_STORAGE_DIR=self._dir):
+            call_command("rewrap_shards")
+
+        self.assertEqual(open(path, "rb").read(), before)
+        self.assertTrue(shard_custody.is_legacy_blob(before))
 
 
 # ---------------------------------------------------------------------------

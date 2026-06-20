@@ -9,7 +9,7 @@ import stripe
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import status
@@ -456,7 +456,23 @@ class ShardBReleaseView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-        shard_bytes = _decrypt_shard(blob)
+        try:
+            shard_bytes = _decrypt_shard(blob)
+        except Exception:  # noqa: BLE001 — KMS error, tampered/corrupt blob, etc.
+            # Never leak the underlying exception (could reference key material/paths).
+            return Response(
+                {"detail": "Shard B could not be decrypted."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        # Integrity: the decrypted shard must hash to the escrowed shard_hash.
+        # Guards against blob substitution / restore mishaps — GCM proves the blob
+        # was produced under our KEK, not that it is THIS shard.
+        if hashlib.sha256(shard_bytes).hexdigest() != escrow.shard_hash:
+            return Response(
+                {"detail": "Shard B integrity check failed."},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         AuditLog.objects.create(
             vault=vault,
@@ -2294,28 +2310,31 @@ def _handle_identity_verified(event: dict, request: Request) -> Response:
 
     user = vault.owner
 
-    if Identity.objects.filter(
-        user=user,
-        provider=Identity.Provider.STRIPE_IDENTITY,
-        provider_verification_id=session_id_hash,
-        status=Identity.Status.VERIFIED,
-    ).exists():
+    # Idempotent: Stripe delivers webhooks at-least-once. get_or_create + the
+    # partial unique constraint on (user, provider, provider_verification_id)
+    # makes concurrent re-deliveries safe; the audit log is written only when a
+    # new Identity is actually created.
+    try:
+        _identity, created = Identity.objects.get_or_create(
+            user=user,
+            provider=Identity.Provider.STRIPE_IDENTITY,
+            provider_verification_id=session_id_hash,
+            defaults={
+                "status": Identity.Status.VERIFIED,
+                "verified_at": timezone.now(),
+            },
+        )
+    except IntegrityError:
+        # Lost a race against a concurrent delivery — already recorded.
         return Response(status=status.HTTP_200_OK)
 
-    Identity.objects.create(
-        user=user,
-        provider=Identity.Provider.STRIPE_IDENTITY,
-        provider_verification_id=session_id_hash,
-        status=Identity.Status.VERIFIED,
-        verified_at=timezone.now(),
-    )
-
-    AuditLog.objects.create(
-        vault=vault,
-        actor=user,
-        action=AuditLog.Action.KYC_COMPLETED,
-        metadata={"session_id_hash": session_id_hash},
-        ip_address=_get_client_ip(request),
-    )
+    if created:
+        AuditLog.objects.create(
+            vault=vault,
+            actor=user,
+            action=AuditLog.Action.KYC_COMPLETED,
+            metadata={"session_id_hash": session_id_hash},
+            ip_address=_get_client_ip(request),
+        )
 
     return Response(status=status.HTTP_200_OK)

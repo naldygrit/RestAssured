@@ -15,6 +15,7 @@ Usage:
 """
 
 import hashlib
+import os
 from pathlib import Path
 
 from django.conf import settings
@@ -32,11 +33,27 @@ class Command(BaseCommand):
             action="store_true",
             help="Report what would change without writing any files.",
         )
+        parser.add_argument(
+            "--allow-dev-kek",
+            action="store_true",
+            help="Permit re-wrapping under the SECRET_KEY dev KEK (local/test only). "
+            "Without OKMS_* configured, the command refuses to run by default so it "
+            "cannot silently re-wrap production shards under the weak dev key.",
+        )
 
     def handle(self, *args, **options):
         dry_run = options["dry_run"]
         if dry_run:
             self.stdout.write(self.style.WARNING("Dry-run mode — no files will be written."))
+
+        if not dry_run and not shard_custody.okms_configured() and not options["allow_dev_kek"]:
+            self.stderr.write(
+                self.style.ERROR(
+                    "OKMS is not configured — refusing to re-wrap under the dev KEK. "
+                    "Set OKMS_* env, or pass --allow-dev-kek for local/test use."
+                )
+            )
+            return
 
         storage = Path(settings.SHARD_STORAGE_DIR)
         if not storage.exists():
@@ -76,7 +93,12 @@ class Command(BaseCommand):
 
             try:
                 new_blob = shard_custody.encrypt_shard(plaintext)
-                path.write_bytes(new_blob)
+                # Atomic swap: write to a temp file in the same dir, then os.replace.
+                # A crash/disk-full mid-write can never truncate the only copy of an
+                # irreplaceable Shard B.
+                tmp = path.with_suffix(".enc.tmp")
+                tmp.write_bytes(new_blob)
+                os.replace(tmp, path)
                 rewrapped += 1
                 self.stdout.write(f"Re-wrapped {path.name}")
             except Exception as exc:  # noqa: BLE001

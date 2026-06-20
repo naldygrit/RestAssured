@@ -92,7 +92,9 @@ export async function anchorOnSolana(merkleRoot: string): Promise<SolanaAnchorRe
   return {
     tx_signature: signature,
     chain: `solana-${cluster}`,
-    slot: confirm.context.slot,
+    // Prefer the tx's actual processed slot; fall back to the confirmation
+    // context slot if the status has already aged out (avoids the null race).
+    slot: (await connection.getSignatureStatus(signature)).value?.slot ?? confirm.context.slot,
     anchored_at: nowSec,
   };
 }
@@ -142,7 +144,9 @@ export async function anchorEvent(payload: SolanaEventPayload): Promise<SolanaEv
 
   return {
     tx_signature: signature,
-    slot: confirm.context.slot,
+    // Prefer the tx's actual processed slot; fall back to the confirmation
+    // context slot if the status has already aged out (avoids the null race).
+    slot: (await connection.getSignatureStatus(signature)).value?.slot ?? confirm.context.slot,
     cluster,
     mock: false,
     emitted_at: emittedAt,

@@ -38,6 +38,8 @@ material is short-lived and confidentiality relies on process isolation, not
 in-process scrubbing.
 """
 
+import base64
+import functools
 import hashlib
 import logging
 import os
@@ -75,6 +77,10 @@ def _unpack_envelope(blob: bytes) -> tuple[bytes, bytes, bytes]:
     if not blob.startswith(MAGIC):
         raise ShardCustodyError("not an envelope blob (missing magic)")
     off = len(MAGIC)
+    # The length field needs 2 bytes beyond the magic; a blob that starts with
+    # MAGIC but is shorter is corrupt, not an IndexError/struct.error to leak.
+    if len(blob) < off + 2:
+        raise ShardCustodyError("truncated envelope blob (no length field)")
     (wrapped_len,) = struct.unpack(">H", blob[off : off + 2])
     off += 2
     wrapped_dek = blob[off : off + wrapped_len]
@@ -98,14 +104,15 @@ def is_legacy_blob(blob: bytes) -> bool:
 # ---------------------------------------------------------------------------
 
 
+@functools.lru_cache(maxsize=4)
+def _pbkdf2(secret: str, info: bytes, iterations: int) -> bytes:
+    """Cached PBKDF2 derivation. SECRET_KEY is fixed per process, so deriving the
+    KEK once and reusing it avoids re-running 100k–200k iterations per shard op."""
+    return hashlib.pbkdf2_hmac("sha256", secret.encode("utf-8"), info, iterations, dklen=_DEK_LEN)
+
+
 def _legacy_key() -> bytes:
-    return hashlib.pbkdf2_hmac(
-        "sha256",
-        settings.SECRET_KEY.encode("utf-8"),
-        b"restassured-shard-encryption-v1",
-        iterations=100_000,
-        dklen=32,
-    )
+    return _pbkdf2(settings.SECRET_KEY, b"restassured-shard-encryption-v1", 100_000)
 
 
 def decrypt_legacy_blob(blob: bytes) -> bytes:
@@ -123,13 +130,7 @@ class _DevFallbackBackend:
     """KEK = PBKDF2(SECRET_KEY). Dev/test only — NOT production-grade."""
 
     def _kek(self) -> bytes:
-        return hashlib.pbkdf2_hmac(
-            "sha256",
-            settings.SECRET_KEY.encode("utf-8"),
-            b"restassured-shard-kek-v2",
-            iterations=200_000,
-            dklen=_DEK_LEN,
-        )
+        return _pbkdf2(settings.SECRET_KEY, b"restassured-shard-kek-v2", 200_000)
 
     def wrap(self, plaintext: bytes) -> bytes:
         logger.warning(
@@ -182,7 +183,10 @@ class _OvhKmsBackend:
         self.key_id = os.environ["OKMS_KEY_ID"]
         self.cert = os.environ["OKMS_CLIENT_CERT_FILE"]
         self.key = os.environ["OKMS_CLIENT_KEY_FILE"]
-        self._timeout = int(os.environ.get("OKMS_TIMEOUT", "10"))
+        try:
+            self._timeout = int(os.environ.get("OKMS_TIMEOUT", "10"))
+        except ValueError as exc:
+            raise ShardCustodyError(f"OKMS_TIMEOUT must be an integer: {exc}") from exc
 
     def _post(self, path: str, payload: dict) -> dict:
         url = self.base_url + path.format(okms_id=self.okms_id, key_id=self.key_id)
@@ -196,8 +200,6 @@ class _OvhKmsBackend:
             raise ShardCustodyError(f"OKMS request failed: {exc}") from exc
 
     def wrap(self, plaintext: bytes) -> bytes:
-        import base64
-
         data = self._post(_OKMS_DATAKEY_PATH, {"name": "ra-shard-dek", "size": _OKMS_DEK_BITS})
         try:
             dek = base64.b64decode(data["plaintext"])
@@ -209,8 +211,6 @@ class _OvhKmsBackend:
         return _pack_envelope(wrapped_dek, nonce_d, ciphertext)
 
     def unwrap(self, blob: bytes) -> bytes:
-        import base64
-
         wrapped_dek, nonce_d, ciphertext = _unpack_envelope(blob)
         data = self._post(
             _OKMS_DECRYPT_PATH,
@@ -228,15 +228,35 @@ class _OvhKmsBackend:
 # ---------------------------------------------------------------------------
 
 
-def _okms_configured() -> bool:
-    return all(
-        os.environ.get(k)
-        for k in ("OKMS_BASE_URL", "OKMS_ID", "OKMS_KEY_ID")
-    )
+_OKMS_ENV_VARS = (
+    "OKMS_BASE_URL",
+    "OKMS_ID",
+    "OKMS_KEY_ID",
+    "OKMS_CLIENT_CERT_FILE",
+    "OKMS_CLIENT_KEY_FILE",
+)
+
+
+def okms_configured() -> bool:
+    """True only when EVERY OKMS var is set. Public so callers (e.g. rewrap_shards)
+    can refuse to run under the dev KEK in production."""
+    return all(os.environ.get(k) for k in _OKMS_ENV_VARS)
 
 
 def get_backend():
-    return _OvhKmsBackend() if _okms_configured() else _DevFallbackBackend()
+    """Select the custody backend, fail-CLOSED on partial OKMS config.
+
+    If any OKMS_* var is set, all five must be — otherwise we raise rather than
+    silently downgrade to the SECRET_KEY dev KEK (which would re-introduce the
+    single-host-compromise risk this module exists to remove).
+    """
+    any_set = any(os.environ.get(k) for k in _OKMS_ENV_VARS)
+    if any_set and not okms_configured():
+        missing = [k for k in _OKMS_ENV_VARS if not os.environ.get(k)]
+        raise ShardCustodyError(
+            f"OKMS partially configured — refusing to fall back to the dev KEK. Missing: {missing}"
+        )
+    return _OvhKmsBackend() if okms_configured() else _DevFallbackBackend()
 
 
 def encrypt_shard(plaintext: bytes) -> bytes:
@@ -245,5 +265,12 @@ def encrypt_shard(plaintext: bytes) -> bytes:
 
 
 def decrypt_shard(blob: bytes) -> bytes:
-    """Decrypt an envelope blob produced by :func:`encrypt_shard`."""
+    """Decrypt a shard blob produced by :func:`encrypt_shard`.
+
+    Pre-Session-25 blobs (Session 9 ``nonce|ct``, no magic) are still readable
+    via the legacy key, so existing escrowed Shard B/C survive the migration
+    even before ``rewrap_shards`` runs.
+    """
+    if is_legacy_blob(blob):
+        return decrypt_legacy_blob(blob)
     return get_backend().unwrap(blob)

@@ -276,6 +276,16 @@ class Identity(models.Model):
         verbose_name = "Identity Verification"
         verbose_name_plural = "Identity Verifications"
         ordering = ["-created_at"]
+        constraints = [
+            # Idempotency for the Stripe webhook: at most one Identity per
+            # (user, provider, verification id). Partial so the many blank-id
+            # rows (pending attempts) are unaffected.
+            models.UniqueConstraint(
+                fields=["user", "provider", "provider_verification_id"],
+                condition=~models.Q(provider_verification_id=""),
+                name="identity_user_provider_verifid_unique",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.user.email} — {self.status}"

@@ -246,7 +246,13 @@ app.post("/upload", async (req: Request, res: Response) => {
     return;
   }
 
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encrypted_bytes_b64)) {
+  // Validate the alphabet AND that the length is a multiple of 4 — Buffer.from
+  // silently truncates malformed-length base64 rather than throwing, so the
+  // regex alone would let corrupt ciphertext through.
+  if (
+    encrypted_bytes_b64.length % 4 !== 0 ||
+    !/^[A-Za-z0-9+/]*={0,2}$/.test(encrypted_bytes_b64)
+  ) {
     res.status(400).json({ error: "encrypted_bytes_b64 is not valid base64" });
     return;
   }
