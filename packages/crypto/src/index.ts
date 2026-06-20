@@ -19,6 +19,8 @@
 
 import { split as shamirSplit, combine as shamirCombine } from 'shamir-secret-sharing';
 import { argon2id } from '@noble/hashes/argon2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+import _sodium from 'libsodium-wrappers';
 
 /**
  * Copy a Uint8Array into a fresh ArrayBuffer.
@@ -244,4 +246,145 @@ export async function decrypt(
     { name: 'AES-GCM', iv: toArrayBuffer(blob.iv) }, cryptoKey, toArrayBuffer(blob.ciphertext),
   );
   return new Uint8Array(buffer);
+}
+
+// ---------------------------------------------------------------------------
+// Sealed-box public-key encryption — Shard C custody (GATE-0, see docs/gate-0-shard-c-custody.md)
+// ---------------------------------------------------------------------------
+//
+// Shard C is sealed to the notaire's X25519 public key on the client, so that
+// RestAssured stores only an opaque blob it cannot open. We use libsodium's
+// "anonymous sealed box" (crypto_box_seal) — a SINGLE audited primitive, not a
+// hand-composed ECIES — honouring the project rule "integrators of audited
+// cryptography, never authors". Construction: an ephemeral X25519 sender keypair
+// is generated per seal; the shared secret encrypts the message with
+// XSalsa20-Poly1305 under a BLAKE2b-derived nonce; the ephemeral public key is
+// prepended. See libsodium "Sealed boxes" and X25519 (RFC 7748).
+//
+// WHAT THIS PROVIDES: confidentiality of Shard C to the notaire public key;
+//   tamper-detection (Poly1305); a fresh ephemeral key per seal (ciphertext is
+//   non-deterministic, leaks no equality between plaintexts).
+// WHAT THIS DOES NOT PROVIDE (handled elsewhere — do NOT assume otherwise):
+//   - Sender authentication. Sealed boxes are ANONYMOUS-sender by design. The
+//     "who deposited this" attestation is a client WebAuthn signature over
+//     (ciphertext_hash ‖ metadata) at the API layer (decision record R2).
+//   - Binding the public key to a real notaire identity (blocker B1 — app layer:
+//     attest + fingerprint + out-of-band confirm at onboarding).
+//   - Any mitigation of client-integrity (B5) or the A+C delivery last-mile (B6).
+//     Both remain OPEN design problems per GATE-0; this primitive is orthogonal.
+
+/** X25519 public keys are 32 bytes (libsodium crypto_box_PUBLICKEYBYTES). */
+const X25519_PUBLICKEY_BYTES = 32;
+
+/** libsodium loads its WASM asynchronously; resolve the singleton once. */
+let _sodiumReady: Promise<typeof _sodium> | null = null;
+function sodium(): Promise<typeof _sodium> {
+  if (_sodiumReady === null) {
+    // On a transient init failure (CSP hiccup, fetch error, OOM during WASM
+    // instantiation) clear the cache so a later call can retry — otherwise the
+    // rejected promise would be cached for the process/page lifetime.
+    _sodiumReady = _sodium.ready.then(() => _sodium).catch((err) => {
+      _sodiumReady = null;
+      throw err;
+    });
+  }
+  return _sodiumReady;
+}
+
+export interface NotaireKeypair {
+  /** 32-byte X25519 public key. Sent to RestAssured at onboarding. */
+  publicKey: Uint8Array;
+  /** 32-byte X25519 private key. NEVER leaves the notaire's control. */
+  privateKey: Uint8Array;
+}
+
+/**
+ * Generate the notaire's X25519 keypair, in the notaire's browser, at onboarding.
+ *
+ * Only `publicKey` is transmitted to RestAssured. `privateKey` stays with the
+ * notaire (device + password-wrapped export held in the étude's own document
+ * system, for the pilot — see GATE-0 custody model). RestAssured must never
+ * receive, log, or persist the private key.
+ */
+export async function generateNotaireKeypair(): Promise<NotaireKeypair> {
+  const s = await sodium();
+  const kp = s.crypto_box_keypair();
+  return { publicKey: kp.publicKey, privateKey: kp.privateKey };
+}
+
+/**
+ * Seal `plaintext` (Shard C) to a notaire public key. Runs on the client at the
+ * vault ceremony. The returned blob is what RestAssured stores — it cannot open it.
+ *
+ * Refuses an empty plaintext (a zero-length shard is always a caller bug) and a
+ * public key of the wrong length (guards against a truncated / wrong-curve key
+ * slipping through — note this does NOT establish the key belongs to the notaire;
+ * that is blocker B1, enforced at the API layer).
+ */
+export async function sealToNotaire(
+  notairePublicKey: Uint8Array,
+  plaintext: Uint8Array,
+): Promise<Uint8Array> {
+  const s = await sodium();
+  if (notairePublicKey.length !== s.crypto_box_PUBLICKEYBYTES) {
+    throw new RangeError(
+      `notaire public key must be ${s.crypto_box_PUBLICKEYBYTES} bytes, got ${notairePublicKey.length}`,
+    );
+  }
+  if (plaintext.length === 0) throw new RangeError('refusing to seal an empty plaintext');
+  return s.crypto_box_seal(plaintext, notairePublicKey);
+}
+
+/**
+ * Open a sealed Shard C with the notaire's keypair. Runs in the notaire dashboard.
+ *
+ * libsodium's seal-open requires BOTH the public and private key. Throws on a
+ * wrong key or tampered ciphertext — the error is normalised so it never echoes
+ * key material or libsodium internals. Callers MUST NOT swallow it: a failure
+ * means wrong key or tampering, not "empty result".
+ */
+export async function openFromNotaire(
+  notaireKeypair: NotaireKeypair,
+  sealed: Uint8Array,
+): Promise<Uint8Array> {
+  const s = await sodium();
+  if (notaireKeypair.publicKey.length !== s.crypto_box_PUBLICKEYBYTES) {
+    throw new RangeError(`notaire public key must be ${s.crypto_box_PUBLICKEYBYTES} bytes`);
+  }
+  if (notaireKeypair.privateKey.length !== s.crypto_box_SECRETKEYBYTES) {
+    throw new RangeError(`notaire private key must be ${s.crypto_box_SECRETKEYBYTES} bytes`);
+  }
+  if (sealed.length <= s.crypto_box_SEALBYTES) {
+    // A valid sealed box is SEALBYTES (ephemeral pubkey + tag) plus >=1 plaintext byte.
+    throw new Error('sealed box open failed — ciphertext too short');
+  }
+  try {
+    return s.crypto_box_seal_open(sealed, notaireKeypair.publicKey, notaireKeypair.privateKey);
+  } catch (err) {
+    // libsodium throws "incorrect key pair for the given ciphertext" when the
+    // box fails to authenticate (wrong key or tampered). Normalise ONLY that
+    // case; rethrow anything else (uninitialised WASM, wrong arg types, internal
+    // faults) so a genuine code/runtime bug is not misreported as tampering. The
+    // libsodium message carries no key material, so rethrowing it is safe.
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/incorrect key pair|incorrect (secret|public) key/i.test(msg)) {
+      throw new Error('sealed box open failed — wrong key or tampered ciphertext');
+    }
+    throw err;
+  }
+}
+
+/**
+ * SHA-256 hex fingerprint of an X25519 public key (64 hex chars).
+ *
+ * Used to bind and display the notaire public key out-of-band at onboarding
+ * (blocker B1) and to record which key a Shard C blob was sealed to. A
+ * fingerprint is an integrity/identity aid, NOT a secret.
+ */
+export async function fingerprintPublicKey(publicKey: Uint8Array): Promise<string> {
+  // No libsodium needed here — hashing the key is a pure SHA-256-hex operation.
+  if (publicKey.length !== X25519_PUBLICKEY_BYTES) {
+    throw new RangeError(`public key must be ${X25519_PUBLICKEY_BYTES} bytes`);
+  }
+  return bytesToHex(await sha256(publicKey));
 }
