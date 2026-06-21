@@ -58,3 +58,5 @@ android/
 ios/
 services/chain/arweave-wallet.json
 services/chain/arweave-wallet.json
+
+docs/legal/*.docx
