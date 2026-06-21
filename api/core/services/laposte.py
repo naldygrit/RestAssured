@@ -34,7 +34,7 @@ _LREL_SANDBOX_FLAG = getattr(settings, "LA_POSTE_SANDBOX", False)
 _LREL_URL = _LREL_SANDBOX_URL if _LREL_SANDBOX_FLAG else _LREL_PROD_URL
 
 
-def dispatch_lrel(letter: ClosureLetter) -> str | None:
+def dispatch_lrel(letter: ClosureLetter, actor=None) -> str | None:
     """
     Dispatch a ClosureLetter via La Poste LReL.
 
@@ -44,6 +44,11 @@ def dispatch_lrel(letter: ClosureLetter) -> str | None:
                 sets dispatched_at, saves, creates AuditLog entry.
     On failure: sets status FAILED, logs error, does NOT raise — caller
                 decides retry logic.
+
+    actor: the authenticated user who authorized this dispatch (fix #13). Recorded
+           on the CLOSURE_LETTER_DISPATCHED AuditLog so there is an immutable record
+           of WHO sent legally-binding registered mail. None for system-initiated
+           dispatch (e.g. management commands).
 
     Mock mode: when LA_POSTE_API_KEY is absent, returns a MOCK-{uuid}
                tracking ID without making any HTTP call.
@@ -73,6 +78,7 @@ def dispatch_lrel(letter: ClosureLetter) -> str | None:
         letter.save(update_fields=["lrel_tracking_id", "status", "dispatched_at", "updated_at"])
         AuditLog.objects.create(
             vault=letter.vault,
+            actor=actor,
             action=AuditLog.Action.CLOSURE_LETTER_DISPATCHED,
             metadata={
                 "letter_id": str(letter.id),
@@ -115,6 +121,7 @@ def dispatch_lrel(letter: ClosureLetter) -> str | None:
         letter.save(update_fields=["lrel_tracking_id", "status", "dispatched_at", "updated_at"])
         AuditLog.objects.create(
             vault=letter.vault,
+            actor=actor,
             action=AuditLog.Action.CLOSURE_LETTER_DISPATCHED,
             metadata={
                 "letter_id": str(letter.id),

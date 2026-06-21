@@ -1693,3 +1693,42 @@ validation, #6 self-approval RecoveryCaseApproveView, #7 AuditAnchor.sol
 zero-address guard, #9/#10/#11 audit chain append-only via ORM, #12 anchor
 partial failure, #13 ClosureLettersView missing AuditLog — all queued.
 B3 (death gate legal evidence) awaiting French counsel.
+
+---
+
+## Ultra remediation pass 2 (#2/#3/#7/#8/#13) (2026-06-21)
+
+**Branch:** `session/13-death-trigger` (head at start: `08ac252`)
+
+5 findings from /code-review ultra remediated. Spans Solidity, TypeScript, Python.
+
+- **#2** — `Deploy.s.sol` hard-fails on missing `L2_PRIVATE_KEY` (`vm.envUint`,
+  no Anvil-key fallback); chain-id guard `block.chainid ∈ {31337, 84532, 8453}`.
+  Verified: reverts when unset, deploys on chain 31337.
+- **#3** — Merkle v2: leaf 0x00 / node 0x01 domain separation (CVE-2012-2459).
+  Paired fix in `services/chain/src/merkle.ts` + `api/core/services/anchor.py`,
+  `MERKLE_VERSION="v2"`. Cross-language byte-identical roots verified for the 3
+  Session-20 vectors (E1 `b4c01e3f…`, E2 `e93af38e…`, E3 `f4e6e356…`). Test
+  vectors in `tests.py` updated v1→v2.
+- **#7** — `AuditAnchor.sol` constructor rejects zero-address authority
+  (prevents bricking the immutable contract). +1 Foundry test.
+- **#8** — `anchor_batch_both` / `anchor_batch` / `anchor_batch_l2_record` verify
+  the sidecar-returned root matches the local computation (`_verify_root`)
+  before storing; divergent leg treated as failed; local root always persisted.
+  +3 tests.
+- **#13** — `CLOSURE_LETTER_DISPATCHED` AuditLog now records `actor`
+  (who authorized the registered-mail dispatch). `dispatch_lrel(letter, actor=…)`.
+  +1 test. **Scope decision (council-gated):** chose actor-accountability ONLY,
+  kept owner access. The "restrict to assigned notaire" half was NOT
+  implemented — it contradicts `get_owned_vault` (notaire ≠ owner), breaks 3
+  existing owner-based tests, and the death-trigger flow is awaiting counsel
+  (revisit with B3 death-gate work). Finding's "writes NO AuditLog" premise was
+  partly stale: `dispatch_lrel` already emitted the log; the real gap was the
+  missing actor.
+
+**Gates:** Foundry 12 passed (was 11). Django 415 passed (was 411, +4 new,
+0 regressions). `pnpm typecheck` green (7 packages). Cross-language Merkle v2
+roots byte-identical.
+
+**Not touched (per session scope):** packages/crypto (sealed-box gate),
+#5/#6 death-trigger validation (counsel), B3/B4 Shard C custody (counsel).

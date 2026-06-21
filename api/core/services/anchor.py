@@ -19,13 +19,18 @@ Merkle root determinism (CRITICAL):
   same input. The leaf encoding and tree construction below are mirrored exactly
   in services/chain/src/merkle.ts. Any change must be made in both places.
 
-  leaf  = SHA-256( utf8( canonical_leaf_string(entry) ) )
+  leaf  = SHA-256( 0x00 || utf8( canonical_leaf_string(entry) ) )
           canonical_leaf_string =
             id | action | timestamp | user_id | vault_id | stable_json(metadata)
           (missing user_id / vault_id render as the empty string)
-  parent = SHA-256( bytes(left) || bytes(right) )   # 32-byte binary concat
+  parent = SHA-256( 0x01 || bytes(left) || bytes(right) )   # 32-byte binary concat
   odd level: the last node is duplicated (paired with itself)
   root   = the single remaining node, lowercase hex
+
+  Merkle v2: leaf 0x00 prefix, node 0x01 prefix
+  Roots computed before this change are v1 and
+  will not verify against v2. All new anchors
+  use v2.
 """
 
 import hashlib
@@ -48,6 +53,10 @@ _SIDECAR_TIMEOUT = 30
 
 class AnchorError(Exception):
     """Raised when the chain sidecar returns an error or is unreachable."""
+
+
+# Merkle construction version. Bumped to v2 for leaf/node domain separation.
+MERKLE_VERSION = "v2"
 
 
 # ---------------------------------------------------------------------------
@@ -73,20 +82,34 @@ def _canonical_leaf_string(entry: dict) -> str:
     )
 
 
+def _hash_leaf(leaf_bytes: bytes) -> bytes:
+    """Leaf hash with 0x00 domain-separation prefix (v2)."""
+    return hashlib.sha256(b"\x00" + leaf_bytes).digest()
+
+
+def _hash_node(left: bytes, right: bytes) -> bytes:
+    """Internal-node hash with 0x01 domain-separation prefix (v2)."""
+    return hashlib.sha256(b"\x01" + left + right).digest()
+
+
 def compute_merkle_root(entries: list[dict]) -> str:
-    """SHA-256 binary Merkle root over serialized entries. Lowercase hex."""
+    """SHA-256 binary Merkle root over serialized entries. Lowercase hex.
+
+    Merkle v2: leaves are prefixed with 0x00 and internal nodes with 0x01 before
+    hashing (domain separation, CVE-2012-2459 hardening). Duplicate-last on odd
+    levels is retained — safe once leaves and nodes can no longer collide.
+    """
     if not entries:
         raise AnchorError("Cannot compute a Merkle root over zero entries.")
 
     level = [
-        hashlib.sha256(_canonical_leaf_string(e).encode("utf-8")).digest()
-        for e in entries
+        _hash_leaf(_canonical_leaf_string(e).encode("utf-8")) for e in entries
     ]
     while len(level) > 1:
         if len(level) % 2 == 1:
             level.append(level[-1])  # duplicate-last on odd level
         level = [
-            hashlib.sha256(level[i] + level[i + 1]).digest()
+            _hash_node(level[i], level[i + 1])
             for i in range(0, len(level), 2)
         ]
     return level[0].hex()
@@ -128,6 +151,22 @@ def _sidecar_url() -> str | None:
     return os.environ.get("CHAIN_SIDECAR_URL") or getattr(
         settings, "CHAIN_SIDECAR_URL", None
     )
+
+
+def _verify_root(local: str, returned: dict, chain: str) -> None:
+    """
+    Verify a sidecar-returned Merkle root matches the locally computed root.
+
+    The local root IS what was submitted to the chain (the sidecar computes from
+    the same entries), so any divergence means a bug or version skew on that leg.
+    A divergent leg must be treated as failed, never stored — otherwise the
+    persisted root would match neither the chain nor the local computation.
+    """
+    sidecar_root = returned.get("merkle_root", "")
+    if sidecar_root != local:
+        raise AnchorError(
+            f"{chain} root mismatch: local={local!r} sidecar={sidecar_root!r}"
+        )
 
 
 def _ts_to_dt(unix_ts: object) -> datetime | None:
@@ -248,10 +287,12 @@ def anchor_batch(entries: list[AuditLog]) -> AuditAnchor:
         raise AnchorError("Cannot anchor an empty batch.")
 
     serialized = serialize_entries(entries)
+    root = compute_merkle_root(serialized)
     res = _solana_result(serialized)
+    _verify_root(root, res, "Solana")
 
     anchor = AuditAnchor.objects.create(
-        merkle_root=res["merkle_root"],
+        merkle_root=root,
         batch_size=len(serialized),
         solana_tx_signature=res["tx_signature"],
         solana_slot=res["slot"],
@@ -291,10 +332,12 @@ def anchor_batch_l2_record(entries: list[AuditLog]) -> AuditAnchor:
     if not entries:
         raise AnchorError("Cannot anchor an empty batch.")
     serialized = serialize_entries(entries)
+    root = compute_merkle_root(serialized)
     data = _l2_response(serialized)
+    _verify_root(root, data, "L2")
 
     anchor = AuditAnchor.objects.create(
-        merkle_root=data["merkle_root"],
+        merkle_root=root,
         batch_size=len(serialized),
         l2_tx_hash=data.get("tx_hash", ""),
         l2_contract_address=data.get("contract_address", ""),
@@ -327,17 +370,22 @@ def anchor_batch_both(entries: list[AuditLog]) -> AuditAnchor:
         raise AnchorError("Cannot anchor an empty batch.")
 
     serialized = serialize_entries(entries)
+    root = compute_merkle_root(serialized)
 
     solana_res: dict | None = None
     l2_res: dict | None = None
 
     try:
         solana_res = _solana_result(serialized)
+        _verify_root(root, solana_res, "Solana")
     except AnchorError as exc:
+        solana_res = None  # divergent or failed leg — never store its result
         logger.warning("anchor_batch_both — Solana leg failed, continuing: %s", exc)
     try:
         l2_res = _l2_response(serialized)
+        _verify_root(root, l2_res, "L2")
     except AnchorError as exc:
+        l2_res = None  # divergent or failed leg — never store its result
         logger.warning("anchor_batch_both — L2 leg failed, continuing: %s", exc)
 
     if not solana_res and not l2_res:
@@ -350,17 +398,10 @@ def anchor_batch_both(entries: list[AuditLog]) -> AuditAnchor:
     else:
         chain = AuditAnchor.Chain.L2
 
-    # Use the sidecar-returned root (what's actually written on-chain) rather than
-    # a locally-computed root, so DB and chain always agree even if there is ever
-    # a Python↔TypeScript serialization divergence.
-    on_chain_root = (
-        (solana_res or {}).get("merkle_root")
-        or (l2_res or {}).get("merkle_root")
-        or compute_merkle_root(serialized)
-    )
-
+    # Store the locally computed root. Each surviving leg's sidecar root has been
+    # verified equal to it (_verify_root), so DB, both chains, and local agree.
     anchor = AuditAnchor.objects.create(
-        merkle_root=on_chain_root,
+        merkle_root=root,
         batch_size=len(serialized),
         solana_tx_signature=solana_res["tx_signature"] if solana_res else "",
         solana_slot=solana_res["slot"] if solana_res else None,

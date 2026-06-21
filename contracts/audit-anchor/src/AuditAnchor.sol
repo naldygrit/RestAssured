@@ -31,6 +31,10 @@ contract AuditAnchor {
     error InvalidMerkleRoot();
 
     constructor(address _authority) {
+        require(
+            _authority != address(0),
+            "AuditAnchor: authority cannot be zero address"
+        );
         authority = _authority;
     }
 

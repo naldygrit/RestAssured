@@ -29,6 +29,11 @@ contract AuditAnchorTest is Test {
         assertEq(anchor.authority(), authority);
     }
 
+    function test_constructorRevertsOnZeroAuthority() public {
+        vm.expectRevert("AuditAnchor: authority cannot be zero address");
+        new AuditAnchor(address(0));
+    }
+
     function test_sequenceNumberStartsAtZero() public view {
         assertEq(anchor.sequenceNumber(), 0);
     }

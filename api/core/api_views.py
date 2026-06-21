@@ -1433,9 +1433,11 @@ class ClosureLettersView(APIView):
                 )
                 created_letters.append(letter)
 
-        # Dispatch outside the transaction so DB records exist before HTTP calls
+        # Dispatch outside the transaction so DB records exist before HTTP calls.
+        # Pass the authenticated user as actor (fix #13) so the
+        # CLOSURE_LETTER_DISPATCHED AuditLog records WHO authorized the dispatch.
         for letter in created_letters:
-            dispatch_lrel(letter)
+            dispatch_lrel(letter, actor=request.user)
 
         return Response(
             ClosureLetterDetailSerializer(created_letters, many=True).data,

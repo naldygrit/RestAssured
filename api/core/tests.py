@@ -2601,6 +2601,25 @@ class ClosureLettersPostTest(TestCase):
             2,
         )
 
+    @patch("core.services.laposte.requests.post")
+    def test_audit_log_records_actor_and_metadata(self, _mock_post):
+        # Fix #13 — the dispatch AuditLog must record WHO authorized (actor) and
+        # carry the recipient_type + letter id for forensic completeness.
+        owner = self._make_user("cl7@test.fr")
+        vault = self._create_vault(owner)
+        with self.settings(LA_POSTE_API_KEY=None):
+            self._client(owner).post(
+                self._url(vault),
+                [{"recipient_name": "BNP", "recipient_type": "bank"}],
+                format="json",
+            )
+        log = AuditLog.objects.get(
+            vault=vault, action=AuditLog.Action.CLOSURE_LETTER_DISPATCHED
+        )
+        self.assertEqual(log.actor, owner)
+        self.assertEqual(log.metadata["recipient_type"], "bank")
+        self.assertIn("letter_id", log.metadata)
+
 
 class ClosureLettersGetTest(TestCase):
     LETTERS_URL = "vault-closure-letters"
@@ -3905,22 +3924,25 @@ class MerkleRootTest(TestCase):
     E3 = E2 + [{"id": "test-3", "action": "DOCUMENT_UPLOADED", "timestamp": "2026-06-19T02:00:00Z",
                 "user_id": None, "vault_id": "v1", "metadata": {}}]
 
+    # Merkle v2 vectors (leaf 0x00 / node 0x01 domain separation). These differ
+    # from the v1 roots — v1 roots will not verify against v2. Cross-language
+    # byte-identical with services/chain/src/merkle.ts (verified Session 25).
     def test_single_entry_vector(self):
         self.assertEqual(
             anchor_service.compute_merkle_root(self.E1),
-            "02eba0b3471a8bf1430b1256bb091b16a7fd1af7d56fca6b135771aa03314407",
+            "b4c01e3fb2cbc5acd4711325369a370401c98c11c998121f1fb7064e90cd8676",
         )
 
     def test_two_entry_vector(self):
         self.assertEqual(
             anchor_service.compute_merkle_root(self.E2),
-            "131081cef862729d68caf498656c242198356c9f36ac1d13f7d392d5fddd1d3b",
+            "e93af38ec182a7bc09917692dab6f0a71b338b42fec9f4274d8c3658b7d83f77",
         )
 
     def test_three_entry_vector_duplicate_last(self):
         self.assertEqual(
             anchor_service.compute_merkle_root(self.E3),
-            "45eb695203389c4882c0e6e0158e266fc315b52379aeb77f6cbd31cb6a4f80c6",
+            "f4e6e356b2d57f94639b485de32eb96014a0d3bdd1bc2695058dd7f11992ab8c",
         )
 
     def test_metadata_key_order_irrelevant(self):
@@ -3990,20 +4012,26 @@ class SolanaAnchorMockTest(_AnchorTestBase):
 class SolanaAnchorSidecarTest(_AnchorTestBase):
     @patch("core.services.anchor.requests.post")
     def test_sidecar_response_mapped(self, mock_post):
+        entries = self._make_entries()
+        # Fix #8: the sidecar root must match the local computation or the leg
+        # fails. Return the real local root for this batch.
+        real_root = anchor_service.compute_merkle_root(
+            anchor_service.serialize_entries(entries)
+        )
         resp = MagicMock()
         resp.json.return_value = {
             "tx_signature": "5xSolanaSig", "chain": "solana-devnet",
-            "merkle_root": "ab" * 32, "batch_size": 3, "slot": 12345,
+            "merkle_root": real_root, "batch_size": 3, "slot": 12345,
             "anchored_at": 1750000000,
         }
         resp.raise_for_status = MagicMock()
         mock_post.return_value = resp
         with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
-            anchor = anchor_service.anchor_batch(self._make_entries())
+            anchor = anchor_service.anchor_batch(entries)
         self.assertEqual(anchor.solana_tx_signature, "5xSolanaSig")
         self.assertEqual(anchor.solana_cluster, "solana-devnet")
         self.assertEqual(anchor.solana_slot, 12345)
-        self.assertEqual(anchor.merkle_root, "ab" * 32)
+        self.assertEqual(anchor.merkle_root, real_root)
         self.assertEqual(anchor.anchor_chain, AuditAnchor.Chain.SOLANA)
         # Session 24: per-event emission also calls requests.post (/anchor-event)
         # for each AuditLog entry created. Filter to the batch /anchor call only.
@@ -4076,22 +4104,29 @@ def _anchor_resp(json_data):
 
 
 def _dispatching_post(solana_ok=True, l2_ok=True):
-    """Mock requests.post that routes by URL and can fail either leg."""
+    """Mock requests.post that routes by URL and can fail either leg.
+
+    Returns the REAL Merkle root computed from the posted entries so the
+    _verify_root() check (fix #8) passes — a divergent root now fails the leg.
+    """
     def _post(url, json=None, timeout=None, **kw):
-        n = len((json or {}).get("entries", []))
+        entries = (json or {}).get("entries", [])
+        n = len(entries)
+        # /anchor-event (per-event Solana emission) posts no "entries" list.
+        root = anchor_service.compute_merkle_root(entries) if entries else "cd" * 32
         if url.endswith("/anchor-l2"):
             if not l2_ok:
                 raise Exception("l2 down")
             return _anchor_resp({
                 "tx_hash": "0x" + "ab" * 32, "chain": "base-sepolia",
-                "contract_address": "0x" + "11" * 20, "merkle_root": "cd" * 32,
+                "contract_address": "0x" + "11" * 20, "merkle_root": root,
                 "batch_size": n, "sequence_number": 5, "anchored_at": 1750000000,
             })
         if not solana_ok:
             raise Exception("solana down")
         return _anchor_resp({
             "tx_signature": "SolSig", "chain": "solana-devnet",
-            "merkle_root": "cd" * 32, "batch_size": n, "slot": 99,
+            "merkle_root": root, "batch_size": n, "slot": 99,
             "anchored_at": 1750000000,
         })
     return _post
@@ -4191,6 +4226,55 @@ class DualChainPartialFailureTest(_AnchorTestBase):
             with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
                 with self.assertRaises(anchor_service.AnchorError):
                     anchor_service.anchor_batch_both(self._make_entries())
+
+    # Fix #8 — a sidecar that returns a root diverging from the local computation
+    # must be treated as a failed leg, never stored.
+    def test_both_raises_if_solana_returns_wrong_root(self):
+        def _post(url, json=None, timeout=None, **kw):
+            entries = (json or {}).get("entries", [])
+            root = anchor_service.compute_merkle_root(entries) if entries else "cd" * 32
+            if url.endswith("/anchor-l2"):
+                raise Exception("l2 down")  # L2 fails so only the bad Solana leg remains
+            # Solana returns a root that does NOT match the local computation.
+            return _anchor_resp({
+                "tx_signature": "SolSig", "chain": "solana-devnet",
+                "merkle_root": "ff" * 32, "batch_size": len(entries), "slot": 99,
+                "anchored_at": 1750000000,
+            })
+        with patch("core.services.anchor.requests.post", side_effect=_post):
+            with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+                with self.assertRaises(anchor_service.AnchorError):
+                    anchor_service.anchor_batch_both(self._make_entries())
+
+    def test_both_raises_if_l2_returns_wrong_root(self):
+        def _post(url, json=None, timeout=None, **kw):
+            entries = (json or {}).get("entries", [])
+            if url.endswith("/anchor-l2"):
+                # L2 returns a root that does NOT match the local computation.
+                return _anchor_resp({
+                    "tx_hash": "0x" + "ab" * 32, "chain": "base-sepolia",
+                    "contract_address": "0x" + "11" * 20, "merkle_root": "ff" * 32,
+                    "batch_size": len(entries), "sequence_number": 5,
+                    "anchored_at": 1750000000,
+                })
+            raise Exception("solana down")  # Solana fails so only the bad L2 leg remains
+        with patch("core.services.anchor.requests.post", side_effect=_post):
+            with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+                with self.assertRaises(anchor_service.AnchorError):
+                    anchor_service.anchor_batch_both(self._make_entries())
+
+    def test_anchor_batch_raises_if_sidecar_root_diverges(self):
+        resp = MagicMock()
+        resp.json.return_value = {
+            "tx_signature": "abc", "chain": "solana-devnet",
+            "merkle_root": "ff" * 32, "slot": 1, "anchored_at": 1750000000,
+        }
+        resp.raise_for_status = MagicMock()
+        with patch("core.services.anchor.requests.post", return_value=resp):
+            with patch.dict("os.environ", {"CHAIN_SIDECAR_URL": "http://localhost:4000"}):
+                with self.assertRaises(anchor_service.AnchorError) as ctx:
+                    anchor_service.anchor_batch(self._make_entries())
+        self.assertIn("mismatch", str(ctx.exception))
 
 
 @override_settings(CHAIN_SIDECAR_URL=None)

@@ -28,7 +28,10 @@ Always cd to api/ before running manage.py commands.
 
 Sessions 1-24 complete. Build complete for pilot launch.
 Security remediation pass 1: audit chain hardening (A1–A5) + sidecar B4.
-Tests: 411 Django passing + 11 Foundry passing.
+Security remediation pass 2 (ultra #2/#3/#7/#8/#13): Deploy hard-fail +
+  chain-id guard, Merkle v2 domain separation, zero-address authority guard,
+  anchor sidecar-root verification, closure-letter actor accountability.
+Tests: 415 Django passing + 12 Foundry passing.
 Head migration:
   0020_session24_solana_event.
 Last session (24) built — per-event Solana emission:
@@ -324,6 +327,33 @@ Tests: 411 total (8 new). 0 regressions.
 
 ## Key technical facts
 
+Ultra remediation pass 2 (#2/#3/#7/#8/#13, Session 25 follow-up):
+  Merkle v2 (fix #3): leaf 0x00 prefix, node 0x01 prefix, domain-separated.
+    Roots computed before this change are v1 and will not verify against v2.
+    All anchors after this commit use v2. Cross-language byte-identical roots
+    verified (Python compute_merkle_root ≡ TS computeMerkleRoot for the 3
+    Session-20 vectors: E1 b4c01e3f…cd8676, E2 e93af38e…d83f77,
+    E3 f4e6e356…92ab8c). MERKLE_VERSION="v2" in anchor.py and exported from
+    merkle.ts.
+  anchor_batch_both() / anchor_batch() / anchor_batch_l2_record() now verify
+    the sidecar-returned root matches the local computation (_verify_root)
+    before storing (#8). A divergent leg is treated as failed (never stored);
+    the locally computed root is always what is persisted as
+    AuditAnchor.merkle_root.
+  AuditAnchor.sol rejects zero-address authority in the constructor (#7) —
+    "AuditAnchor: authority cannot be zero address". Prevents a misconfigured
+    deploy permanently bricking the immutable contract.
+  Deploy.s.sol fails hard on missing L2_PRIVATE_KEY (vm.envUint, no Anvil-key
+    fallback) and guards block.chainid ∈ {31337, 84532, 8453} (#2). Prevents
+    deploying the immutable contract under the world-known Anvil key.
+  ClosureLettersView passes actor=request.user into dispatch_lrel; the
+    CLOSURE_LETTER_DISPATCHED AuditLog (created in services/laposte.py) now
+    records WHO authorized the registered-mail dispatch (#13). SCOPE NOTE:
+    the council-chosen scope was actor-accountability only — owner access is
+    unchanged. The "restrict to assigned notaire" half of finding #13 was NOT
+    implemented: it conflicts with get_owned_vault (notaire ≠ owner) and the
+    death-trigger flow is awaiting counsel. Revisit alongside B3 death-gate work.
+
 Request jurisdiction routing: get_request_jurisdiction(request) in
   api/core/utils/jurisdiction.py — resolves active jurisdiction from notaire
   relationship, not IP or asset location.
@@ -404,14 +434,17 @@ Audit anchoring (Sessions 20-21):
   Local smoke deploy (anvil): contract
     0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512 — local only,
     redeploy per environment. Base Sepolia deploy is TODO.
-  Merkle root: SHA-256 binary tree, duplicate-last on odd levels.
-    Leaf = SHA-256(utf8(id|action|timestamp|user_id|vault_id|
-    stable_json(metadata))). Implemented identically in
-    api/core/services/anchor.py (compute_merkle_root) and
-    services/chain/src/merkle.ts — change BOTH or roots diverge.
-    Locked test vector (1 entry {id:test-1,VAULT_CREATED,
+  Merkle root: SHA-256 binary tree, duplicate-last on odd levels, v2
+    domain separation (leaf 0x00 prefix, node 0x01 prefix — fix #3).
+    Leaf = SHA-256(0x00 || utf8(id|action|timestamp|user_id|vault_id|
+    stable_json(metadata))). Parent = SHA-256(0x01 || left || right).
+    Implemented identically in api/core/services/anchor.py
+    (compute_merkle_root, MERKLE_VERSION="v2") and
+    services/chain/src/merkle.ts (MERKLE_VERSION export) — change BOTH or
+    roots diverge. Locked v2 test vector (1 entry {id:test-1,VAULT_CREATED,
     2026-06-19T00:00:00Z,nulls,{}}):
-    02eba0b3471a8bf1430b1256bb091b16a7fd1af7d56fca6b135771aa03314407
+    b4c01e3fb2cbc5acd4711325369a370401c98c11c998121f1fb7064e90cd8676
+    (v1 root 02eba0b3...314407 is superseded and will NOT verify against v2.)
   Dual-chain: manage.py anchor_audit_logs --chain solana|l2|both.
     Partial anchoring — one chain failing does NOT block the other;
     anchor_chain is downgraded both→solana/l2. anchor_batch_both
