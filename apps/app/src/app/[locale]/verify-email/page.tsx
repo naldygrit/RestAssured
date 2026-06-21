@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -53,12 +54,12 @@ function VerifyResult({ ok, message }: { ok: boolean; message: string }) {
         </p>
         <p className="text-sm text-ra-forest/70">{message}</p>
         {!ok && (
-          <a
+          <Link
             href="/connexion"
             className="mt-6 inline-block rounded bg-ra-amber px-5 py-2.5 text-sm font-bold text-ra-forest"
           >
             Retour à la connexion
-          </a>
+          </Link>
         )}
       </div>
     </div>
