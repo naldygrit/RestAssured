@@ -16,6 +16,51 @@
 
 ---
 
+## Council ratification — CONDITIONAL (2026-06-21)
+
+This resolution was pressure-tested via `/council` (5 advisors across GPT-5.2,
+DeepSeek-R1, Gemini-2.5-pro, Claude-Opus-4.5, Grok-4.3; two-model anonymous peer
+review; GDPR Art. 32 multi-model tripwire passed). The council did **NOT** bless
+the draft as written — it **conditionally ratified a stricter version**. The
+conditions below are binding amendments; the body sections are reconciled to them.
+
+### D1 (B5) — ratified as a TIME-BOXED pilot decision, conditional on:
+1. **Honest blast-radius residual** — state the exact exposure (reconstruction of
+   that vault's key, not mere exposure of C). See the rewritten "Residual" section.
+2. **In-runtime signed-bundle verification** added as the one genuinely
+   *preventive* control. On-chain anchoring, first-party SRI, and WebAuthn
+   proof-of-seal are demoted to transparency/forensics (detect & attribute, NOT
+   prevent). The out-of-band notaire fingerprint remains the real web control.
+3. **Native / independently-audited client committed to v1.1, NOT v2** — a native
+   client demonstrably exists as an alternative, so "irreducible" is fragile under
+   Art. 32 "state of the art"; shrink the exposure window.
+4. **DPIA/AIPD is a prerequisite** — mandatory for succession data; must document
+   rejected alternatives incl. "why not native now."
+
+### D2 (B6 provision-once) — ratified ONLY in the constrained form, conditional on:
+1. **Daily access MUST bind to a hardware-backed passkey / WebAuthn credential —
+   never a password.** This is the hinge: it keeps the model two-factor (device +
+   hardware credential) and eIDAS-2-aligned rather than a password-manager
+   downgrade. Without it, provision-once is rejected.
+2. **Single provisioned device per user for the pilot; recovery = full notaire
+   re-bootstrap** (a new ceremony), not a credential reset.
+3. **Fragment rotation on every re-bootstrap** — generate new A/B/C; the old
+   server share B is irretrievably deleted; old shards invalidated. (Without
+   rotation a stolen shard stays valid forever.)
+4. **The death path stays notaire-legal-evidence-gated (B3).** Provision-once
+   governs LIVING access only and must never become a post-mortem bypass.
+
+### Unverified — route to counsel (do not rely on)
+A council advisor produced specific but **UNVERIFIED** regulatory citations (an
+"ANSSI web-app recommendation mandating native clients," a "Vroom" CNIL fine,
+"décret 2022-1075 art. 3," a Dutch-hotline fine). Treat as leads only — the
+*direction* (supply-chain JS bypasses SRI; ANSSI is skeptical of browser crypto)
+is independently sound; the *citations* are not confirmed. Two questions were
+added to `docs/legal/counsel-brief.md` (§A4 vault qualification, §C4 browser-crypto
+acceptability) to verify these and the legality of provision-once.
+
+---
+
 ## The invariant we are defending
 
 > A passive compromise of RestAssured infrastructure must not be sufficient to
@@ -96,25 +141,51 @@ compromise).**
 **Layer 5 — The real upgrade path (honest).**
 - A **native or independently-audited client** (mobile/desktop, installed once,
   app-store-reviewed) removes the "RA reships the crypto code every load" problem
-  entirely. GATE-0 already names this as the ultimate B5 mitigation. **v2 target.**
+  entirely. GATE-0 already names this as the ultimate B5 mitigation. **Committed
+  to v1.1** (moved up from v2 by council 2026-06-21 — see ratification conditions).
 
-### Pilot decision
+### Pilot decision (amended by council 2026-06-21)
 
-Ship Layers **1 + 3 + 4** (buildable now) plus **Layer 2 "lite"** (anchor the
-ceremony-bundle hash on-chain — cheap, high trust signal, reuses our own infra).
-Layer 5 (native client) and full third-party verifier are v2.
+Ship Layers **1 + 3 + 4** (buildable now) plus a new **Layer 1b — in-runtime
+signed-bundle verification**: ship an embedded verification public key; the app
+refuses to execute a ceremony bundle whose detached signature does not verify,
+loaded via a pinned thin bootstrap. This is the one control that materially
+*prevents* (not merely detects) a swapped ceremony bundle short of a native
+client. **Layer 2 (on-chain bundle-hash anchor) ships as transparency / forensics
+ONLY** — it detects and attributes, it does NOT prevent, and must not be
+positioned to users, notaires, or regulators as a mitigation that closes the
+residual. Layer 5 (native / independently-audited client) is committed to **v1.1,
+not v2**. Full third-party verifier is v2.
 
-### Residual — DO NOT claim solved
+### Residual — DO NOT claim solved (exact blast radius, per council 2026-06-21)
 
-Even with all layers, a determined RA that compromises its **build pipeline +
-signing + the on-chain anchor** *and* defeats the out-of-band fingerprint check,
-**at ceremony time**, can still capture C. This is irreducible for web E2EE. The
-honest, mandatory claim in all user/notaire copy:
+State the residual with its TRUE blast radius, not a softened version. RA holds
+share B in a form RA can decrypt; it holds only opaque ciphertext of C, so RA
+alone has one effective share and cannot reconstruct. The exposure is therefore
+**not** "RA can read C" and **not** merely "an attacker sees C" — it is:
 
-> RA cannot **passively** read stored Shard C. Capturing it requires an
-> **active, targeted, ceremony-time** compromise that also defeats independent
-> bundle-hash anchoring and out-of-band key verification — and that compromise is
-> **detectable after the fact**.
+> **Ceremony-time capture of C combined with RA-held decryptable B reconstructs
+> that vault key, non-retroactively, bounded to vaults created in the compromise
+> window.**
+
+Unpacked: an active compromise of the RA-served JavaScript *at the moment of
+sealing* can capture plaintext C; combined with the RA-held, RA-decryptable share
+B, that reconstructs THAT vault's key. The exposure is **non-retroactive** —
+already-sealed C blobs stay safe because each seal uses a fresh ephemeral key —
+and is **bounded** to vaults whose ceremony occurs during the compromise window.
+This precise framing is what makes the DPIA defensible and the disclosure honest.
+Even with every layer, a determined adversary who compromises the build/signing
+pipeline AND defeats in-runtime signature verification AND the out-of-band
+fingerprint check, at ceremony time, can still achieve it. It is irreducible for
+web-delivered E2EE; the native client (**v1.1**) is what closes it.
+
+Mandatory user/notaire-facing claim:
+
+> RA cannot **passively** read or reconstruct your vault. Reconstruction requires
+> an **active, targeted, ceremony-time** compromise of the code we serve — which
+> our controls make **detectable after the fact** — and it can **never** affect
+> vaults already created. A native client (planned for v1.1) removes this last
+> window.
 
 B5 stays a **TRACKED residual** in the gate register even after pilot ship.
 
@@ -161,7 +232,7 @@ ciphertext. No plaintext, ever.
   "integrators not authors."
 - The notaire never receives A; the user never exposes C to RA.
 
-### Operational model — provision-once, not every-unlock (NEEDS RATIFICATION)
+### Operational model — provision-once, not every-unlock (RATIFIED WITH CONDITIONS, council 2026-06-21)
 
 GATE-0 sets living access = A+C but also rejects putting a second party "in every
 login" (the reason 3-of-3 was rejected). The sealed-envelope relay above says
@@ -187,6 +258,19 @@ shapes daily security posture, so it is flagged for **founder / council
 ratification before build**, not silently assumed. (The step-1 ephemeral
 transport keypair is therefore per *bootstrap* event — forward-secret per
 provisioning, with no notaire round-trip on routine access.)
+
+**Council conditions (binding, 2026-06-21):** provision-once is ratified ONLY
+with daily access bound to a **hardware-backed passkey / WebAuthn credential,
+never a password** — this is what keeps the model two-factor (device + hardware
+credential) and eIDAS-2-aligned rather than the password-manager downgrade the
+council's expansionist advisor (correctly) warned against. Pilot scope is a
+**single provisioned device** per user; **recovery is a full notaire re-bootstrap**
+(new ceremony) that **rotates all fragments** (new A/B/C, old server share B
+irretrievably deleted, old shards invalidated). The **death path stays
+notaire-legal-evidence-gated (B3)** — this model governs LIVING access only and
+must never become a post-mortem bypass. Provision-once legality is also contingent
+on the vault's legal qualification (counsel question §A4) — see the ratification
+section and `docs/legal/counsel-brief.md`.
 
 ### Rejected alternatives
 
@@ -231,13 +315,14 @@ layers apply to the notaire route.
 
 | | Pilot (buildable now) | v2 |
 |---|---|---|
-| **B5** | SRI + strict CSP + isolated ceremony bundle; on-chain bundle-hash anchor; out-of-band notaire fingerprint; WebAuthn proof-of-seal | Native/independently-audited client; third-party bundle-pinning verifier; full key-transparency log |
-| **B6** | Ephemeral transport keypair + WebAuthn-bound; notaire client-side re-seal; RA ciphertext-only relay; on-device A+C reconstruction | WebRTC P2P path (if real-time simultaneity wanted) |
+| **B5** | strict CSP + isolated ceremony bundle; **in-runtime signed-bundle verification** (the one preventive control); out-of-band notaire fingerprint; SRI + on-chain bundle-hash anchor *(transparency/forensics only — NOT a mitigation, do not oversell)* | **Native / independently-audited client (committed v1.1, moved up from v2)**; third-party bundle-pinning verifier; full key-transparency log |
+| **B6** | Ephemeral transport keypair + WebAuthn-bound; **daily access bound to a hardware passkey (never a password)**; notaire client-side re-seal; RA ciphertext-only relay; on-device A+C reconstruction; single-device + **re-bootstrap recovery with fragment rotation** | WebRTC P2P path (if real-time simultaneity wanted); multi-device |
 
 ## Lock gate (what must happen before this is binding)
 
-1. `/council` — high-stakes architecture review (gate-0 itself was council-built;
-   B5/B6 deserve the same).
+1. `/council` — high-stakes architecture review. **✓ DONE 2026-06-21** —
+   conditional ratification (see "Council ratification" section at top). Both
+   decisions amended, not blessed as drafted.
 2. `crypto-audit` skill pass over the B6 re-seal flow and the transport-key
    binding specifically (replay, key-reuse, MITM, downgrade).
 3. `/ultrareview` before any `packages/crypto` change implementing the B6
@@ -247,9 +332,11 @@ layers apply to the notaire route.
 
 ## Open sub-questions for reviewers
 
-1. **B5 Layer 2:** is anchoring the *bundle hash* on-chain meaningfully better
-   than a signed release manifest, or is it ceremony for its own sake? (It is
-   cheap given our infra, but verify it changes an attacker's calculus.)
+1. **B5 Layer 2:** ~~is anchoring the bundle hash on-chain meaningfully better~~
+   **RESOLVED by council (2026-06-21):** anchoring is transparency/forensics
+   (detect & attribute), NOT prevention, and must not be sold as a mitigation.
+   The preventive control is **in-runtime signed-bundle verification** (Layer 1b).
+   Keep the anchor as a cheap public transparency record, nothing more.
 2. **B6 step 2:** is WebAuthn the right binding for the transport key, or should
    the transport key be derived from / signed by the user's existing vault
    credential? Trade-off: ceremony complexity vs. binding strength.

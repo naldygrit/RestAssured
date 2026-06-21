@@ -99,6 +99,25 @@ consumer + succession law?
 
 **Unblocks.** Confirms the pricing model's core promise before launch copy locks.
 
+### A4 — Legal qualification of the vault contents (drives the B6 access model)
+
+**Facts.** A council review (2026-06-21) of the key-access design flagged that
+whether the notaire must participate at EACH access — versus a "provision-once"
+model where the notaire participates only at device bootstrap/recovery and routine
+LIVING access uses the user's own hardware credential — turns on what the vault
+legally holds.
+
+**Question.** How should the vault contents be qualified, and does that
+qualification require notaire participation (and/or a qualified timestamp) at each
+access? Distinguish: (a) personal drafts / *projets* the user writes; (b) copies
+of authentic acts already received by a notaire; (c) a document asserting
+testamentary authenticity. Does (a) permit provision-once while (b)/(c) demand
+per-access notarial control or an evidential-conservation regime?
+
+**Unblocks.** Ratifies (or blocks) the B6 provision-once operational model
+(`docs/gate-0-b5-b6-resolution.md`). Until answered, provision-once is engineering-
+ratified but legally contingent.
+
 ---
 
 ## Section B — CSN déontologie specialist
@@ -187,7 +206,32 @@ drops below the Shamir threshold satisfies Art. 17 for the vault contents; and
 personal data) do not themselves violate Art. 17 storage-limitation, given the
 underlying data is separately erasable. Flag if a DPIA must record this.
 
-**Unblocks (C1–C3).** First notaire onboarding (GATE-0 step 3) and the
+### C4 — Is browser-delivered client-side crypto acceptable for succession data?
+
+**Facts.** The pilot performs the Shard C sealing in the user's browser using
+JavaScript that RA serves. A council review (2026-06-21) confirmed an irreducible
+residual: an active, ceremony-time compromise of the served JS could capture
+plaintext C which, combined with RA's own decryptable share B, **reconstructs that
+vault's key — non-retroactively, bounded to vaults created in the compromise
+window.** RA's position is that this is defensible under Art. 32 (risk-based,
+state-of-the-art) with compensating controls (in-runtime signed-bundle
+verification, out-of-band notaire-key fingerprint, on-chain transparency, honest
+disclosure) and a native client committed to v1.1.
+
+**Question.** Is browser-delivered client-side cryptography categorically
+unacceptable for data of this sensitivity under CNIL / ANSSI expectations, or is a
+documented residual-risk acceptance (in a DPIA) plus a committed v1.1 native
+client an acceptable interim for a ≤20-notaire pilot? **Please also verify or
+refute** specific claims surfaced but NOT verified in review: (i) an ANSSI web-
+application recommendation said to require an out-of-browser trusted UI or a
+native client for browser-based crypto; (ii) any CNIL enforcement treating web-
+only key handling of sensitive data as requiring a DPIA + native fallback.
+
+**Unblocks.** Confirms or breaks the D1 (B5) residual-acceptance posture
+(`docs/gate-0-b5-b6-resolution.md`). A "categorically unacceptable" answer makes
+the native client a hard prerequisite, not a v1.1 item.
+
+**Unblocks (C1–C4).** First notaire onboarding (GATE-0 step 3) and the
 ShareEscrow / ShardCCustodyView refactor (steps 4–7). The instrument from C2
 must be **signed with each notaire before they onboard** (GATE-0 final gate).
 
