@@ -18,7 +18,7 @@ export function TimelineSection() {
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <h2
-          className="text-2xl font-medium text-ra-ivory sm:text-3xl"
+          className="text-section-sm font-medium text-ra-ivory"
           style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
         >
           {t("heading")}

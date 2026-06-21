@@ -16,6 +16,12 @@
   --font-mono:     var(--font-geist-mono);
   --font-display:  var(--font-playfair);
   --font-serif:    var(--font-cormorant);
+  --text-display:     clamp(2.4rem, 5vw, 3.8rem);
+  --text-section:     clamp(1.75rem, 3.5vw, 2.25rem);
+  --text-section-sm:  clamp(1.6rem, 3.5vw, 2.2rem);
+  --text-step-num:    clamp(2rem, 4vw, 3rem);
+  --text-body-fluid:  clamp(0.9rem, 2vw, 1rem);
+  --text-body-sm:     clamp(0.82rem, 1.8vw, 0.9rem);
 }
 
 html { scroll-behavior: smooth; }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { RoiCalculator } from "@/components/notaires/RoiCalculator";
 
@@ -279,10 +280,10 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
               style={{ color: "rgba(232,217,176,0.45)" }}>
               {t("mjpmLinkLabel")}
             </p>
-            <a href="/partenaires/mjpm"
+            <Link href="/partenaires/mjpm"
               className="mt-2 inline-block text-sm text-ra-amber hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber">
               {t("mjpmLinkBody")}
-            </a>
+            </Link>
           </div>
         </div>
       </section>

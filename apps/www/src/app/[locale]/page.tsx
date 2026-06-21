@@ -111,7 +111,7 @@ export default async function HomePage({
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <h2
-            className="text-3xl font-medium tracking-tight text-ra-forest sm:text-4xl"
+            className="text-section font-medium tracking-tight text-ra-forest"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
             {t("howTitle")}
@@ -133,7 +133,7 @@ export default async function HomePage({
             {t("coupleEyebrow")}
           </p>
           <h2
-            className="text-4xl font-semibold tracking-tight text-ra-ivory sm:text-5xl"
+            className="text-display font-semibold tracking-tight text-ra-ivory"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif", lineHeight: "1.1" }}
           >
             {t("coupleHeading")}
@@ -203,7 +203,7 @@ export default async function HomePage({
           <div className="grid gap-12 lg:grid-cols-2 lg:items-start">
             <div>
               <h2
-                className="text-3xl font-medium text-ra-ivory sm:text-4xl"
+                className="text-section font-medium text-ra-ivory"
                 style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
               >
                 {t("securityTitle")}
@@ -242,7 +242,7 @@ export default async function HomePage({
             {t("pricingEyebrow")}
           </p>
           <h2
-            className="text-3xl font-medium tracking-tight text-ra-forest sm:text-4xl"
+            className="text-section font-medium tracking-tight text-ra-forest"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
             {t("pricingTitle")}
@@ -272,7 +272,7 @@ export default async function HomePage({
       >
         <div className="mx-auto max-w-4xl px-4 sm:px-6 text-center">
           <p
-            className="text-2xl font-medium text-ra-ivory sm:text-3xl"
+            className="text-section-sm font-medium text-ra-ivory"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
           >
             {t("closeText")}{" "}

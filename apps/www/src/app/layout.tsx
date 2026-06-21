@@ -53,6 +53,7 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${playfair.variable} antialiased`}
     >
       <body className="flex min-h-screen flex-col bg-ra-parchment text-ra-forest">

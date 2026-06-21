@@ -39,7 +39,7 @@ export function HeartbeatSection() {
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <h2
-          className="mb-6 text-2xl font-medium text-ra-forest sm:text-3xl"
+          className="mb-6 text-section-sm font-medium text-ra-forest"
           style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
         >
           {t("heading")}

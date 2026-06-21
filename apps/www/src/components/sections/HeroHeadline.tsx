@@ -13,7 +13,7 @@ export function HeroHeadline({ line1, name, line3 }: Props) {
   if (reducedMotion) {
     return (
       <h1
-        className="mb-4 text-4xl font-medium leading-none sm:text-5xl lg:text-6xl"
+        className="mb-4 text-display font-medium leading-none"
         style={{ fontFamily: "var(--font-playfair), Georgia, serif", lineHeight: "1.12" }}
       >
         <span style={{ color: "#e8d9b0" }}>{line1}</span><br />
@@ -25,7 +25,7 @@ export function HeroHeadline({ line1, name, line3 }: Props) {
 
   return (
     <motion.h1
-      className="mb-4 text-4xl font-medium leading-none sm:text-5xl lg:text-6xl"
+      className="mb-4 text-display font-medium leading-none"
       style={{ fontFamily: "var(--font-playfair), Georgia, serif", lineHeight: "1.12" }}
       initial={{ opacity: 0, y: 24, filter: "blur(8px)" }}
       animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
