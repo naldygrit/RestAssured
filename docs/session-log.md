@@ -1732,3 +1732,38 @@ roots byte-identical.
 
 **Not touched (per session scope):** packages/crypto (sealed-box gate),
 #5/#6 death-trigger validation (counsel), B3/B4 Shard C custody (counsel).
+
+---
+
+## Below-the-cut triage closure — #9–#12 verified resolved (2026-06-21)
+
+Post pass-2, verified the Review-B below-the-cut findings rather than re-coding.
+No new feature code — verification + closure only.
+
+- **#9/#10/#11 — audit-chain append-only via ORM: CLOSED.** Covered by pass-1
+  fix A2. Guards confirmed in `core/models.py`:
+    - instance `AuditLog.save()` blocks UPDATE via `_state.adding` ([:1031](api/core/models.py#L1031))
+    - instance `AuditLog.delete()` raises ([:1039](api/core/models.py#L1039))
+    - `AuditLogQuerySet.update()` whitelists only `anchor`/`anchor_id`/`chain_hash` ([:905](api/core/models.py#L905))
+    - `AuditLogQuerySet.delete()` raises ([:914](api/core/models.py#L914))
+  Tested by `AuditLogAppendOnlyTest` (test_01–05). All green.
+  **Tracked residual (NOT in-scope of "via ORM" guards, no app-code usage):**
+  `bulk_update`/`bulk_create` bypass the queryset guards (they issue SQL
+  directly). Grep confirms neither is used on AuditLog anywhere in app code,
+  and raw SQL is outside ORM-guard scope. If a future path needs bulk writes
+  to AuditLog, add a `bulk_update`/`bulk_create` override at that time.
+- **#12 — anchor partial failure: CLOSED.** Partial-failure tolerance has
+  existed since Session 21 (`anchor_batch_both` downgrades `both→solana/l2`,
+  raises only if both fail); pass-2 fix #8 hardened it with `_verify_root`
+  (divergent leg treated as failure). Tested by `DualChainPartialFailureTest`
+  (6 tests incl. wrong-root cases). All green.
+
+**#15 belongs to the OTHER review** (the 15-finding post-Session-21 run, not
+the 13-finding run pass-1/pass-2 came from). Review-A's remaining #6–#15 are
+robustness/correctness nits (l2_anchored_at fallback, base64 validation,
+ClientInvite updated_at, unique_together re-invite, PositiveIntegerField
+overflow, etc.) — none security-critical, none counsel-gated, all milestone-
+tagged to the Base Sepolia deploy. Deferred; not started this session.
+
+**Branch state:** merge-ready after counsel returns on #5/#6 (death-trigger
+validation) and B3/B4 (Shard C custody). No code blockers outstanding.
