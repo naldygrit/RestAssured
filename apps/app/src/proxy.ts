@@ -10,7 +10,7 @@ const PUBLIC_PATHS = [
   /^\/api\//,
 ];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // API paths bypass i18n entirely — fall through to rewrites config.

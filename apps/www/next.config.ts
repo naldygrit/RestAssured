@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
@@ -19,6 +20,11 @@ async function redirects() {
 }
 
 const nextConfig: NextConfig = {
+  // Pin the monorepo root so Turbopack skips lockfile inference and won't
+  // adopt a stray parent lockfile as root. See vercel/next.js#92978.
+  turbopack: {
+    root: path.join(__dirname, "..", ".."),
+  },
   redirects,
   transpilePackages: ["@restassured/ui", "@restassured/types"],
   experimental: {
