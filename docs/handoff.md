@@ -27,7 +27,8 @@ Always cd to api/ before running manage.py commands.
 ## Current state
 
 Sessions 1-24 complete. Build complete for pilot launch.
-Tests: 377 Django passing + 11 Foundry passing.
+Security remediation pass 1: audit chain hardening (A1–A5) + sidecar B4.
+Tests: 411 Django passing + 11 Foundry passing.
 Head migration:
   0020_session24_solana_event.
 Last session (24) built — per-event Solana emission:
@@ -278,6 +279,48 @@ real succession data. No pricing shown on www
 during pilot. Two separate commercial
 relationships: notaire pays for workflow tool,
 estate pays for recovery service.
+
+## Audit chain hardening (Group A fixes — post-ultra remediation pass 1)
+
+Audit chain hardening (A1–A5) and sidecar auth hardening (B4) committed to
+branch session/13-death-trigger:
+
+A1 (_hmac_key fail-closed):
+  _hmac_key() raises ImproperlyConfigured in production (not in test env)
+  when AUDIT_CHAIN_HMAC_KEY is unset. Fails closed — no fallback to a
+  publicly-known key in production. _in_test = "test" in sys.argv or
+  "pytest" in sys.modules guards the dev fallback for the test suite.
+
+A2 (AuditLogQuerySet append-only guard):
+  New AuditLogQuerySet with custom update() and delete() overrides.
+  update() allows only anchor, anchor_id, and chain_hash fields.
+  All other fields raise ValueError("AuditLog entries are append-only.").
+  delete() raises ValueError. Instance-level save()/delete() guards unchanged.
+  Wired via objects = AuditLogQuerySet.as_manager() on AuditLog.
+
+A3 (constant-time compare):
+  verify_audit_chain() uses hmac.compare_digest() instead of plain !=.
+  Prevents HMAC byte-position timing oracle.
+
+A4 (mid-chain gap detection):
+  verify_audit_chain() now returns valid=False when an entry has an empty
+  chain_hash AFTER the chain has advanced past GENESIS (i.e. mid-chain entry
+  with blank hash = possible deletion). At-start empty entries (prev=GENESIS)
+  are still skipped as unbackfilled legacy.
+
+A5 (write/verify ordering alignment):
+  assign_chain_hash() now uses order_by("created_at", "id").last() —
+  identical ordering to verify_audit_chain(). Eliminates microsecond-collision
+  false tamper alarms when two entries share the same created_at.
+
+B4 (sidecar auth fail-closed + timingSafeEqual):
+  When SIDECAR_AUTH_TOKEN is unset in production (NODE_ENV=production),
+  all non-health requests return 401 immediately (fail-closed).
+  Dev mode (NODE_ENV != production, no token): skips auth with a warning.
+  Token comparison uses crypto.timingSafeEqual (constant-time).
+  /health remains exempt in all modes.
+
+Tests: 411 total (8 new). 0 regressions.
 
 ## Key technical facts
 

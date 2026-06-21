@@ -1641,3 +1641,55 @@ Read-path integrity: ShardBReleaseView returns the decrypted shard without
 re-verifying sha256(shard) == escrow.shard_hash. Pre-existing (not a regression).
 Add a re-hash check on release, or bind shard_hash as GCM AAD. Low severity
 (release is notaire-authenticated + per-vault scoped).
+
+---
+
+## Remediation pass 1 — Group A audit-chain hardening + sidecar B4 (2026-06-20)
+
+From the full `/code-review ultra` inventory on session/13-death-trigger
+(26 files, Sessions 14→26 delta), this pass closes 6 of the 15 findings
+(A1–A5 + B4). All other findings remain queued for later passes.
+
+### A1 — _hmac_key() fail-closed in production
+`api/core/services/audit_chain.py` — Added `_in_test` sentinel
+(`"test" in sys.argv or "pytest" in sys.modules`). In production, an unset
+`AUDIT_CHAIN_HMAC_KEY` now raises `ImproperlyConfigured` instead of silently
+using the publicly-committed dev constant. Dev/test fallback unchanged.
+
+### A2 — AuditLog queryset append-only guards
+`api/core/models.py` — New `AuditLogQuerySet` with `update()` limited to
+`{anchor, anchor_id, chain_hash}` (all other fields raise `ValueError`) and
+`delete()` unconditionally raises `ValueError`. Wired via
+`objects = AuditLogQuerySet.as_manager()`. Instance-level guards unchanged.
+
+### A3 — Constant-time HMAC compare
+`api/core/services/audit_chain.py` — Replaced `!=` with `hmac.compare_digest()`
+in `verify_audit_chain()`. Closes byte-position timing oracle.
+
+### A4 — Mid-chain blank hash detected as gap
+`api/core/services/audit_chain.py` — `verify_audit_chain()` now returns
+`valid=False` when an entry with `chain_hash=""` is encountered after the chain
+has advanced past GENESIS. A blanked or deleted mid-chain entry is no longer
+invisible to verification.
+
+### A5 — Write/verify ordering alignment
+`api/core/services/audit_chain.py` — `assign_chain_hash()` changed from
+`order_by("-created_at").first()` to `order_by("created_at", "id").last()`,
+matching the ordering in `verify_audit_chain()`. Eliminates false tamper alarms
+on microsecond-collision entries.
+
+### B4 — Sidecar auth fail-closed + timingSafeEqual
+`services/chain/src/index.ts` — When `SIDECAR_AUTH_TOKEN` is unset in
+production (`NODE_ENV=production`), all non-health requests return 401.
+Token comparison replaced with `crypto.timingSafeEqual`. Dev mode unchanged
+(warns, skips auth).
+
+### Tests
+411 total Django tests (8 new), 0 regressions. TypeScript typecheck clean.
+
+### Remaining findings (queued for later passes)
+#2 Deploy.s.sol Anvil fallback key, #3/#8 Merkle malleability, #5 date_of_death
+validation, #6 self-approval RecoveryCaseApproveView, #7 AuditAnchor.sol
+zero-address guard, #9/#10/#11 audit chain append-only via ORM, #12 anchor
+partial failure, #13 ClosureLettersView missing AuditLog — all queued.
+B3 (death gate legal evidence) awaiting French counsel.

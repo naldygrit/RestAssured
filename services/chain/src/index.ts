@@ -34,18 +34,37 @@ const GATEWAY = (process.env.ARWEAVE_GATEWAY_URL ?? "https://arweave.net").repla
 app.use(express.json({ limit: "50mb" }));
 
 // Shared-secret auth. Django sends X-Internal-Auth: $CHAIN_SIDECAR_AUTH_TOKEN.
-// If SIDECAR_AUTH_TOKEN is unset, auth is skipped entirely (dev / mock mode).
+// Missing token in production = fail-closed (all non-health requests rejected).
+// Missing token in dev = warn + skip auth.
 const SIDECAR_AUTH_TOKEN = process.env.SIDECAR_AUTH_TOKEN ?? "";
+const IS_PROD = process.env.NODE_ENV === "production";
+
 if (SIDECAR_AUTH_TOKEN) {
   console.log("[chain-sidecar] Auth enforced via X-Internal-Auth header");
+} else if (IS_PROD) {
+  console.error(
+    "[chain-sidecar] SIDECAR_AUTH_TOKEN not set in production — " +
+    "all non-health requests will be rejected",
+  );
 } else {
   console.warn("[chain-sidecar] SIDECAR_AUTH_TOKEN not set — auth skipped (dev mode)");
 }
+
 app.use((req: Request, res: Response, next: NextFunction) => {
   // GET /health is exempt — used by orchestration health checks.
   if (req.path === "/health" && req.method === "GET") return next();
-  if (!SIDECAR_AUTH_TOKEN) return next();
-  if (req.headers["x-internal-auth"] !== SIDECAR_AUTH_TOKEN) {
+  if (!SIDECAR_AUTH_TOKEN) {
+    if (IS_PROD) {
+      res.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    return next(); // dev: skip auth
+  }
+  const provided = String(req.headers["x-internal-auth"] ?? "");
+  // Constant-time compare — prevents timing oracle on the token.
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(SIDECAR_AUTH_TOKEN, "utf8");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     res.status(401).json({ error: "unauthorized" });
     return;
   }

@@ -887,6 +887,36 @@ class ShareEscrow(models.Model):
 # ---------------------------------------------------------------------------
 
 
+class AuditLogQuerySet(models.QuerySet):
+    """
+    Queryset guard for AuditLog's append-only invariant.
+
+    QuerySet.update() and .delete() bypass the instance-level save()/delete()
+    overrides. This queryset restricts update() to fields that are legitimately
+    set post-creation (anchor FK by the anchoring service; chain_hash by the
+    backfill command). All other field mutations raise ValueError.
+    """
+
+    # Fields permitted in .update() calls. anchor/anchor_id is set post-save
+    # by anchor.py's _link_entries(). chain_hash is set by backfill_audit_chain.
+    # No other fields may be mutated after creation.
+    _ALLOWED_UPDATE_FIELDS = frozenset({"anchor", "anchor_id", "chain_hash"})
+
+    def update(self, **kwargs):
+        disallowed = set(kwargs) - self._ALLOWED_UPDATE_FIELDS
+        if disallowed:
+            raise ValueError(
+                f"AuditLog entries are append-only. "
+                f"Cannot update fields: {disallowed}"
+            )
+        return super().update(**kwargs)
+
+    def delete(self):
+        raise ValueError(
+            "AuditLog entries are append-only and cannot be deleted."
+        )
+
+
 class AuditLog(models.Model):
     """
     Append-only event log for every vault action.
@@ -992,6 +1022,8 @@ class AuditLog(models.Model):
     # object instantiation, making it available when assign_chain_hash() reads
     # it in save() before the SQL INSERT fires.
     created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    objects = AuditLogQuerySet.as_manager()
 
     def save(self, *args, **kwargs) -> None:  # type: ignore[override]
         # UUID PKs are assigned before save(), so self.pk is always truthy for new

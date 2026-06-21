@@ -24,6 +24,7 @@ import hmac
 import json
 import logging
 import os
+import sys
 from datetime import datetime
 
 from django.conf import settings
@@ -32,6 +33,10 @@ from django.db import transaction
 logger = logging.getLogger(__name__)
 
 GENESIS_HASH = "0" * 64
+
+# True when running under Django's test runner or pytest — allows the dev
+# fallback key so the test suite works without env setup.
+_in_test: bool = "test" in sys.argv or "pytest" in sys.modules
 
 
 # ---------------------------------------------------------------------------
@@ -42,17 +47,30 @@ GENESIS_HASH = "0" * 64
 def _hmac_key() -> bytes:
     """
     Returns the HMAC key as bytes.
-    Falls back to a dev key if AUDIT_CHAIN_HMAC_KEY is not set.
-    Logs a warning in that case. Never raises.
+
+    Production (not _in_test): raises ImproperlyConfigured when
+    AUDIT_CHAIN_HMAC_KEY is unset — fail-closed, never silently uses a
+    publicly-known key.
+
+    Dev/test (_in_test=True): falls back to a dev constant and logs a warning.
     """
     key = os.environ.get("AUDIT_CHAIN_HMAC_KEY") or getattr(
         settings, "AUDIT_CHAIN_HMAC_KEY", None
     )
     if not key:
-        logger.warning(
-            "AUDIT_CHAIN_HMAC_KEY not set — using dev fallback. Never use in production."
-        )
-        key = "restassured-dev-hmac-key-not-for-production"
+        if _in_test:
+            logger.warning(
+                "AUDIT_CHAIN_HMAC_KEY not set — using dev "
+                "fallback. Never use in production."
+            )
+            key = "restassured-dev-hmac-key-not-for-production"
+        else:
+            from django.core.exceptions import ImproperlyConfigured
+            raise ImproperlyConfigured(
+                "AUDIT_CHAIN_HMAC_KEY must be set in production. "
+                'Generate with: python -c "import secrets; '
+                'print(secrets.token_hex(32))"'
+            )
     return key.encode("utf-8")
 
 
@@ -167,8 +185,8 @@ def assign_chain_hash(audit_log_entry) -> None:
                 chain_hash__gt="",  # non-empty only
             )
             .select_for_update()
-            .order_by("-created_at")
-            .first()
+            .order_by("created_at", "id")  # same ordering as verify — stable on microsecond collisions
+            .last()
         )
         if prev_entry and prev_entry.chain_hash:
             prev_hash = prev_entry.chain_hash
@@ -212,11 +230,22 @@ def verify_audit_chain(vault) -> dict:
 
         for entry in entries:
             if not entry.chain_hash:
+                if prev_hash != GENESIS_HASH:
+                    # Empty chain_hash after a non-genesis prev — mid-chain gap.
+                    # A deleted or blanked entry is invisible without this check.
+                    return {
+                        "valid": False,
+                        "entries_checked": checked,
+                        "entries_skipped": skipped,
+                        "first_invalid_id": str(entry.id),
+                        "error": "chain_hash absent on mid-chain entry — "
+                                 "possible deletion or incomplete backfill",
+                    }
                 skipped += 1
                 continue
 
             expected = compute_chain_hash(prev_hash, entry)
-            if entry.chain_hash != expected:
+            if not hmac.compare_digest(entry.chain_hash, expected):  # constant-time compare (HMAC oracle defence)
                 return {
                     "valid": False,
                     "entries_checked": checked,

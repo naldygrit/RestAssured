@@ -4917,6 +4917,7 @@ class JurisdictionRoutingTest(TestCase):
 
 from core.services.audit_chain import (
     GENESIS_HASH,
+    _hmac_key,
     assign_chain_hash,
     backfill_chain_hashes,
     canonical_entry_string,
@@ -5246,6 +5247,123 @@ class AuditChainTest(TestCase):
         call_command("backfill_audit_chain", "--verify-after", stdout=out)
         output = out.getvalue()
         self.assertIn("updated", output)
+
+    # --- A1: _hmac_key fail-closed in production ---
+
+    def test_28_hmac_key_raises_in_non_test_env(self):
+        """_hmac_key() raises ImproperlyConfigured when AUDIT_CHAIN_HMAC_KEY unset outside tests."""
+        from django.core.exceptions import ImproperlyConfigured
+        import core.services.audit_chain as audit_chain_mod
+        env_without_key = {k: v for k, v in os.environ.items() if k != "AUDIT_CHAIN_HMAC_KEY"}
+        with patch.object(audit_chain_mod, "_in_test", False):
+            with patch.dict(os.environ, env_without_key, clear=True):
+                with self.settings(AUDIT_CHAIN_HMAC_KEY=None):
+                    with self.assertRaises(ImproperlyConfigured) as ctx:
+                        _hmac_key()
+        self.assertIn("AUDIT_CHAIN_HMAC_KEY", str(ctx.exception))
+
+    # --- A4: mid-chain blank hash detected as gap ---
+
+    def test_29_verify_detects_mid_chain_blank_hash(self):
+        """verify_audit_chain returns invalid when a mid-chain entry has empty chain_hash."""
+        vault, _ = self._make_vault()
+        e1 = self._make_audit_log(vault)
+        e2 = self._make_audit_log(vault)
+        e3 = self._make_audit_log(vault)
+        # Blank the middle entry's chain_hash — simulates deletion/tampering
+        AuditLog.objects.filter(id=e2.id).update(chain_hash="")
+        result = verify_audit_chain(vault)
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["first_invalid_id"], str(e2.id))
+        self.assertIn("mid-chain", result["error"])
+
+    # --- A5: write/verify ordering stable on same-microsecond entries ---
+
+    def test_30_verify_stable_with_same_microsecond_entries(self):
+        """verify_audit_chain returns valid when two entries share an identical timestamp.
+
+        Both assign_chain_hash() (write) and verify_audit_chain() now use
+        order_by('created_at', 'id'), so a UUID tiebreak gives consistent ordering
+        even when created_at is the same for multiple entries.
+
+        We use explicit UUIDs to guarantee small_id < big_id, making the
+        (created_at, id) ordering deterministic and identical in write + verify.
+        """
+        import datetime
+        vault, _ = self._make_vault()
+        fixed_ts = datetime.datetime(2026, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc)
+        small_id = uuid.UUID("00000000-0000-0000-0000-000000000001")
+        big_id   = uuid.UUID("ffffffff-ffff-ffff-ffff-ffffffffffff")
+        # e1 gets the smaller UUID — must appear first in (created_at, id) ordering.
+        e1 = AuditLog(id=small_id, vault=vault, action=AuditLog.Action.VAULT_CREATED, metadata={})
+        e1.created_at = fixed_ts
+        e1.save()
+        e2 = AuditLog(id=big_id, vault=vault, action=AuditLog.Action.DOCUMENT_UPLOADED, metadata={})
+        e2.created_at = fixed_ts
+        e2.save()
+        self.assertEqual(e1.created_at, e2.created_at)
+        result = verify_audit_chain(vault)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["entries_checked"], 2)
+
+
+class AuditLogAppendOnlyTest(TestCase):
+    """Tests for AuditLogQuerySet append-only guards (A2)."""
+
+    def _make_vault(self):
+        user = User.objects.create_user(username=f"u{uuid.uuid4().hex[:8]}", password="x")
+        return Vault.objects.create(
+            owner=user,
+            vault_type=Vault.VaultType.SOLO,
+            trigger_state=Vault.TriggerState.LIVE,
+        )
+
+    def _make_entry(self, vault):
+        return AuditLog.objects.create(
+            vault=vault,
+            action=AuditLog.Action.VAULT_CREATED,
+            metadata={},
+        )
+
+    def test_01_qs_update_disallowed_field_raises(self):
+        """QuerySet.update() on a non-whitelisted field raises ValueError."""
+        vault = self._make_vault()
+        self._make_entry(vault)
+        with self.assertRaises(ValueError) as ctx:
+            AuditLog.objects.filter(vault=vault).update(metadata={"tampered": True})
+        self.assertIn("append-only", str(ctx.exception))
+
+    def test_02_qs_update_anchor_field_succeeds(self):
+        """QuerySet.update(anchor=None) is permitted (anchor FK is a whitelisted field)."""
+        vault = self._make_vault()
+        entry = self._make_entry(vault)
+        # Setting anchor to None is a no-op but exercises the allowed path
+        AuditLog.objects.filter(id=entry.id).update(anchor=None)
+        entry.refresh_from_db()
+        self.assertIsNone(entry.anchor)
+
+    def test_03_qs_update_chain_hash_field_succeeds(self):
+        """QuerySet.update(chain_hash=...) is permitted (backfill path)."""
+        vault = self._make_vault()
+        entry = self._make_entry(vault)
+        AuditLog.objects.filter(id=entry.id).update(chain_hash="b" * 64)
+        entry.refresh_from_db()
+        self.assertEqual(entry.chain_hash, "b" * 64)
+
+    def test_04_qs_delete_raises(self):
+        """QuerySet.delete() raises ValueError — append-only."""
+        vault = self._make_vault()
+        self._make_entry(vault)
+        with self.assertRaises(ValueError) as ctx:
+            AuditLog.objects.filter(vault=vault).delete()
+        self.assertIn("append-only", str(ctx.exception))
+
+    def test_05_instance_delete_raises(self):
+        """Instance-level .delete() still raises ValueError (regression guard)."""
+        vault = self._make_vault()
+        entry = self._make_entry(vault)
+        with self.assertRaises(ValueError):
+            entry.delete()
 
 
 class SolanaEventTest(TestCase):
