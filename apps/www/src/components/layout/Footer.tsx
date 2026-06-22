@@ -1,8 +1,9 @@
 import { getTranslations } from "next-intl/server";
 
-const PRODUCT_HREFS = [
-  { href: "/coffres",  key: "coffres"  },
-  { href: "/familles", key: "familles" },
+const PARTICULIERS_HREFS = [
+  { href: "/coffres#solo",           key: "solo"   },
+  { href: "/coffres#a-deux",         key: "adeux"  },
+  { href: "/coffres#proche-protege", key: "proche" },
 ] as const;
 
 const PRO_HREFS = [
@@ -51,16 +52,19 @@ export async function Footer() {
               <br />
               {t("incubator")}
             </p>
+            <a href="/decouvrir" className="mt-4 inline-block text-sm font-medium transition-colors hover:text-ra-ivory" style={{ color: "#c4a050" }}>
+              {t("decouvrir")} →
+            </a>
           </div>
 
-          {/* Product links */}
+          {/* Particuliers links */}
           <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-widest"
               style={{ color: "rgba(232,217,176,0.3)" }}>
-              {t("discoverLabel")}
+              {t("particuliersLabel")}
             </p>
             <ul className="space-y-2 text-sm" style={{ color: "rgba(232,217,176,0.5)" }}>
-              {PRODUCT_HREFS.map(({ href, key }) => (
+              {PARTICULIERS_HREFS.map(({ href, key }) => (
                 <li key={href}>
                   <a href={href} className="transition-colors hover:text-ra-ivory">
                     {t(key)}

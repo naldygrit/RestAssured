@@ -9,10 +9,10 @@ export const metadata: Metadata = {
 type Situation = { tag: string; headline: string; body: string; cta: string };
 type FaqItem = { q: string; a: string };
 
-export default async function FamillesPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function DecouvrirPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("familles");
+  const t = await getTranslations("decouvrir");
 
   const situations = t.raw("situations") as Situation[];
   const faq = t.raw("faq") as FaqItem[];

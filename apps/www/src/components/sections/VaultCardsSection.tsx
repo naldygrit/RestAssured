@@ -4,6 +4,10 @@ import { useTranslations } from "next-intl";
 import { CheckIcon } from "@phosphor-icons/react";
 import { VaultCardsMobile } from "./VaultCardsMobile";
 
+// Slug for in-page anchors (e.g. footer → /coffres#solo). Strips accents: "À deux" → "a-deux".
+const slugify = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 interface coffre {
   tier: string;
   name: string;
@@ -39,7 +43,8 @@ export function VaultCardsSection({ vaults, cols = 4, teaser = false }: { vaults
         {vaults.map(({ tier, name, cta, tagline, pricePrefix, price, priceSub, plenitudePrice, features, extra, addOns, hideName, desc, urgent, isMjpm }, i) => (
           <motion.div
             key={name}
-            className="p-px rounded-xl"
+            id={slugify(name)}
+            className="p-px rounded-xl scroll-mt-24"
             style={{
               background: isMjpm
                 ? "linear-gradient(135deg, rgba(196,160,80,0.25) 0%, rgba(196,160,80,0.06) 60%, transparent 100%)"

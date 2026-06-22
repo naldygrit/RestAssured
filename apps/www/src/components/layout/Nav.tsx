@@ -9,7 +9,7 @@ import { LocaleSwitcher } from "./LocaleSwitcher";
 
 const NAV_LINKS = [
   { href: "/coffres",          labelFr: "Coffres",   labelEn: "Vaults"    },
-  { href: "/familles",         labelFr: "Succession", labelEn: "Succession" },
+  { href: "/decouvrir",        labelFr: "Découvrir", labelEn: "Découvrir" },
   { href: "/notaires",         labelFr: "Notaires",  labelEn: "Notaires"  },
   { href: "/partenaires/mjpm", labelFr: "MJPM",      labelEn: "MJPM"      },
   { href: "/equipe",           labelFr: "À propos",  labelEn: "About"     },

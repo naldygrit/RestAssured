@@ -116,13 +116,15 @@
     "address": "SAS RestAssured · Paris, France",
     "incubator": "Incubé par Paris&Co · Cohorte 2026",
     "companyLabel": "Entreprise",
-    "discoverLabel": "Découvrir",
+    "particuliersLabel": "Particuliers",
     "proLabel": "Professionnels",
     "legalLabel": "Légal",
     "disclaimer": "RestAssured ne fournit pas de conseil juridique. La transmission légale est effectuée par votre notaire.",
     "copyright": "© 2026 SAS RestAssured. Tous droits réservés.",
-    "coffres": "Coffres",
-    "familles": "Succession",
+    "decouvrir": "Découvrir RestAssured",
+    "solo": "Solo",
+    "adeux": "À deux",
+    "proche": "Proche protégé",
     "notaires": "Notaires",
     "mjpm": "MJPM",
     "equipe": "À propos",
@@ -156,7 +158,7 @@
     "ctaAccent": "15 minutes. Une fois.",
     "ctaButton": "Préparer ma transmission"
   },
-  "familles": {
+  "decouvrir": {
     "eyebrow": "Votre succession",
     "heading": "Quelle que soit votre situation, votre succession mérite une réponse claire.",
     "sub": "Solo, en couple, recomposé, indépendant. RestAssured s'adapte à votre situation réelle, pas à un cas théorique. Votre notaire partenaire est inclus dès le premier jour.",
