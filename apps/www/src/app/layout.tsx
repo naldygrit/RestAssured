@@ -44,6 +44,10 @@ export const metadata: Metadata = {
     locale: "fr_FR",
     type: "website",
   },
+  // Opt out of browser auto-translation (Google Translate / Chrome). We own the
+  // FR/EN i18n via our own switcher; letting the extension rewrite the DOM
+  // injects <font> tags before React hydrates and breaks hydration.
+  other: { google: "notranslate" },
 };
 
 export default async function RootLayout({
