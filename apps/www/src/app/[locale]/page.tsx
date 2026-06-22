@@ -4,7 +4,6 @@ import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { HeroHeadline }      from "@/components/sections/HeroHeadline";
 import { HeroVaultCard }     from "@/components/sections/HeroVaultCard";
-import { heroVaultData }    from "@/components/sections/heroVaultData";
 import { HowItWorksCards }   from "@/components/sections/HowItWorksCards";
 import { TimelineSection }   from "@/components/sections/TimelineSection";
 import { VaultCardsSection } from "@/components/sections/VaultCardsSection";
@@ -85,7 +84,7 @@ export default async function HomePage({
               </FadeUp>
             </div>
             <div className="hidden lg:flex lg:items-center lg:justify-center">
-              <HeroVaultCard {...heroVaultData(locale)} />
+              <HeroVaultCard />
             </div>
           </div>
         </div>

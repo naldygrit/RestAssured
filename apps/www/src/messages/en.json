@@ -2,7 +2,22 @@
   "hero": {
     "line1": "Prepare your",
     "name": "estate transfer.",
-    "line3": "Serenely."
+    "line3": "Serenely.",
+    "cardStatus": "SOLO VAULT",
+    "cardOwner": "Marie-Claire Fontaine",
+    "cardActive": "Active",
+    "shardsLabel": "CRYPTOGRAPHIC SHARDS",
+    "shards": [
+      "Shard A: Your device",
+      "Shard B: RestAssured server",
+      "Shard C: Maître Leroux, Notary"
+    ],
+    "docs": [
+      { "name": "Holographic will", "date": "12 March 2024" },
+      { "name": "Property deed, Bordeaux", "date": "03 Jan 2023" },
+      { "name": "AXA life insurance", "date": "18 Nov 2023" },
+      { "name": "Future protection mandate", "date": "07 Feb 2024" }
+    ]
   },
   "nav": {
     "coffres": "Vaults",

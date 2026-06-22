@@ -1,26 +1,22 @@
 "use client";
 
 import { motion } from "motion/react";
+import { useTranslations } from "next-intl";
 
 type Doc = { name: string; date: string };
-
-type Props = {
-  status: string;
-  owner: string;
-  active: string;
-  docs: readonly Doc[];
-  shardsLabel: string;
-  shards: readonly string[];
-};
 
 const GOLD = "#c4a050";        // accent dots / fills
 const GOLD_DEEP = "#8a6a1c";   // gold text, readable on the ivory card
 const FOREST = "#0f1a0a";
 
 // The vault — an ivory card on the dark hero. A state snapshot (no process strip;
-// the flow lives in the dedicated How-It-Works section). Radius follows the page
-// card system: 12px card, 8px nested rows.
-export function HeroVaultCard({ status, owner, active, docs, shardsLabel, shards }: Props) {
+// the flow lives in the dedicated How-It-Works section). Copy comes from the
+// `hero` message namespace. Radius follows the page card system: 12px card, 8px rows.
+export function HeroVaultCard() {
+  const t = useTranslations("hero");
+  const docs = t.raw("docs") as Doc[];
+  const shards = t.raw("shards") as string[];
+
   return (
     <motion.div
       initial={{ opacity: 0, x: 20 }}
@@ -36,13 +32,13 @@ export function HeroVaultCard({ status, owner, active, docs, shardsLabel, shards
             className="mb-0.5 text-[0.63rem] tracking-[0.08em]"
             style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(15,26,10,0.45)" }}
           >
-            {status}
+            {t("cardStatus")}
           </div>
           <div
             className="text-base font-semibold"
             style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: FOREST }}
           >
-            {owner}
+            {t("cardOwner")}
           </div>
         </div>
         <div className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5" style={{ background: "rgba(196,160,80,0.14)" }}>
@@ -51,7 +47,7 @@ export function HeroVaultCard({ status, owner, active, docs, shardsLabel, shards
             className="text-[0.62rem]"
             style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: GOLD_DEEP }}
           >
-            {active}
+            {t("cardActive")}
           </span>
         </div>
       </div>
@@ -87,7 +83,7 @@ export function HeroVaultCard({ status, owner, active, docs, shardsLabel, shards
           className="mb-3 text-[0.62rem] tracking-[0.06em]"
           style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: GOLD_DEEP }}
         >
-          {shardsLabel}
+          {t("shardsLabel")}
         </div>
         {shards.map((shard, i) => (
           <div key={i} className="flex items-center gap-2.5">

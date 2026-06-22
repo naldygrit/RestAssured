@@ -2,7 +2,22 @@
   "hero": {
     "line1": "Préparez votre",
     "name": "transmission.",
-    "line3": "Sereinement."
+    "line3": "Sereinement.",
+    "cardStatus": "COFFRE SOLO",
+    "cardOwner": "Marie-Claire Fontaine",
+    "cardActive": "Actif",
+    "shardsLabel": "FRAGMENTS CRYPTOGRAPHIQUES",
+    "shards": [
+      "Fragment A : Votre appareil",
+      "Fragment B : Serveur RestAssured",
+      "Fragment C : Maître Leroux, Notaire"
+    ],
+    "docs": [
+      { "name": "Testament olographe", "date": "12 mars 2024" },
+      { "name": "Acte de propriété, Bordeaux", "date": "03 jan. 2023" },
+      { "name": "Assurance-vie AXA", "date": "18 nov. 2023" },
+      { "name": "Mandat de protection future", "date": "07 fév. 2024" }
+    ]
   },
   "nav": {
     "coffres": "Coffres",
