@@ -23,7 +23,10 @@ export function TimelineSection() {
         >
           {t("heading")}
         </h2>
-        <p className="mt-1 text-sm" style={{ color: "rgba(232,217,176,0.4)" }}>
+        <p className="mt-2 max-w-xl text-sm leading-relaxed sm:text-base" style={{ color: "rgba(232,217,176,0.65)" }}>
+          {t("sub")}
+        </p>
+        <p className="mt-1 text-xs" style={{ color: "rgba(232,217,176,0.4)" }}>
           {t("hint")}
         </p>
         <div className="relative mt-8">

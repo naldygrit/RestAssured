@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "Solo, À deux, Proche protégé. Three vaults anchored in the French notarial system.",
 };
 
-type Vault = { tier: string; name: string; tagline?: string; pricePrefix?: string; price: string; priceSub?: string; extra: string; desc: string; urgent: boolean; isMjpm: boolean };
+type Vault = { tier: string; name: string; tagline?: string; pricePrefix?: string; price: string; priceSub?: string; plenitudePrice?: string; features?: readonly string[]; extra: string; desc: string; urgent: boolean; isMjpm: boolean };
 
 export default async function CoffresPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

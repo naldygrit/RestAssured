@@ -1,6 +1,7 @@
 "use client";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
+import { CheckIcon } from "@phosphor-icons/react";
 import { VaultCardsMobile } from "./VaultCardsMobile";
 
 interface coffre {
@@ -15,6 +16,8 @@ interface coffre {
   hideName?: boolean;
   cta?: string;
   desc: string;
+  plenitudePrice?: string;
+  features?: readonly string[];
   urgent: boolean;
   isMjpm?: boolean;
 }
@@ -33,7 +36,7 @@ export function VaultCardsSection({ vaults, cols = 4, teaser = false }: { vaults
         <VaultCardsMobile vaults={vaults} teaser={teaser} />
       </div>
       <div className={`hidden sm:mt-10 sm:grid gap-4 ${gridCols}`}>
-        {vaults.map(({ tier, name, cta, tagline, pricePrefix, price, priceSub, extra, addOns, hideName, desc, urgent, isMjpm }, i) => (
+        {vaults.map(({ tier, name, cta, tagline, pricePrefix, price, priceSub, plenitudePrice, features, extra, addOns, hideName, desc, urgent, isMjpm }, i) => (
           <motion.div
             key={name}
             className="p-px rounded-xl"
@@ -80,8 +83,21 @@ export function VaultCardsSection({ vaults, cols = 4, teaser = false }: { vaults
               </p>
               {priceSub && <p className="mt-0.5 text-xs text-ra-ivory/60">{priceSub}</p>}
               {!isMjpm && !priceSub && <p className="mt-0.5 text-xs text-ra-ivory/50">{t("lifeLabel")}</p>}
+              {plenitudePrice && <p className="mt-1 text-xs font-medium text-ra-amber/85">{plenitudePrice}</p>}
               <div className="my-3 h-px bg-ra-amber/20" />
-              <p className="mb-3 text-xs leading-relaxed text-ra-ivory/65 flex-1">{desc}</p>
+              <div className="flex-1">
+                <p className="mb-3 text-xs leading-relaxed text-ra-ivory/65">{desc}</p>
+                {features && (
+                  <ul className="space-y-1.5">
+                    {features.map((f) => (
+                      <li key={f} className="flex items-start gap-2 text-xs text-ra-ivory/70">
+                        <CheckIcon size={13} weight="bold" color="#c4a050" aria-hidden="true" className="mt-0.5 flex-shrink-0" />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
               {addOns
                 ? <div className="space-y-1">{addOns.map((line) => <p key={line} className="text-xs text-ra-ivory/50">{line}</p>)}</div>
                 : extra && <p className="text-xs text-ra-ivory/50">{extra}</p>

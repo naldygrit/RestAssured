@@ -81,14 +81,15 @@
   },
   "timeline": {
     "heading": "De la création à la transmission.",
+    "sub": "Une séquence claire, coordonnée par votre notaire. Vos proches n'ont rien à deviner.",
     "hint": "Cliquez sur chaque étape.",
     "steps": [
       { "label": "Coffre créé", "title": "Vous créez votre coffre-fort", "desc": "15 minutes, entièrement en ligne. Vous choisissez votre notaire partenaire dans notre annuaire, ou invitez le vôtre. Vos volontés sont structurées, vos bénéficiaires désignés." },
       { "label": "Notaire ancre", "title": "Votre notaire ancre la transmission", "desc": "Votre notaire enregistre vos volontés au FCDDV et conserve sa part de la clé dans l'étude. Sans lui, personne ne peut ouvrir votre coffre." },
       { "label": "Coffre vivant", "title": "Votre coffre-fort reste à jour", "desc": "La Maintenance du coffre maintient l'inventaire vivant. Vérification mensuelle en 30 secondes. Vos proches héritent de la réalité d'aujourd'hui, pas d'une photo d'il y a deux ans." },
       { "label": "Le moment venu", "title": "Le moment venu, votre notaire est notifié", "desc": "Automatiquement, sans démarche de vos proches. Votre notaire télécharge l'acte de décès et confirme le déclenchement. Seul acte humain requis." },
-      { "label": "Clé reconstituée", "title": "La clé est reconstituée", "desc": "RestAssured et votre notaire partenaire reconstituent ensemble l'accès au coffre. Vos documents se déchiffrent automatiquement." },
-      { "label": "Proches reçoivent", "title": "Vos proches reçoivent leur part", "desc": "Chaque bénéficiaire reçoit un lien sécurisé unique. Vérification d'identité, puis accès à son dossier uniquement. Votre notaire reçoit le 2705-SD pré-rempli. Si Concierge souscrit, les lettres de clôture sont envoyées automatiquement." }
+      { "label": "Clé reconstituée", "title": "La clé est reconstituée", "desc": "RestAssured et votre notaire partenaire reconstituent ensemble l'accès au coffre. Vos documents se déchiffrent automatiquement. Aucune donnée en clair ne circule sur le réseau." },
+      { "label": "Proches reçoivent", "title": "Vos proches reçoivent leur part", "desc": "Chaque bénéficiaire reçoit un lien sécurisé, vérifie son identité via FranceConnect, et accède à son dossier uniquement. Votre notaire établit l'acte de notoriété, reçoit le 2705-SD pré-rempli et signale les comptes inactifs (loi Eckert). Si vous avez souscrit au Concierge, les lettres de clôture partent automatiquement." }
     ]
   },
   "heartbeat": {
@@ -126,9 +127,9 @@
     "headingAccent": "votre situation.",
     "sub": "Chaque coffre est ancré dans le notariat français dès la création. Votre notaire conserve sa clé. La transmission s'exécute sans démarche supplémentaire.",
     "vaults": [
-      { "tier": "Pour vous seul(e)", "name": "Solo", "price": "€179", "extra": "+ Plénitude €100 · versé à votre notaire", "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "urgent": false, "isMjpm": false },
-      { "tier": "Co-titulaires", "name": "À deux", "tagline": "Votre patrimoine, transmis ensemble.", "price": "€299", "priceSub": "pour les deux · à vie", "extra": "+ Plénitude +€100 par coffre · versé à votre notaire", "desc": "Votre partenaire n'hérite pas automatiquement, quelle que soit la forme de votre union. Deux coffres distincts, enregistrés au FCDDV, liés par le même notaire.", "urgent": false, "isMjpm": false },
-      { "tier": "Pour votre proche", "name": "Proche protégé", "price": "€349", "priceSub": "tout compris · rendez-vous notaire inclus · à vie", "extra": "", "desc": "Votre notaire évalue avec vous la situation de votre proche et recommande le cadre juridique adapté — arrangement familial, habilitation, ou mandat de protection future.", "urgent": false, "isMjpm": false }
+      { "tier": "Pour vous seul(e)", "name": "Solo", "price": "€179", "plenitudePrice": "ou €279 avec Plénitude", "extra": "", "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "features": ["Chiffrement zéro accès", "Testament et documents légaux sécurisés", "Bénéficiaires multiples, dossiers séparés", "Accès héritiers vérifié au décès", "Notaire référent inclus"], "urgent": false, "isMjpm": false },
+      { "tier": "Co-titulaires", "name": "À deux", "tagline": "Votre patrimoine, transmis ensemble.", "price": "€299", "priceSub": "pour les deux · à vie", "plenitudePrice": "ou €399 avec Plénitude", "extra": "", "desc": "Votre partenaire n'hérite pas automatiquement, quelle que soit la forme de votre union. Deux coffres distincts, enregistrés au FCDDV, liés par le même notaire.", "features": ["Deux coffres distincts, un notaire commun", "Protection du conjoint survivant", "Accès croisé selon vos volontés", "Coordination notariale incluse", "Déclaration de succession pré-remplie"], "urgent": false, "isMjpm": false },
+      { "tier": "Pour votre proche", "name": "Proche protégé", "price": "€349", "priceSub": "tout compris · à vie", "plenitudePrice": "Plénitude inclus", "extra": "", "desc": "Votre notaire évalue avec vous la situation de votre proche et recommande le cadre juridique adapté — arrangement familial, habilitation, ou mandat de protection future.", "features": ["Cadre adapté : habilitation, mandat de protection, tutelle/curatelle", "Accès délégué selon votre autorité légale", "Rendez-vous notaire inclus (obligatoire)", "Historique complet des accès", "Dossier structuré selon votre mandat"], "urgent": false, "isMjpm": false }
     ],
     "plenitudeDesc": "Votre notaire vous reçoit en étude pour un bilan patrimonial : revue de votre testament et de vos clauses bénéficiaires, contrôle de vos pièces, et génération de votre clé de sécurité en présence. Vous repartez avec un classeur certifié — la preuve physique que votre transmission est en ordre. La totalité du supplément est reversée au notaire. RA ne perçoit rien.",
     "plenitudeNote": "supplément unique",
