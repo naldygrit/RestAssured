@@ -46,16 +46,20 @@
       { "k": "Statut", "v": "Actif", "status": true }
     ],
     "trustLabel": "Pourquoi nous faire confiance",
-    "trustTitle": "La sécurité juridique et cryptographique, sans compromis.",
-    "trustLead": "Votre coffre vous survit. C'est notre engagement, pas une promesse.",
+    "trustTitle": "Votre coffre vous survit.",
+    "trustLead": "C'est notre engagement, pas une promesse.",
     "trustQuote": "« La transmission d'un patrimoine ne devrait jamais dépendre d'un fichier introuvable, d'un mot de passe oublié, ou d'un notaire qui n'était pas au courant. »",
     "trustPillars": [
       { "title": "Ancré chez votre notaire", "body": "Chaque coffre est rattaché à une étude notariale française. Votre notaire conserve l'une des clés de sécurité — sans lui, personne ne peut ouvrir votre coffre.", "tag": "Officier public · droit français" },
-      { "title": "Chiffrement zéro accès", "body": "Votre clé est partagée en trois fragments : deux suffisent pour ouvrir, jamais un seul. Aucune copie lisible de votre clé n'existe sur nos serveurs.", "tag": "AES-GCM · Shamir 2-sur-3 · Argon2id" },
+      { "title": "Chiffrement zéro accès", "body": "Votre clé est partagée en trois fragments : deux suffisent pour ouvrir, jamais un seul. Aucune copie lisible de votre clé n'existe sur nos serveurs.", "tag": "WebCrypto AES-GCM · Shamir 2-sur-3 · Argon2id" },
       { "title": "Conforme au droit français", "body": "Hébergement en France, soumis au droit successoral français. Vos données ne quittent jamais l'Union européenne.", "tag": "RGPD · données en France" },
       { "title": "Incubé à Paris&Co", "body": "RestAssured est incubé par Paris&Co, l'agence d'innovation de la Ville de Paris. Notre modèle exclut toute commission sur la mise en relation notariale.", "tag": "Cohorte 2026" }
     ],
     "trustDisclaimer": "RestAssured ne perçoit aucune commission pour la mise en relation avec une étude notariale. L'option Plénitude reverse 100 % du supplément au notaire choisi.",
+    "trustBadges": [
+      { "label": "Paris&Co", "sub": "Cohorte 2026" },
+      { "label": "RestAssured SAS", "sub": "SIREN 102 783 156" }
+    ],
     "pricingEyebrow": "Tarifs",
     "pricingTitle": "Achat unique. Transmission incluse à vie.",
     "pricingSub": "À deux ou Proche protégé ?",
@@ -113,6 +117,7 @@
     "incubator": "Incubé par Paris&Co · Cohorte 2026",
     "companyLabel": "Entreprise",
     "productLabel": "Produits",
+    "proLabel": "Professionnels",
     "legalLabel": "Légal",
     "disclaimer": "RestAssured ne fournit pas de conseil juridique. La transmission légale est effectuée par votre notaire.",
     "copyright": "© 2026 SAS RestAssured. Tous droits réservés.",

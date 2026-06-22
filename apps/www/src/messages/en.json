@@ -46,16 +46,20 @@
       { "k": "Status", "v": "Active", "status": true }
     ],
     "trustLabel": "Why trust us",
-    "trustTitle": "Legal and cryptographic security, without compromise.",
-    "trustLead": "Your vault outlives you. This is our commitment, not a promise.",
+    "trustTitle": "Your vault outlives you.",
+    "trustLead": "This is our commitment, not a promise.",
     "trustQuote": "« An estate transfer should never hinge on an unfindable file, a forgotten password, or a notaire who wasn't informed. »",
     "trustPillars": [
       { "title": "Anchored with your notaire", "body": "Every vault is attached to a French notarial office. Your notaire keeps one of the security keys — without them, no one can open your vault.", "tag": "Public officer · French law" },
-      { "title": "Zero-access encryption", "body": "Your key is split into three shards: any two open it, never one alone. No readable copy of your key exists on our servers.", "tag": "AES-GCM · Shamir 2-of-3 · Argon2id" },
+      { "title": "Zero-access encryption", "body": "Your key is split into three shards: any two open it, never one alone. No readable copy of your key exists on our servers.", "tag": "WebCrypto AES-GCM · Shamir 2-of-3 · Argon2id" },
       { "title": "Compliant with French law", "body": "Hosted in France, subject to French succession law. Your data never leaves the European Union.", "tag": "GDPR · data in France" },
       { "title": "Incubated at Paris&Co", "body": "RestAssured is incubated by Paris&Co, the City of Paris innovation agency. Our model excludes any commission on notarial introductions.", "tag": "2026 cohort" }
     ],
     "trustDisclaimer": "RestAssured receives no commission for introducing clients to a notarial office. The Plénitude option passes 100% of the supplement to the chosen notaire.",
+    "trustBadges": [
+      { "label": "Paris&Co", "sub": "2026 cohort" },
+      { "label": "RestAssured SAS", "sub": "SIREN 102 783 156" }
+    ],
     "pricingEyebrow": "Pricing",
     "pricingTitle": "One-time purchase. Transfer included for life.",
     "pricingSub": "À deux or Proche protégé?",
@@ -113,6 +117,7 @@
     "incubator": "Incubated by Paris&Co · Cohort 2026",
     "companyLabel": "Company",
     "productLabel": "Products",
+    "proLabel": "Professionals",
     "legalLabel": "Legal",
     "disclaimer": "RestAssured does not provide legal advice. Legal transfer is carried out by your notaire.",
     "copyright": "© 2026 SAS RestAssured. All rights reserved.",

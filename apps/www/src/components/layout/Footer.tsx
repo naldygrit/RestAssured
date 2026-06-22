@@ -1,14 +1,17 @@
 import { getTranslations } from "next-intl/server";
 
 const PRODUCT_HREFS = [
-  { href: "/coffres",          key: "coffres"  },
+  { href: "/coffres",  key: "coffres"  },
+  { href: "/familles", key: "familles" },
+] as const;
+
+const PRO_HREFS = [
   { href: "/notaires",         key: "notaires" },
   { href: "/partenaires/mjpm", key: "mjpm"     },
 ] as const;
 
 const COMPANY_HREFS = [
-  { href: "/familles", key: "familles" },
-  { href: "/equipe",   key: "equipe"   },
+  { href: "/equipe", key: "equipe" },
 ] as const;
 
 const LEGAL_HREFS = [
@@ -30,10 +33,10 @@ export async function Footer() {
     <footer className="bg-ra-forest" style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}>
       <div className="px-6 py-14 sm:px-10 lg:px-16">
 
-        <div className="grid grid-cols-2 gap-x-10 gap-y-10 md:grid-cols-[2fr_1fr_1fr] lg:grid-cols-[2fr_1fr_1fr_1fr]">
+        <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-3 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]">
 
           {/* Brand column */}
-          <div>
+          <div className="col-span-2 md:col-span-3 lg:col-span-1">
             <p
               className="text-base font-semibold"
               style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "#e8d9b0", letterSpacing: "0.04em" }}
@@ -58,6 +61,23 @@ export async function Footer() {
             </p>
             <ul className="space-y-2 text-sm" style={{ color: "rgba(232,217,176,0.5)" }}>
               {PRODUCT_HREFS.map(({ href, key }) => (
+                <li key={href}>
+                  <a href={href} className="transition-colors hover:text-ra-ivory">
+                    {t(key)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Professionnels links */}
+          <div>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-widest"
+              style={{ color: "rgba(232,217,176,0.3)" }}>
+              {t("proLabel")}
+            </p>
+            <ul className="space-y-2 text-sm" style={{ color: "rgba(232,217,176,0.5)" }}>
+              {PRO_HREFS.map(({ href, key }) => (
                 <li key={href}>
                   <a href={href} className="transition-colors hover:text-ra-ivory">
                     {t(key)}
