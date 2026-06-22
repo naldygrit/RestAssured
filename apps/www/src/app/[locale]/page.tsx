@@ -22,7 +22,7 @@ type Vault = {
   pricePrefix?: string; price: string; priceSub?: string; extra: string;
   addOns?: readonly string[]; desc: string; urgent: false; isMjpm?: boolean;
 };
-type SecurityPoint = { title: string; sub: string };
+type TrustPillar = { title: string; body: string; tag: string };
 type FaqItem = { q: string; a: string };
 
 export default async function HomePage({
@@ -38,7 +38,7 @@ export default async function HomePage({
 
   const how:            readonly Step[]          = t.raw("how") as Step[];
   const vaultsRaw:      Vault[]                  = t.raw("vaults") as Vault[];
-  const securityPoints: readonly SecurityPoint[] = t.raw("securityPoints") as SecurityPoint[];
+  const trustPillars:   readonly TrustPillar[]   = t.raw("trustPillars") as TrustPillar[];
   const faq:            readonly FaqItem[]       = t.raw("faq") as FaqItem[];
 
   // urgent is a non-content UI flag — always false in homepage pricing.
@@ -198,41 +198,56 @@ export default async function HomePage({
       {/* 5. Heartbeat */}
       <HeartbeatSection />
 
-      {/* 6. Security */}
+      {/* 6. Trust */}
       <section
         className="bg-ra-forest py-20 sm:py-28"
         style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-12 lg:grid-cols-2 lg:items-start">
-            <div>
-              <h2
-                className="text-section font-medium text-ra-ivory"
-                style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+          <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-ra-amber">
+            {t("trustLabel")}
+          </p>
+          <h2
+            className="max-w-2xl text-section font-medium text-ra-ivory"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+          >
+            {t("trustTitle")}
+          </h2>
+          <p
+            className="mt-3 max-w-2xl text-lg font-medium"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: "rgba(232,217,176,0.7)" }}
+          >
+            {t("trustLead")}
+          </p>
+          <p
+            className="mt-4 max-w-2xl text-base italic leading-relaxed"
+            style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "rgba(232,217,176,0.6)" }}
+          >
+            {t("trustQuote")}
+          </p>
+
+          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {trustPillars.map(({ title, body, tag }) => (
+              <div
+                key={title}
+                className="flex flex-col rounded-sm p-5"
+                style={{ background: "#131f0d", border: "0.5px solid rgba(196,160,80,0.18)" }}
               >
-                {t("securityTitle")}
-              </h2>
-              <p
-                className="mt-2 text-lg font-medium"
-                style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: "rgba(232,217,176,0.7)" }}
-              >
-                {t("securitySub")}
-              </p>
-              <p className="mt-5 text-sm leading-relaxed text-ra-ivory/55 max-w-sm">
-                {t("securityBody")}
-              </p>
-            </div>
-            <div className="flex flex-col gap-3">
-              {securityPoints.map(({ title, sub }) => (
-                <div key={title} className="rounded-sm p-4 flex items-start gap-3" style={{ background: "#131f0d", border: "0.5px solid rgba(196,160,80,0.18)" }}>
-                  <div className="flex-1">
-                    <p className="text-sm font-semibold text-ra-ivory">{title}</p>
-                    <p className="mt-0.5 text-xs text-ra-ivory/55">{sub}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+                <p className="text-sm font-semibold text-ra-ivory">{title}</p>
+                <p className="mt-2 flex-1 text-xs leading-relaxed text-ra-ivory/55">{body}</p>
+                <p
+                  className="mt-4 text-[0.62rem] uppercase tracking-wider text-ra-amber/80"
+                  style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace" }}
+                >
+                  {tag}
+                </p>
+              </div>
+            ))}
           </div>
+
+          <p className="mt-8 max-w-3xl text-xs leading-relaxed text-ra-ivory/45">
+            {t("trustDisclaimer")}
+          </p>
         </div>
       </section>
 

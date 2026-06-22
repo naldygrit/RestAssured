@@ -45,14 +45,17 @@
       { "k": "Notaire", "v": "Confirmé", "status": true },
       { "k": "Statut", "v": "Actif", "status": true }
     ],
-    "securityTitle": "Votre coffre vous survit.",
-    "securitySub": "C'est notre engagement, pas une promesse.",
-    "securityBody": "Même nous ne pouvons pas lire votre testament. Trois fragments. Votre notaire en détient un. Deux suffisent pour reconstruire l'accès. Ni vous, ni RestAssured, ni votre notaire ne pouvons agir seuls.",
-    "securityPoints": [
-      { "title": "Chiffrement local.", "sub": "Chiffrement à trois clés · WebCrypto AES-GCM" },
-      { "title": "Clé notariale.", "sub": "FCDDV · Consulté à chaque succession" },
-      { "title": "Zéro accès.", "sub": "Arweave 200 ans · ancrage vérifiable" }
+    "trustLabel": "Pourquoi nous faire confiance",
+    "trustTitle": "La sécurité juridique et cryptographique, sans compromis.",
+    "trustLead": "Votre coffre vous survit. C'est notre engagement, pas une promesse.",
+    "trustQuote": "« La transmission d'un patrimoine ne devrait jamais dépendre d'un fichier introuvable, d'un mot de passe oublié, ou d'un notaire qui n'était pas au courant. »",
+    "trustPillars": [
+      { "title": "Ancré chez votre notaire", "body": "Chaque coffre est rattaché à une étude notariale française. Votre notaire conserve l'une des clés de sécurité — sans lui, personne ne peut ouvrir votre coffre.", "tag": "Officier public · droit français" },
+      { "title": "Chiffrement zéro accès", "body": "Votre clé est partagée en trois fragments : deux suffisent pour ouvrir, jamais un seul. Aucune copie lisible de votre clé n'existe sur nos serveurs.", "tag": "AES-GCM · Shamir 2-sur-3 · Argon2id" },
+      { "title": "Conforme au droit français", "body": "Hébergement en France, soumis au droit successoral français. Vos données ne quittent jamais l'Union européenne.", "tag": "RGPD · données en France" },
+      { "title": "Incubé à Paris&Co", "body": "RestAssured est incubé par Paris&Co, l'agence d'innovation de la Ville de Paris. Notre modèle exclut toute commission sur la mise en relation notariale.", "tag": "Cohorte 2026" }
     ],
+    "trustDisclaimer": "RestAssured ne perçoit aucune commission pour la mise en relation avec une étude notariale. L'option Plénitude reverse 100 % du supplément au notaire choisi.",
     "pricingEyebrow": "Tarifs",
     "pricingTitle": "Achat unique. Transmission incluse à vie.",
     "pricingSub": "À deux ou Proche protégé ?",
@@ -101,7 +104,8 @@
     "statusVerified": "Coffre vérifié",
     "msgPending": "Votre coffre-fort attend sa vérification mensuelle.",
     "msgVerifying": "Lecture biométrique...",
-    "msgVerified": "Inventaire à jour. Bénéficiaires joignables. À dans 30 jours. 28 secondes."
+    "msgVerified": "Inventaire à jour. Bénéficiaires joignables. À dans 30 jours. 28 secondes.",
+    "benefits": ["Inventaire toujours à jour", "Bénéficiaires joignables", "Notaire alerté si vous ne répondez plus"]
   },
   "footer": {
     "tagline": "Coffre-fort testamentaire ancré dans le notariat français. Vos volontés, cryptographiquement scellées.",

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { motion, useReducedMotion } from "motion/react";
-import { FingerprintIcon } from "@phosphor-icons/react";
+import { FingerprintIcon, CheckIcon } from "@phosphor-icons/react";
 
 export function HeartbeatSection() {
   const t = useTranslations("heartbeat");
@@ -101,6 +101,15 @@ export function HeartbeatSection() {
             </motion.p>
           </div>
         </div>
+
+        <ul className="mt-8 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-8 sm:gap-y-2">
+          {(t.raw("benefits") as string[]).map((b) => (
+            <li key={b} className="flex items-center gap-2 text-sm text-slate-600">
+              <CheckIcon size={14} weight="bold" color="#c4a050" aria-hidden="true" className="flex-shrink-0" />
+              {b}
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
