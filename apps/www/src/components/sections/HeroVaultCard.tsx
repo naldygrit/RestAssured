@@ -1,0 +1,138 @@
+"use client";
+
+import { motion } from "motion/react";
+import { FileTextIcon, KeyIcon, UsersIcon } from "@phosphor-icons/react";
+
+type Doc = { name: string; date: string };
+
+type Props = {
+  status: string;
+  owner: string;
+  active: string;
+  docs: readonly Doc[];
+  shardsLabel: string;
+  shards: readonly string[];
+  steps: readonly string[];
+};
+
+const GOLD = "#c4a050";
+const STEP_ICONS = [FileTextIcon, KeyIcon, UsersIcon];
+
+export function HeroVaultCard({ status, owner, active, docs, shardsLabel, shards, steps }: Props) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.8, delay: 0.35 }}
+    >
+      <div
+        className="rounded-sm p-7"
+        style={{ background: "#1a2410", border: "1px solid rgba(196,160,80,0.18)", boxShadow: "0 24px 48px rgba(0,0,0,0.35)" }}
+      >
+        {/* Header — status / owner + live badge */}
+        <div className="mb-6 flex items-center justify-between">
+          <div>
+            <div
+              className="mb-0.5 text-[0.63rem] tracking-[0.08em]"
+              style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(232,217,176,0.4)" }}
+            >
+              {status}
+            </div>
+            <div
+              className="text-base font-semibold text-ra-ivory"
+              style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+            >
+              {owner}
+            </div>
+          </div>
+          <div
+            className="flex items-center gap-1.5 rounded-sm px-2.5 py-1.5"
+            style={{ background: "rgba(196,160,80,0.1)" }}
+          >
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: GOLD }} />
+            <span
+              className="text-[0.62rem] text-ra-amber"
+              style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace" }}
+            >
+              {active}
+            </span>
+          </div>
+        </div>
+
+        {/* Document list */}
+        <div className="mb-6 space-y-2">
+          {docs.map((doc, i) => (
+            <div
+              key={i}
+              className="flex items-center justify-between rounded-sm px-3.5 py-2.5"
+              style={{ background: "#0f1a0a" }}
+            >
+              <div>
+                <div className="text-xs font-medium text-ra-ivory">{doc.name}</div>
+                <div
+                  className="mt-px text-[0.58rem]"
+                  style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(232,217,176,0.4)" }}
+                >
+                  {doc.date}
+                </div>
+              </div>
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ background: i === docs.length - 1 ? GOLD : "rgba(232,217,176,0.35)" }}
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Cryptographic shards */}
+        <div className="space-y-2.5 border-t pt-5" style={{ borderColor: "rgba(196,160,80,0.12)" }}>
+          <div
+            className="mb-3 text-[0.62rem] tracking-[0.06em]"
+            style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(196,160,80,0.6)" }}
+          >
+            {shardsLabel}
+          </div>
+          {shards.map((shard, i) => (
+            <div key={i} className="flex items-center gap-2.5">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ background: i === shards.length - 1 ? GOLD : "rgba(232,217,176,0.5)" }}
+              />
+              <span
+                className="text-[0.65rem]"
+                style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(232,217,176,0.7)" }}
+              >
+                {shard}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Process steps */}
+      <div className="mt-5 flex items-center">
+        {steps.map((step, i) => {
+          const Icon = STEP_ICONS[i];
+          return (
+            <div key={i} className="flex items-center">
+              <div className="flex flex-col items-center px-3 text-center">
+                <div
+                  className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-sm"
+                  style={{ background: "rgba(196,160,80,0.08)", border: "1px solid rgba(196,160,80,0.18)" }}
+                >
+                  {Icon ? <Icon size={14} weight="light" color={GOLD} aria-hidden="true" /> : null}
+                </div>
+                <span className="text-[0.65rem] leading-tight text-ra-ivory/55" style={{ maxWidth: "76px" }}>
+                  {step}
+                </span>
+              </div>
+              {i < steps.length - 1 && (
+                <span className="h-px w-6 shrink-0" style={{ background: "rgba(196,160,80,0.2)" }} />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </motion.div>
+  );
+}

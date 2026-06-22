@@ -15,10 +15,30 @@ export function TrustSection() {
 
   return (
     <section
-      className="bg-ra-forest py-20 sm:py-28"
+      className="relative overflow-hidden bg-ra-forest py-20 sm:py-28"
       style={{ borderTop: "0.5px solid rgba(196,160,80,0.2)" }}
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      {/* Decorative hex rings — relocated from the hero, faint section texture */}
+      <svg
+        viewBox="0 0 400 400" fill="none" aria-hidden="true"
+        className="pointer-events-none absolute -right-28 top-1/2 hidden h-[700px] w-[700px] -translate-y-1/2 lg:block"
+        style={{ opacity: 0.13 }}
+      >
+        <polygon className="ra-ring ra-ring-1" points="200.0,25.0 351.6,112.5 351.6,287.5 200.0,375.0 48.4,287.5 48.4,112.5"  stroke="rgba(196,160,80,1)" strokeWidth="1"   fill="none"/>
+        <polygon className="ra-ring ra-ring-2" points="200.0,60.0 321.2,130.0 321.2,270.0 200.0,340.0 78.8,270.0 78.8,130.0" stroke="rgba(196,160,80,1)" strokeWidth="1"   fill="none"/>
+        <polygon className="ra-ring ra-ring-3" points="200.0,95.0 290.9,147.5 290.9,252.5 200.0,305.0 109.1,252.5 109.1,147.5" stroke="rgba(196,160,80,1)" strokeWidth="1.2" fill="none"/>
+        <polygon className="ra-ring ra-ring-4" points="200.0,130.0 260.6,165.0 260.6,235.0 200.0,270.0 139.4,235.0 139.4,165.0" stroke="rgba(196,160,80,1)" strokeWidth="1.5" fill="none"/>
+        <circle cx="200" cy="200" r="28" stroke="rgba(196,160,80,0.8)" strokeWidth="1.5" fill="none"/>
+        <circle cx="200" cy="200" r="17" fill="rgba(196,160,80,0.1)" stroke="rgba(196,160,80,0.4)" strokeWidth="1"/>
+        <circle cx="200" cy="200" r="6"  fill="#c4a050"/>
+        <circle className="ra-dot ra-dot-1" cx="200.0" cy="25.0" r="4"/>
+        <circle className="ra-dot ra-dot-2" cx="351.6" cy="112.5" r="4"/>
+        <circle className="ra-dot ra-dot-3" cx="351.6" cy="287.5" r="4"/>
+        <circle className="ra-dot ra-dot-4" cx="200.0" cy="375.0" r="4"/>
+        <circle className="ra-dot ra-dot-5" cx="48.4" cy="287.5" r="4"/>
+        <circle className="ra-dot ra-dot-6" cx="48.4" cy="112.5" r="4"/>
+      </svg>
+      <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Header — title left, quote right */}
         <div className="mb-14 grid gap-10 lg:grid-cols-2 lg:items-end">
           <div>
