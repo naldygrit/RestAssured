@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { FadeUp } from "@/components/motion/FadeUp";
 import { VaultCardsSection } from "@/components/sections/VaultCardsSection";
+import { AddOnCards } from "@/components/sections/AddOnCards";
 
 export const metadata: Metadata = {
   title: "RestAssured — Vaults",
@@ -16,6 +17,14 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
   const t = await getTranslations("coffres");
 
   const vaults = (t.raw("vaults") as Vault[]).map((v) => ({ ...v, urgent: v.urgent ?? false }));
+  const protectionAddons = t.raw("protectionAddons") as {
+    key: "maintenance" | "concierge";
+    name: string;
+    price: string;
+    priceUnit: string;
+    tagline: string;
+    features: readonly string[];
+  }[];
 
   return (
     <>
@@ -46,42 +55,33 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <VaultCardsSection vaults={vaults} cols={3} />
 
-          <div className="mt-10 space-y-2">
-            <div className="flex items-start gap-4 rounded-sm border px-5 py-3"
-              style={{ borderColor: "rgba(196,160,80,0.2)", background: "#f9f6f0" }}>
-              <div className="flex-1 min-w-0">
-                <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
-                <p className="mt-0.5 text-xs text-slate-500">{t("plenitudeDesc")}</p>
-              </div>
-              <div className="flex-shrink-0 text-right">
-                <span className="text-sm font-bold text-ra-forest">+€100</span>
-                <p className="mt-0.5 text-xs text-slate-400">{t("plenitudeNote")}</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4 rounded-sm border px-5 py-3"
-              style={{ borderColor: "rgba(196,160,80,0.15)", background: "#fafaf9" }}>
-              <div className="flex-1 min-w-0">
-                <span className="text-sm font-semibold text-ra-forest">Maintenance du coffre</span>
-                <p className="mt-0.5 text-xs text-slate-500">{t("vigilDesc")}</p>
-              </div>
-              <div className="flex-shrink-0 text-right">
-                <span className="text-sm font-bold text-ra-forest">
-                  {t("vigilPrice")} <span className="text-xs font-normal text-slate-400">{t("vigilUnit")}</span>
-                </span>
-              </div>
-            </div>
-            <div className="flex items-start gap-4 rounded-sm border px-5 py-3"
-              style={{ borderColor: "rgba(196,160,80,0.1)", background: "#f9f6f0" }}>
-              <div className="flex-1 min-w-0">
-                <span className="text-sm font-semibold text-ra-forest">Concierge</span>
-                <p className="mt-0.5 text-xs text-slate-500">{t("conciergeDesc")}</p>
-              </div>
-              <div className="flex-shrink-0 text-right">
-                <span className="text-sm font-bold text-ra-forest">{t("conciergePrice")}</span>
-                <p className="mt-0.5 text-xs text-slate-400">{t("conciergeNote")}</p>
-              </div>
+          <div className="mt-8 flex items-start gap-3 rounded-sm border px-5 py-4"
+            style={{ borderColor: "rgba(196,160,80,0.25)", background: "#f9f6f0" }}>
+            <span className="mt-0.5 text-ra-amber" aria-hidden="true">✦</span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ra-forest">{t("keysLabel")}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{t("keysNote")}</p>
             </div>
           </div>
+
+          {/* Plénitude — notaire upgrade attached to the vault decision (RA earns nothing) */}
+          <div className="mt-10 flex items-start gap-4 rounded-sm border px-5 py-3"
+            style={{ borderColor: "rgba(196,160,80,0.2)", background: "#f9f6f0" }}>
+            <div className="flex-1 min-w-0">
+              <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
+              <p className="mt-0.5 text-xs text-slate-500">{t("plenitudeDesc")}</p>
+            </div>
+            <div className="flex-shrink-0 text-right">
+              <span className="text-sm font-bold text-ra-forest">+€100</span>
+              <p className="mt-0.5 text-xs text-slate-400">{t("plenitudeNote")}</p>
+            </div>
+          </div>
+
+          <AddOnCards
+            addons={protectionAddons}
+            title={t("addonsTitle")}
+            heartbeatLabel={t("heartbeatLabel")}
+          />
         </div>
       </section>
 
