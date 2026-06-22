@@ -1,8 +1,8 @@
 {
   "hero": {
-    "line1": "Transmettez à",
-    "name": "Loulou.",
-    "line3": "Il est temps."
+    "line1": "Préparez votre transmission.",
+    "name": "Sereinement.",
+    "line3": ""
   },
   "nav": {
     "coffres": "Coffres",
@@ -23,10 +23,10 @@
   },
   "home": {
     "eyebrow": "Coffre-fort numérique · Transmission à vie",
-    "heroSub": "Votre notaire le garantit. À vie.",
+    "heroSub": "Un coffre numérique chiffré, ancré chez votre notaire, qui protège vos documents essentiels et les transmet à vos proches au bon moment. Sans paperasse perdue, sans délai inutile.",
     "cta1": "Préparer ma transmission",
     "cta2": "Voir les coffres →",
-    "badge": "Acte notarié · FCDDV · Chiffrement zéro accès · Paris & Co 2026 · 15 minutes",
+    "badge": "Notaire référent inclus · Chiffrement zéro accès · Données hébergées en France · Sans frais cachés",
     "howTitle": "Trois étapes. Une fois.",
     "how": [
       { "n": "01", "title": "Créez votre coffre-fort", "body": "15 minutes, entièrement en ligne. Nous vous guidons pas à pas : qui est concerné, quels documents, qui reçoit quoi. Vous choisissez votre notaire partenaire dans notre annuaire, ou invitez le vôtre.", "tag": "15 minutes", "tagType": "sky" },
@@ -44,7 +44,7 @@
       { "k": "Notaire", "v": "Confirmé", "status": true },
       { "k": "Statut", "v": "Actif", "status": true }
     ],
-    "securityTitle": "Votre coffre vous survive.",
+    "securityTitle": "Votre coffre vous survit.",
     "securitySub": "C'est notre engagement, pas une promesse.",
     "securityBody": "Même nous ne pouvons pas lire votre testament. Trois fragments. Votre notaire en détient un. Deux suffisent pour reconstruire l'accès. Ni vous, ni RestAssured, ni votre notaire ne pouvons agir seuls.",
     "securityPoints": [
@@ -66,7 +66,7 @@
       { "q": "Qu'est-ce que mes proches reçoivent exactement ?", "a": "Chaque personne désignée reçoit uniquement le dossier qui lui est destiné. Votre notaire reçoit séparément le dossier complet avec le 2705-SD pré-rempli." },
       { "q": "Ai-je besoin d'un rendez-vous notaire ?", "a": "Pour les coffres Solo et À deux, le parcours standard est entièrement en ligne. L'option Plénitude (+€100) ajoute un rendez-vous en étude et un binder physique certifié. Pour le coffre Proche, le rendez-vous notaire est inclus — votre situation l'exige." }
     ],
-    "closeText": "Transmettez ce que vous avez construit.",
+    "closeText": "Transmettez à Loulou. Il est temps.",
     "closeAccent": "15 minutes. Une fois.",
     "closeCta": "Préparer ma transmission"
   },

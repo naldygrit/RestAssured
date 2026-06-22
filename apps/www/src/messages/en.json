@@ -1,8 +1,8 @@
 {
   "hero": {
-    "line1": "Leave it to",
-    "name": "Loulou.",
-    "line3": "It's time."
+    "line1": "Prepare your estate transfer.",
+    "name": "Serenely.",
+    "line3": ""
   },
   "nav": {
     "coffres": "Vaults",
@@ -23,10 +23,10 @@
   },
   "home": {
     "eyebrow": "Digital vault · Lifelong estate transfer",
-    "heroSub": "Your notaire guarantees it. For life.",
+    "heroSub": "An encrypted digital vault, anchored with your notaire, that protects your essential documents and passes them to your loved ones at the right moment. No lost paperwork, no needless delay.",
     "cta1": "Prepare my estate",
     "cta2": "See the vaults →",
-    "badge": "Notarial deed · FCDDV · Zero-access encryption · Paris & Co 2026 · 15 minutes",
+    "badge": "Dedicated notaire included · Zero-access encryption · Data hosted in France · No hidden fees",
     "howTitle": "Three steps. Once.",
     "how": [
       { "n": "01", "title": "Create your vault", "body": "15 minutes, fully online. We guide you step by step: who is involved, which documents, who receives what. You choose your partner notaire from our directory, or invite your own.", "tag": "15 minutes", "tagType": "sky" },
@@ -66,7 +66,7 @@
       { "q": "What exactly do my loved ones receive?", "a": "Each designated person receives only the file intended for them. Your notaire separately receives the complete file with the pre-filled 2705-SD." },
       { "q": "Do I need an appointment with a notaire?", "a": "For Solo and À deux vaults, the standard journey is fully online. The Plénitude option (+€100) adds an in-office appointment and a certified physical binder. For the Proche vault, the notaire appointment is included — your situation requires it." }
     ],
-    "closeText": "Transfer what you have built.",
+    "closeText": "Pass it on to Loulou. It's time.",
     "closeAccent": "15 minutes. Once.",
     "closeCta": "Prepare my estate"
   },

@@ -40,13 +40,13 @@ export function Nav() {
   return (
     <header
       ref={headerRef}
-      className="fixed top-0 left-0 right-0 z-50 h-14 flex items-center px-6 pointer-events-none"
+      className="fixed top-0 left-0 right-0 z-50 h-16 flex items-center px-6 pointer-events-none"
       style={{ transition: "background 0.3s, backdrop-filter 0.3s, border-bottom 0.3s, box-shadow 0.3s" }}
     >
       {/* Wordmark — far left */}
       <Link
         href="/"
-        className="pointer-events-auto text-sm font-semibold tracking-wide transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm"
+        className="pointer-events-auto text-lg font-semibold tracking-wide transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a] rounded-sm"
         style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "#e8d9b0", letterSpacing: "0.04em" }}
       >
         Rest<span style={{ color: "#c4a050" }}>Assured</span>
@@ -58,7 +58,7 @@ export function Nav() {
         style={{ background: "rgba(15,26,10,0.85)", border: "0.5px solid rgba(196,160,80,0.15)" }}
       >
         <nav
-          className="flex gap-5 text-xs font-medium"
+          className="flex gap-5 text-sm font-medium"
           style={{ color: "rgba(232,217,176,0.5)" }}
         >
           {NAV_LINKS.map(({ href, labelFr, labelEn }) => (
@@ -78,7 +78,7 @@ export function Nav() {
         <LocaleSwitcher />
         <a
           href="https://app.restassured.fr"
-          className="rounded-full bg-ra-sky px-3 py-1.5 text-xs font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
+          className="rounded-full bg-ra-sky px-4 py-2.5 text-sm font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
           style={{ letterSpacing: "0.04em" }}
         >
           {ctaLabel}
