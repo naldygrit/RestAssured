@@ -15,7 +15,9 @@ type Props = {
   steps: readonly string[];
 };
 
-const GOLD = "#c4a050";
+const GOLD = "#c4a050";        // accent dots / fills
+const GOLD_DEEP = "#8a6a1c";   // gold text, readable on the ivory card
+const FOREST = "#0f1a0a";
 const STEP_ICONS = [FileTextIcon, KeyIcon, UsersIcon];
 
 export function HeroVaultCard({ status, owner, active, docs, shardsLabel, shards, steps }: Props) {
@@ -25,34 +27,35 @@ export function HeroVaultCard({ status, owner, active, docs, shardsLabel, shards
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.8, delay: 0.35 }}
     >
+      {/* The vault — ivory card on the dark hero */}
       <div
         className="rounded-sm p-7"
-        style={{ background: "#1a2410", border: "1px solid rgba(196,160,80,0.18)", boxShadow: "0 24px 48px rgba(0,0,0,0.35)" }}
+        style={{ background: "#faf8f2", border: "1px solid rgba(196,160,80,0.4)", boxShadow: "0 30px 70px rgba(0,0,0,0.5)" }}
       >
-        {/* Header — status / owner + live badge */}
+        {/* Header — status / owner + active badge */}
         <div className="mb-6 flex items-center justify-between">
           <div>
             <div
               className="mb-0.5 text-[0.63rem] tracking-[0.08em]"
-              style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(232,217,176,0.4)" }}
+              style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(15,26,10,0.45)" }}
             >
               {status}
             </div>
             <div
-              className="text-base font-semibold text-ra-ivory"
-              style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+              className="text-base font-semibold"
+              style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: FOREST }}
             >
               {owner}
             </div>
           </div>
           <div
             className="flex items-center gap-1.5 rounded-sm px-2.5 py-1.5"
-            style={{ background: "rgba(196,160,80,0.1)" }}
+            style={{ background: "rgba(196,160,80,0.14)" }}
           >
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: GOLD }} />
             <span
-              className="text-[0.62rem] text-ra-amber"
-              style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace" }}
+              className="text-[0.62rem]"
+              style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: GOLD_DEEP }}
             >
               {active}
             </span>
@@ -65,30 +68,30 @@ export function HeroVaultCard({ status, owner, active, docs, shardsLabel, shards
             <div
               key={i}
               className="flex items-center justify-between rounded-sm px-3.5 py-2.5"
-              style={{ background: "#0f1a0a" }}
+              style={{ background: "#f1ece1" }}
             >
               <div>
-                <div className="text-xs font-medium text-ra-ivory">{doc.name}</div>
+                <div className="text-xs font-medium" style={{ color: FOREST }}>{doc.name}</div>
                 <div
                   className="mt-px text-[0.58rem]"
-                  style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(232,217,176,0.4)" }}
+                  style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(15,26,10,0.45)" }}
                 >
                   {doc.date}
                 </div>
               </div>
               <span
                 className="h-1.5 w-1.5 rounded-full"
-                style={{ background: i === docs.length - 1 ? GOLD : "rgba(232,217,176,0.35)" }}
+                style={{ background: i === docs.length - 1 ? GOLD : "rgba(15,26,10,0.25)" }}
               />
             </div>
           ))}
         </div>
 
         {/* Cryptographic shards */}
-        <div className="space-y-2.5 border-t pt-5" style={{ borderColor: "rgba(196,160,80,0.12)" }}>
+        <div className="space-y-2.5 border-t pt-5" style={{ borderColor: "rgba(15,26,10,0.1)" }}>
           <div
             className="mb-3 text-[0.62rem] tracking-[0.06em]"
-            style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(196,160,80,0.6)" }}
+            style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: GOLD_DEEP }}
           >
             {shardsLabel}
           </div>
@@ -96,11 +99,11 @@ export function HeroVaultCard({ status, owner, active, docs, shardsLabel, shards
             <div key={i} className="flex items-center gap-2.5">
               <span
                 className="h-2 w-2 rounded-full"
-                style={{ background: i === shards.length - 1 ? GOLD : "rgba(232,217,176,0.5)" }}
+                style={{ background: i === shards.length - 1 ? GOLD : "rgba(15,26,10,0.35)" }}
               />
               <span
                 className="text-[0.65rem]"
-                style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(232,217,176,0.7)" }}
+                style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", color: "rgba(15,26,10,0.72)" }}
               >
                 {shard}
               </span>
@@ -109,7 +112,7 @@ export function HeroVaultCard({ status, owner, active, docs, shardsLabel, shards
         </div>
       </div>
 
-      {/* Process steps */}
+      {/* Process steps — below the card, on the dark hero (ivory text) */}
       <div className="mt-5 flex items-center">
         {steps.map((step, i) => {
           const Icon = STEP_ICONS[i];
