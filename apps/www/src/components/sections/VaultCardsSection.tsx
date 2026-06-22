@@ -19,7 +19,7 @@ interface coffre {
   isMjpm?: boolean;
 }
 
-export function VaultCardsSection({ vaults, cols = 4 }: { vaults: readonly coffre[]; cols?: 2 | 3 | 4 }) {
+export function VaultCardsSection({ vaults, cols = 4, teaser = false }: { vaults: readonly coffre[]; cols?: 2 | 3 | 4; teaser?: boolean }) {
   const reducedMotion = useReducedMotion();
   const t = useTranslations("shared");
   const gridCols =
@@ -30,7 +30,7 @@ export function VaultCardsSection({ vaults, cols = 4 }: { vaults: readonly coffr
   return (
     <>
       <div className="sm:hidden">
-        <VaultCardsMobile vaults={vaults} />
+        <VaultCardsMobile vaults={vaults} teaser={teaser} />
       </div>
       <div className={`hidden sm:mt-10 sm:grid gap-4 ${gridCols}`}>
         {vaults.map(({ tier, name, cta, tagline, pricePrefix, price, priceSub, extra, addOns, hideName, desc, urgent, isMjpm }, i) => (
@@ -86,7 +86,7 @@ export function VaultCardsSection({ vaults, cols = 4 }: { vaults: readonly coffr
                 ? <div className="space-y-1">{addOns.map((line) => <p key={line} className="text-xs text-ra-ivory/50">{line}</p>)}</div>
                 : extra && <p className="text-xs text-ra-ivory/50">{extra}</p>
               }
-              <a href={isMjpm ? "/partenaires/mjpm" : "https://app.restassured.fr"}
+              <a href={isMjpm ? "/partenaires/mjpm" : teaser ? "/coffres" : "https://app.restassured.fr"}
                 className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a2410]"
                 style={
                   isMjpm

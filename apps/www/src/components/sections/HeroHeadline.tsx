@@ -10,30 +10,40 @@ interface Props {
 export function HeroHeadline({ line1, name, line3 }: Props) {
   const reducedMotion = useReducedMotion();
 
+  const className = "mb-4 text-display font-medium leading-none text-balance break-words";
+  const style = { fontFamily: "var(--font-playfair), Georgia, serif", lineHeight: "1.12" };
+
+  // line1 + gold accent word inline (same line); line3 on its own line below.
+  const content = (
+    <>
+      <span style={{ color: "#e8d9b0" }}>{line1}</span>{" "}
+      <span style={{ color: "#c4a050", fontStyle: "italic" }}>{name}</span>
+      {line3 && (
+        <>
+          <br />
+          <span style={{ color: "#e8d9b0" }}>{line3}</span>
+        </>
+      )}
+    </>
+  );
+
   if (reducedMotion) {
     return (
-      <h1
-        className="mb-4 text-display font-medium leading-none text-balance break-words"
-        style={{ fontFamily: "var(--font-playfair), Georgia, serif", lineHeight: "1.12" }}
-      >
-        <span style={{ color: "#e8d9b0" }}>{line1}</span><br />
-        <span style={{ color: "#c4a050", fontStyle: "italic" }}>{name}</span>
-        {line3 && <><br /><span style={{ color: "#e8d9b0" }}>{line3}</span></>}
+      <h1 className={className} style={style}>
+        {content}
       </h1>
     );
   }
 
   return (
     <motion.h1
-      className="mb-4 text-display font-medium leading-none text-balance break-words"
-      style={{ fontFamily: "var(--font-playfair), Georgia, serif", lineHeight: "1.12" }}
+      className={className}
+      style={style}
       initial={{ opacity: 0, y: 24, filter: "blur(8px)" }}
       animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
       transition={{ type: "spring", stiffness: 55, damping: 18, delay: 0.1 }}
     >
-      <span style={{ color: "#e8d9b0" }}>{line1}</span><br />
-      <span style={{ color: "#c4a050", fontStyle: "italic" }}>{name}</span>
-      {line3 && <><br /><span style={{ color: "#e8d9b0" }}>{line3}</span></>}
+      {content}
     </motion.h1>
   );
 }

@@ -1,8 +1,8 @@
 {
   "hero": {
-    "line1": "Prepare your estate transfer.",
-    "name": "Serenely.",
-    "line3": ""
+    "line1": "Prepare your",
+    "name": "estate transfer.",
+    "line3": "Serenely."
   },
   "nav": {
     "coffres": "Vaults",
@@ -25,13 +25,14 @@
     "eyebrow": "Digital vault · Lifelong estate transfer",
     "heroSub": "An encrypted digital vault, anchored with your notaire, that protects your essential documents and passes them to your loved ones at the right moment. No lost paperwork, no needless delay.",
     "cta1": "Prepare my estate",
-    "cta2": "See the vaults →",
+    "cta2": "Are you a notaire?",
     "badge": "Dedicated notaire included · Zero-access encryption · Data hosted in France · No hidden fees",
     "howTitle": "Three steps. Once.",
+    "howSub": "Setup takes fifteen minutes. After that, your vault watches over what matters.",
     "how": [
       { "n": "01", "title": "Create your vault", "body": "15 minutes, fully online. We guide you step by step: who is involved, which documents, who receives what. You choose your partner notaire from our directory, or invite your own.", "tag": "15 minutes", "tagType": "sky" },
-      { "n": "02", "title": "Your notaire anchors the transfer", "body": "Your notaire registers your wishes with the FCDDV and keeps their key fragment in the office. Without them, no one can open your vault.", "tag": "Notarial deed", "tagType": "amber" },
-      { "n": "03", "title": "Your loved ones receive their share", "body": "Upon your death, your notaire confirms. Each beneficiary receives only the file intended for them.", "tag": "Automatic", "tagType": "sky" }
+      { "n": "02", "title": "Your notaire anchors the transfer", "body": "Your notaire registers your wishes with France's central wills registry (FCDDV) and keeps their share of the key in the office. Without them, no one can open your vault. Not even us.", "tag": "Notarial deed", "tagType": "amber" },
+      { "n": "03", "title": "Your loved ones receive their share", "body": "When the time comes, your notaire confirms. Each beneficiary receives only the file intended for them.", "tag": "Automatic", "tagType": "sky" }
     ],
     "coupleEyebrow": "For both of you",
     "coupleHeading": "And your partner?",
@@ -57,14 +58,22 @@
     "pricingSub": "À deux or Proche?",
     "pricingLink": "See all vaults →",
     "vaults": [
-      { "tier": "Individual(s)", "name": "solo", "hideName": true, "cta": "Prepare my estate", "pricePrefix": "from", "price": "€179", "extra": "", "addOns": ["+ Plénitude €100 · paid to your notaire, RA takes nothing", "+ Vault maintenance €69/yr · monthly check-in", "+ Concierge €149 · administrative closure, no burden on your loved ones"], "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "isMjpm": false },
-      { "tier": "For professionals", "name": "MJPM", "price": "€25", "priceSub": "/ month · guardian access", "extra": "+ €2.50 per ward / month · Veille Testamentaire included", "desc": "One vault per protected adult. Multi-file dashboard, Veille Testamentaire and notarial transfer orchestrated at closure.", "isMjpm": true }
+      { "tier": "Individuals", "name": "solo", "hideName": true, "tagline": "For you and your loved ones", "cta": "Choose my vault", "pricePrefix": "from", "price": "€179", "extra": "", "addOns": ["+ Plénitude €100 · paid to your notaire, RA takes nothing", "+ Vault maintenance €69/yr · monthly check-in", "+ Concierge €149 · administrative closure, no burden on your loved ones"], "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "isMjpm": false },
+      { "tier": "Professionals", "name": "MJPM", "tagline": "Guardians & legal representatives", "price": "€25", "priceSub": "/ month · guardian access", "extra": "+ €2.50 per ward / month · Vault maintenance included", "desc": "One vault per protected adult. Multi-file dashboard, Vault maintenance and notarial transfer orchestrated at closure.", "isMjpm": true }
     ],
+    "faqLabel": "Frequently asked questions",
+    "faqTitle": "What you want to know",
     "faq": [
+      { "q": "Is my life insurance enough?", "a": "Life insurance transfers outside succession to named beneficiaries. It doesn't cover your real estate, your personal instructions, or coordination between heirs. RestAssured completes what life insurance doesn't." },
       { "q": "Does my digital will have legal standing?", "a": "RestAssured equips your notaire, it does not replace them. Your will is registered with the FCDDV by your partner notaire, which gives it its full legal standing." },
       { "q": "Can anyone read my documents?", "a": "No. Your documents are encrypted in your browser before any transmission. Reconstruction requires the key kept by your notaire in the office. RestAssured cannot read your content." },
+      { "q": "Does my data leave France?", "a": "No. Hosted in France, subject to French law and GDPR. Your data never leaves European territory." },
+      { "q": "Do I need an appointment with a notaire?", "a": "For Solo and À deux vaults, the standard journey is fully online. The Plénitude option (+€100) adds an in-office appointment and a certified physical binder. For the Proche vault, the notaire appointment is included — your situation requires it." },
+      { "q": "Can I update my vault after creation?", "a": "Yes, at any time. Add documents, update beneficiaries, change notaire — everything remains editable while you're alive." },
       { "q": "What exactly do my loved ones receive?", "a": "Each designated person receives only the file intended for them. Your notaire separately receives the complete file with the pre-filled 2705-SD." },
-      { "q": "Do I need an appointment with a notaire?", "a": "For Solo and À deux vaults, the standard journey is fully online. The Plénitude option (+€100) adds an in-office appointment and a certified physical binder. For the Proche vault, the notaire appointment is included — your situation requires it." }
+      { "q": "How do my heirs access the vault?", "a": "Your notaire declares the death on the platform. Heirs receive a secure link, verify their identity via FranceConnect or equivalent, and access documents according to the permissions you configured." },
+      { "q": "Does the vault work for jointly-owned property?", "a": "Yes. The À deux vault is designed for couples with shared assets. For more complex joint ownership, we recommend the Plénitude option with notarial guidance." },
+      { "q": "What happens if RestAssured shuts down?", "a": "Your documents are encrypted and stored on Arweave, a decentralised permanent storage network. Even without RestAssured, your documents remain accessible via your notaire and the cryptographic shard they hold." }
     ],
     "closeText": "Pass it on to Loulou. It's time.",
     "closeAccent": "15 minutes. Once.",
@@ -75,8 +84,8 @@
     "hint": "Click each step.",
     "steps": [
       { "label": "Vault created", "title": "You create your vault", "desc": "15 minutes, fully online. You choose your partner notaire from our directory, or invite your own. Your wishes are structured, your beneficiaries designated." },
-      { "label": "Notaire anchors", "title": "Your notaire anchors the transfer", "desc": "Your notaire registers your wishes with the FCDDV and keeps their key fragment in the office. Without them, no one can open your vault." },
-      { "label": "Living vault", "title": "Your vault stays current", "desc": "Vigil keeps the inventory current. Monthly check-in in 30 seconds. Your loved ones inherit today's reality, not a two-year-old snapshot." },
+      { "label": "Notaire anchors", "title": "Your notaire anchors the transfer", "desc": "Your notaire registers your wishes with the FCDDV and keeps their share of the key in the office. Without them, no one can open your vault." },
+      { "label": "Living vault", "title": "Your vault stays current", "desc": "Vault maintenance keeps the inventory current. Monthly check-in in 30 seconds. Your loved ones inherit today's reality, not a two-year-old snapshot." },
       { "label": "When the time comes", "title": "When the time comes, your notaire is notified", "desc": "Automatically, with no steps from your loved ones. Your notaire downloads the death certificate and confirms the trigger. The only human act required." },
       { "label": "Key reconstructed", "title": "The key is reconstructed", "desc": "RestAssured and your partner notaire jointly restore access to the vault. Your documents decrypt automatically." },
       { "label": "Loved ones receive", "title": "Your loved ones receive their share", "desc": "Each beneficiary receives a unique secure link. Identity verified, then access to their file only. Your notaire receives the pre-filled 2705-SD. If Concierge is subscribed, closure letters are sent automatically." }
@@ -121,14 +130,16 @@
       { "tier": "Co-holders", "name": "À deux", "tagline": "Your estate, transferred together.", "price": "€299", "priceSub": "for both · for life", "extra": "+ Plénitude +€100 per vault · paid to your notaire", "desc": "Your partner does not automatically inherit, regardless of your union. Two separate vaults, registered with the FCDDV, linked to the same notaire.", "urgent": false, "isMjpm": false },
       { "tier": "For your loved one", "name": "Proche", "price": "€349", "priceSub": "all in · notaire appointment included · for life", "extra": "", "desc": "Your notaire assesses your loved one's situation with you and recommends the right legal framework — family arrangement, enablement, or future protection mandate.", "urgent": false, "isMjpm": false }
     ],
-    "plenitudeDesc": "Your notaire receives you in office, reviews your file and generates your security key in person. You leave with a certified printed binder. Physical proof that your transfer is in order.",
-    "plenitudeNote": "paid to your notaire",
-    "vigilDesc": "Your vault stays current automatically. Monthly verification, alerts if a beneficiary becomes unreachable, bank sync via open banking. Your notaire is notified if you stop responding.",
-    "vigilPrice": "€69",
-    "vigilUnit": "/yr",
-    "conciergeDesc": "At your death, your subscriptions and contracts are cancelled without your loved ones having to intervene. Registered letters sent via La Poste, receipts tracked to full closure.",
-    "conciergeNote": "prepaid at creation",
-    "conciergePrice": "€149",
+    "plenitudeDesc": "Your notaire receives you in office, generates your security key in person, and hands you a certified binder. Physical proof that your transfer is in order. The full supplement is paid to your notaire. RestAssured takes nothing.",
+    "plenitudeNote": "one-time",
+    "addonsTitle": "Strengthen your protection",
+    "heartbeatLabel": "30 seconds a month",
+    "protectionAddons": [
+      { "key": "maintenance", "name": "Vault maintenance", "price": "€69", "priceUnit": "/yr", "tagline": "Your vault stays current, without you thinking about it.", "features": ["30-second monthly check-in", "Alert if a beneficiary becomes unreachable", "Your accounts tracked automatically", "Your notaire notified if you stop responding"] },
+      { "key": "concierge", "name": "Concierge", "price": "€149", "priceUnit": "prepaid at creation", "tagline": "Administrative closure, with nothing asked of your loved ones.", "features": ["Your letters drafted in advance", "La Poste dispatch triggered at death", "Registered with delivery receipt", "Tracked through to full closure"] }
+    ],
+    "keysLabel": "How your vault stays sealed",
+    "keysNote": "Your vault uses 2-of-3 key sharing: opening it takes two keys out of three. You hold one, your notaire holds another. The result: neither RestAssured, nor your notaire, nor anyone else can open your vault alone.",
     "legalLabel": "Legal note · À deux",
     "legalBody": "Article 968 of the Civil Code prohibits joint wills: each will must be a separate unilateral act, signed by one person alone. The Together vault creates two separate vaults, each bearing one partner's testamentary act. Both vaults are linked to the same notaire and the same transfer rule, but they do not form a joint instrument. This structure applies equally to married, civil-partnered, and cohabiting couples.",
     "ctaText": "Transfer what you have built.",
@@ -264,7 +275,7 @@
     "wardLabel": "Per ward",
     "wardPrice": "€2.50",
     "wardUnit": "/ month",
-    "wardDesc": "Active for the full duration of the measure. Includes Vigil and Concierge. Automatic subscription cancellation at death. Ceases automatically at closure or file withdrawal. No setup fees, no minimum commitment.",
+    "wardDesc": "Active for the full duration of the measure. Includes Vault maintenance and Concierge. Automatic subscription cancellation at death. Ceases automatically at closure or file withdrawal. No setup fees, no minimum commitment.",
     "pricingExample": "Example: 20 wards → €25 + 20 × €2.50 = €75/month.",
     "pricingBulk": "For associations managing 500+ measures, volume pricing on request.",
     "mandateSupportedLabel": "Supported mandates",

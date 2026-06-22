@@ -41,8 +41,9 @@ export default async function HomePage({
   const securityPoints: readonly SecurityPoint[] = t.raw("securityPoints") as SecurityPoint[];
   const faq:            readonly FaqItem[]       = t.raw("faq") as FaqItem[];
 
-  // urgent is a non-content UI flag — always false in homepage pricing
-  const vaults = vaultsRaw.map((v) => ({ ...v, urgent: false as const }));
+  // urgent is a non-content UI flag — always false in homepage pricing.
+  // Homepage shows light teasers: drop the add-on breakdown (full detail lives on /coffres).
+  const vaults = vaultsRaw.map((v) => ({ ...v, urgent: false as const, addOns: undefined }));
 
   return (
     <>
@@ -64,13 +65,13 @@ export default async function HomePage({
                 >
                   {t("heroSub")}
                 </p>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                   <a href="https://app.restassured.fr"
                     className="rounded bg-ra-amber px-5 py-2.5 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
                   >
                     {t("cta1")}
                   </a>
-                  <Link href="/coffres"
+                  <Link href="/notaires"
                     className="rounded border px-5 py-2.5 text-sm font-semibold transition-[transform,colors] duration-100 hover:border-ra-ivory/40 hover:text-ra-ivory active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
                     style={{ color: "rgba(232,217,176,0.6)", borderColor: "rgba(232,217,176,0.35)" }}
                   >
@@ -116,6 +117,9 @@ export default async function HomePage({
           >
             {t("howTitle")}
           </h2>
+          <p className="mt-3 max-w-md text-base leading-relaxed text-slate-600">
+            {t("howSub")}
+          </p>
           <HowItWorksCards steps={how} />
         </div>
       </section>
@@ -247,11 +251,7 @@ export default async function HomePage({
           >
             {t("pricingTitle")}
           </h2>
-          <p className="mt-2 text-sm text-slate-500">
-            {t("pricingSub")}{" "}
-            <Link href="/coffres" className="font-medium text-ra-forest hover:underline">{t("pricingLink")}</Link>
-          </p>
-          <VaultCardsSection vaults={vaults} cols={2} />
+          <VaultCardsSection vaults={vaults} cols={2} teaser />
         </div>
       </section>
 
@@ -260,7 +260,24 @@ export default async function HomePage({
         className="bg-ra-parchment py-20 sm:py-28"
         style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}
       >
-        <div className="mx-auto max-w-3xl px-4 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="mb-12 flex flex-col gap-6 sm:mb-16 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="mb-3 text-xs uppercase tracking-widest text-ra-amber">
+                {t("faqLabel")}
+              </p>
+              <h2
+                className="text-section font-medium tracking-tight text-ra-forest"
+                style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+              >
+                {t("faqTitle")}
+              </h2>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5 self-start rounded-sm border border-ra-forest/15 px-3 py-1.5 text-xs text-ra-forest sm:self-auto">
+              <span className="text-ra-amber">{faq.length}</span>
+              <span className="text-ra-forest/50">questions</span>
+            </div>
+          </div>
           <FaqAccordion items={faq} />
         </div>
       </section>
