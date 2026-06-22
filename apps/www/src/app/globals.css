@@ -7,6 +7,7 @@
   --color-ra-dark-2:    var(--ra-dark-2);
   --color-ra-parchment: var(--ra-parchment);
   --color-ra-amber:     var(--ra-amber);
+  --color-ra-gold-ink:  #7d6420;
   --color-ra-sky:       var(--ra-sky);
   --color-ra-ivory:     var(--ra-ivory);
   --color-ra-navy:      var(--ra-forest);
@@ -23,6 +24,31 @@
   --text-body-fluid:  clamp(0.9rem, 2vw, 1rem);
   --text-body-sm:     clamp(0.82rem, 1.8vw, 0.9rem);
 }
+
+/* ── Colour register (A/B test: dark default · [data-theme="light"] variant) ──
+   Band-scoped tokens for the DARK-band sections (Hero, Couple, Trust, Timeline,
+   Close CTA, Footer). No attribute = dark register, reproducing the current site;
+   [data-theme="light"] flips those bands to the parchment register. The accent
+   stays gold (--ra-amber) in both — the experiment isolates colour register only.
+   --band-text / --band-border are RGB triplets — use rgba(var(--band-text), α). */
+:root {
+  --band-bg:      var(--ra-forest);     /* #0f1a0a */
+  --band-surface: var(--ra-dark-1);     /* #1a2410 — cards inside dark bands */
+  --band-text:    232, 217, 176;        /* ivory  */
+  --band-border:  196, 160, 80;         /* gold   */
+  --band-logo:    var(--ra-ivory);
+}
+[data-theme="light"] {
+  --band-bg:      var(--ra-parchment);  /* #f9f6f0 */
+  --band-surface: #ffffff;              /* card on a light band */
+  --band-text:    15, 26, 10;           /* forest */
+  --band-border:  15, 26, 10;           /* forest hairlines on light */
+  --band-logo:    var(--ra-forest);
+}
+
+/* Link tint that follows the active register (replaces inline colour + hover:text-ra-ivory). */
+.band-link { color: rgba(var(--band-text), 0.5); transition: color 0.15s ease; }
+.band-link:hover { color: rgb(var(--band-text)); }
 
 html { scroll-behavior: smooth; }
 
