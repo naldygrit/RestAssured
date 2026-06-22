@@ -31,7 +31,7 @@ export async function Footer() {
   const t = await getTranslations("footer");
 
   return (
-    <footer style={{ background: "var(--band-bg)", borderTop: "0.5px solid rgba(var(--band-border),0.2)" }}>
+    <footer data-theme="dark" style={{ background: "var(--band-bg)", borderTop: "0.5px solid rgba(var(--band-border),0.2)" }}>
       <div className="px-6 py-14 sm:px-10 lg:px-16">
 
         <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-3 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]">

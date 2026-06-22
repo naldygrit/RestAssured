@@ -9,6 +9,7 @@
   --color-ra-amber:     var(--ra-amber);
   --color-ra-gold-ink:  #7d6420;
   --color-ra-sky:       var(--ra-sky);
+  --color-ra-sky-ink:   #0369a1;
   --color-ra-ivory:     var(--ra-ivory);
   --color-ra-navy:      var(--ra-forest);
   --color-ra-navy-2:    var(--ra-dark-1);
@@ -27,11 +28,13 @@
 
 /* ── Colour register (A/B test: dark default · [data-theme="light"] variant) ──
    Band-scoped tokens for the DARK-band sections (Hero, Couple, Trust, Timeline,
-   Close CTA, Footer). No attribute = dark register, reproducing the current site;
+   Close CTA). No attribute = dark register, reproducing the current site;
    [data-theme="light"] flips those bands to the parchment register. The accent
    stays gold (--ra-amber) in both — the experiment isolates colour register only.
-   --band-text / --band-border are RGB triplets — use rgba(var(--band-text), α). */
-:root {
+   An element can opt OUT of the flip with data-theme="dark" (the Footer is an
+   always-dark anchor). --band-* are RGB triplets — use rgba(var(--band-text), α). */
+:root,
+[data-theme="dark"] {
   --band-bg:      var(--ra-forest);     /* #0f1a0a */
   --band-surface: var(--ra-dark-1);     /* #1a2410 — cards inside dark bands */
   --band-text:    232, 217, 176;        /* ivory  */

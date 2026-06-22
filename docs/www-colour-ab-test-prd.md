@@ -87,10 +87,12 @@ regardless of which register wins.
    reproduce the current site exactly (regression-safe). Light values from the
    Figma palette. Add `--ra-logo` (ivory/gold dark → ra-forest light).
 2. **Migrate the merged page.** The homepage is an *alternating dark/light band*
-   rhythm — dark bands (Hero, Couple, Trust, Timeline, Close CTA, Footer) over a
+   rhythm — dark bands (Hero, Couple, Trust, Timeline, Close CTA) over a
    parchment body, interleaved with already-light bands (How, Heartbeat). The
-   light register flips the **dark bands** to light (uniform-light page); the
-   light bands are unchanged. So the semantic tokens are **band-scoped**
+   light register flips those dark bands to light (uniform-light page); the
+   light bands are unchanged. The **Footer is an always-dark anchor** — it keeps
+   the forest register in both variants via `data-theme="dark"` (an element-level
+   opt-out of the flip), a deliberate design decision. So the semantic tokens are **band-scoped**
    (`--band-bg`, `--band-text`, `--band-text-muted`, `--band-border`, `--band-logo`)
    applied to the dark-band sections — NOT a single global `--ra-bg`. In the dark
    register `--band-bg`=forest/`--band-text`=ivory; in the light register they
