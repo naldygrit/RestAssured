@@ -82,7 +82,7 @@ export function AddOnCards({
                     <CheckIcon
                       size={14}
                       weight="bold"
-                      color="#c4a050"
+                      color="#7d6420"
                       aria-hidden="true"
                       className="mt-0.5 flex-shrink-0"
                     />

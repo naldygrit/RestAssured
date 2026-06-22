@@ -55,31 +55,37 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <VaultCardsSection vaults={vaults} cols={3} />
         </div>
-        <div className="mx-auto mt-8 max-w-6xl px-4 sm:px-6 lg:px-8">
-          {/* Le rôle du notaire — security model + Plénitude upgrade, grouped as one block */}
-          <div className="rounded-sm border"
-            style={{ borderColor: "rgba(196,160,80,0.25)", background: "#f9f6f0" }}>
-            <div className="flex items-start gap-3 px-5 py-4">
-              <span className="mt-0.5 text-ra-amber" aria-hidden="true">✦</span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-ra-forest">{t("keysLabel")}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{t("keysNote")}</p>
-              </div>
+      </section>
+
+      {/* Le rôle du notaire — full-width parchment band: Plénitude upgrade leads, then security model */}
+      <section className="bg-ra-parchment py-12 sm:py-16" style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+          {/* Plénitude — leads (notaire upgrade, RA earns nothing) */}
+          <div className="flex items-start gap-4">
+            <div className="flex-1 min-w-0">
+              <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{t("plenitudeDesc")}</p>
             </div>
-            <div className="mx-5 h-px" style={{ background: "rgba(196,160,80,0.2)" }} />
-            {/* Plénitude — notaire upgrade attached to the vault decision (RA earns nothing) */}
-            <div className="flex items-start gap-4 px-5 py-4">
-              <div className="flex-1 min-w-0">
-                <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
-                <p className="mt-0.5 text-xs text-slate-500">{t("plenitudeDesc")}</p>
-              </div>
-              <div className="flex-shrink-0 text-right">
-                <span className="text-sm font-bold text-ra-forest">+€100</span>
-                <p className="mt-0.5 text-xs text-slate-400">{t("plenitudeNote")}</p>
-              </div>
+            <div className="flex-shrink-0 text-right">
+              <span className="text-sm font-bold text-ra-forest">+€100</span>
+              <p className="mt-0.5 text-xs text-slate-500">{t("plenitudeNote")}</p>
             </div>
           </div>
+          <div className="my-5 h-px" style={{ background: "rgba(196,160,80,0.2)" }} />
+          {/* Comment votre coffre reste scellé — security model */}
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 text-ra-amber" aria-hidden="true">✦</span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ra-forest">{t("keysLabel")}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{t("keysNote")}</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
+      {/* Add-ons */}
+      <section className="bg-white py-14 sm:py-20" style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <AddOnCards
             addons={protectionAddons}
             title={t("addonsTitle")}
@@ -88,14 +94,13 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
         </div>
       </section>
 
-      <section className="bg-ra-parchment py-12 sm:py-16" style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
-              {t("legalLabel")}
-            </p>
-            <p className="text-sm leading-relaxed text-slate-600">{t("legalBody")}</p>
-          </div>
+      {/* Article 968 — quiet legal footnote, subordinate to the Plénitude band above (no eyebrow) */}
+      <section className="bg-white pb-12 sm:pb-16" style={{ borderTop: "0.5px solid rgba(196,160,80,0.1)" }}>
+        <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 lg:px-8">
+          <p className="max-w-3xl text-xs leading-relaxed text-slate-500">
+            <span className="font-semibold text-slate-700">{t("legalLabel")}.</span>{" "}
+            {t("legalBody")}
+          </p>
         </div>
       </section>
 

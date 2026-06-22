@@ -65,7 +65,7 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
               <div className="mt-8 space-y-4 text-sm text-slate-600">
                 {calcPoints.map((item) => (
                   <p key={item} className="flex items-start gap-3">
-                    <span className="mt-0.5 flex-shrink-0 font-bold text-ra-amber">✓</span>
+                    <span className="mt-0.5 flex-shrink-0 font-bold text-ra-gold-ink">✓</span>
                     {item}
                   </p>
                 ))}
@@ -92,7 +92,7 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
             {motions.map((motion, i) => (
               <div key={i} className="rounded-sm border bg-ra-parchment p-8"
                 style={{ borderColor: "rgba(196,160,80,0.2)" }}>
-                <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-ra-amber">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-ra-gold-ink">
                   {motion.label}
                 </p>
                 <p className="text-sm leading-relaxed text-slate-600">{motion.body}</p>
@@ -120,7 +120,7 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
             {caseFileItems.map((item) => (
               <li key={item} className="flex items-start gap-3 rounded-sm border bg-ra-parchment p-4 text-sm text-slate-700"
                 style={{ borderColor: "rgba(196,160,80,0.2)" }}>
-                <span className="mt-0.5 flex-shrink-0 font-bold text-ra-amber">✓</span>
+                <span className="mt-0.5 flex-shrink-0 font-bold text-ra-gold-ink">✓</span>
                 {item}
               </li>
             ))}
@@ -195,12 +195,12 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
             <p className="text-sm leading-relaxed text-slate-700">{t("honoraireBody")}</p>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <div className="rounded-sm border bg-white p-6" style={{ borderColor: "rgba(196,160,80,0.15)" }}>
-                <p className="text-2xl font-bold text-ra-sky">{t("raAmount")}</p>
+                <p className="text-2xl font-bold text-ra-sky-ink">{t("raAmount")}</p>
                 <p className="mt-1 text-sm font-semibold text-ra-forest">{t("raLabel")}</p>
                 <p className="mt-2 text-xs text-slate-500">{t("raDesc")}</p>
               </div>
               <div className="rounded-sm border bg-white p-6" style={{ borderColor: "rgba(196,160,80,0.15)" }}>
-                <p className="text-2xl font-bold text-ra-amber">{t("notaireAmount")}</p>
+                <p className="text-2xl font-bold text-ra-gold-ink">{t("notaireAmount")}</p>
                 <p className="mt-1 text-sm font-semibold text-ra-forest">{t("notaireLabel")}</p>
                 <p className="mt-2 text-xs text-slate-500">{t("notaireDesc")}</p>
               </div>

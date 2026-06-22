@@ -227,7 +227,7 @@ export default async function HomePage({
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mb-12 flex flex-col gap-6 sm:mb-16 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="mb-3 text-xs uppercase tracking-widest text-ra-amber">
+              <p className="mb-3 text-xs uppercase tracking-widest text-ra-gold-ink">
                 {t("faqLabel")}
               </p>
               <h2
@@ -238,7 +238,7 @@ export default async function HomePage({
               </h2>
             </div>
             <div className="flex shrink-0 items-center gap-1.5 self-start rounded-sm border border-ra-forest/15 px-3 py-1.5 text-xs text-ra-forest sm:self-auto">
-              <span className="text-ra-amber">{faq.length}</span>
+              <span className="text-ra-gold-ink">{faq.length}</span>
               <span className="text-ra-forest/50">questions</span>
             </div>
           </div>

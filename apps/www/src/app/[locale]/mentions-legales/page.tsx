@@ -36,7 +36,7 @@ export default async function MentionsLegalesPage({
             <p><strong>Directeur de la publication :</strong> Larry Omoareghan</p>
             <p>
               <strong>Contact :</strong>{" "}
-              <a href="mailto:contact@restassured.fr" className="text-ra-sky hover:underline">
+              <a href="mailto:contact@restassured.fr" className="text-ra-sky-ink hover:underline">
                 contact@restassured.fr
               </a>
             </p>
@@ -93,7 +93,7 @@ export default async function MentionsLegalesPage({
             Ce site utilise des cookies techniques strictement nécessaires au fonctionnement
             du service. Aucun cookie publicitaire ou de pistage tiers n'est déposé sans
             consentement explicite. Voir notre{" "}
-            <Link href="/politique-de-confidentialite" className="text-ra-sky hover:underline">
+            <Link href="/politique-de-confidentialite" className="text-ra-sky-ink hover:underline">
               Politique de confidentialité
             </Link>{" "}
             pour le détail.

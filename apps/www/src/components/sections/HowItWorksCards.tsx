@@ -46,8 +46,7 @@ export function HowItWorksCards({ steps }: { steps: readonly Step[] }) {
               aria-hidden="true"
             />
             <span
-              className="font-mono text-[10px] uppercase tracking-[0.12em]"
-              style={{ color: "rgba(196,160,80,0.55)" }}
+              className="font-mono text-[10px] uppercase tracking-[0.12em] text-ra-gold-ink"
             >
               Étape {i + 1}
             </span>

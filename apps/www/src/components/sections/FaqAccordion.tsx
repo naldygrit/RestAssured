@@ -28,7 +28,7 @@ export function FaqAccordion({ items }: { items: readonly FaqItem[] }) {
         >
           <span className="text-sm font-medium text-ra-forest">{q}</span>
           <motion.span
-            className="flex-shrink-0 text-ra-amber"
+            className="flex-shrink-0 text-ra-gold-ink"
             animate={{ rotate: open === i ? 180 : 0 }}
             transition={{ duration: 0.2 }}
             aria-hidden="true"

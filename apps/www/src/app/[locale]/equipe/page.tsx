@@ -49,7 +49,7 @@ export default async function EquipePage({ params }: { params: Promise<{ locale:
                   style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}>
                   {name}
                 </h2>
-                <p className="text-sm font-semibold text-ra-sky">{role}</p>
+                <p className="text-sm font-semibold text-ra-sky-ink">{role}</p>
                 <ul className="mt-3 space-y-1">
                   {credentials.map((c) => (
                     <li key={c} className="flex items-start gap-2 text-xs text-slate-500">

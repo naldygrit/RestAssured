@@ -73,11 +73,11 @@ export function RoiCalculator() {
 
       <div className="mt-8 grid grid-cols-2 gap-4 rounded-xl bg-ra-navy p-6 text-white">
         <div>
-          <p className="text-3xl font-bold text-ra-sky">{savedHours.toFixed(1)} h</p>
+          <p className="text-3xl font-bold text-ra-sky-ink">{savedHours.toFixed(1)} h</p>
           <p className="mt-1 text-sm text-slate-400">{t("savedHours")}</p>
         </div>
         <div>
-          <p className="text-3xl font-bold text-ra-sky">
+          <p className="text-3xl font-bold text-ra-sky-ink">
             {savedEuros.toLocaleString("fr-FR", { maximumFractionDigits: 0 })} €
           </p>
           <p className="mt-1 text-sm text-slate-400">{t("savedValue")}</p>
