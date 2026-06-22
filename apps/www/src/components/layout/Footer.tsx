@@ -57,7 +57,7 @@ export async function Footer() {
           <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-widest"
               style={{ color: "rgba(232,217,176,0.3)" }}>
-              {t("productLabel")}
+              {t("discoverLabel")}
             </p>
             <ul className="space-y-2 text-sm" style={{ color: "rgba(232,217,176,0.5)" }}>
               {PRODUCT_HREFS.map(({ href, key }) => (
