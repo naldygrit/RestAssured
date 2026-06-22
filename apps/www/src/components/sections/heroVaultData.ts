@@ -10,7 +10,6 @@ type HeroVaultProps = {
   docs: readonly Doc[];
   shardsLabel: string;
   shards: readonly string[];
-  steps: readonly string[];
 };
 
 const FR: HeroVaultProps = {
@@ -29,7 +28,6 @@ const FR: HeroVaultProps = {
     "Fragment B : serveur RestAssured",
     "Fragment C : Maître Leroux, notaire",
   ],
-  steps: ["Réunissez vos documents", "Votre notaire reçoit un fragment", "Vos proches accèdent au bon moment"],
 };
 
 const EN: HeroVaultProps = {
@@ -48,7 +46,6 @@ const EN: HeroVaultProps = {
     "Shard B: RestAssured server",
     "Shard C: Maître Leroux, notaire",
   ],
-  steps: ["Gather your documents", "Your notaire receives a shard", "Your loved ones access in time"],
 };
 
 export function heroVaultData(locale: string): HeroVaultProps {

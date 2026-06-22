@@ -151,7 +151,7 @@ export default async function HomePage({
             style={{ objectPosition: "center 70%", opacity: 0.65 }}
             sizes="(max-width: 1024px) 100vw, 50vw"
           />
-          <div className="relative z-10 w-52 p-5 rounded-sm mt-8" style={{ background: "var(--ra-forest)", border: "0.5px solid rgba(196,160,80,0.2)" }}>
+          <div className="relative z-10 w-52 p-5 rounded-xl mt-8" style={{ background: "var(--ra-forest)", border: "0.5px solid rgba(196,160,80,0.2)" }}>
             <div className="mb-3.5 flex items-center gap-2.5">
               <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold text-ra-forest" style={{ background: "#c4a050" }}>
                 SB
