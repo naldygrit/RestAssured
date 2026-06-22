@@ -44,7 +44,7 @@ export function VaultCardsSection({ vaults, cols = 4, teaser = false }: { vaults
           <motion.div
             key={name}
             id={slugify(name)}
-            className="p-px rounded-xl scroll-mt-24"
+            className="p-px rounded-xl scroll-mt-24 transition-shadow target:ring-2 target:ring-ra-amber target:ring-offset-2 target:ring-offset-white"
             style={{
               background: isMjpm
                 ? "linear-gradient(135deg, rgba(196,160,80,0.25) 0%, rgba(196,160,80,0.06) 60%, transparent 100%)"
