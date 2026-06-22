@@ -55,10 +55,10 @@
     ],
     "pricingEyebrow": "Tarifs",
     "pricingTitle": "Achat unique. Transmission incluse à vie.",
-    "pricingSub": "À deux ou Proche ?",
+    "pricingSub": "À deux ou Proche protégé ?",
     "pricingLink": "Voir tous les coffres →",
     "vaults": [
-      { "tier": "Particuliers", "name": "solo", "hideName": true, "tagline": "Pour vous et vos proches", "cta": "Choisir mon coffre", "pricePrefix": "à partir de", "price": "€179", "extra": "", "addOns": ["+ Plénitude €100 · versé à votre notaire, RA ne perçoit rien", "+ Maintenance du coffre €69/an · vérification mensuelle", "+ Concierge €149 · clôture administrative, sans rien demander à vos proches"], "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "isMjpm": false },
+      { "tier": "Particuliers", "name": "solo", "hideName": true, "tagline": "Pour vous et vos proches", "cta": "Choisir mon coffre", "price": "€179", "extra": "", "addOns": ["+ Plénitude €100 · versé à votre notaire, RA ne perçoit rien", "+ Maintenance du coffre €69/an · vérification mensuelle", "+ Concierge €149 · clôture administrative, sans rien demander à vos proches"], "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "isMjpm": false },
       { "tier": "Professionnels", "name": "MJPM", "tagline": "Mandataires, tuteurs, curateurs", "price": "€25", "priceSub": "/ mois · accès mandataire", "extra": "+ €2,50 par pupille / mois · Maintenance du coffre incluse", "desc": "Un coffre par majeur protégé. Tableau de bord multi-dossiers, Maintenance du coffre et transmission notariale orchestrée à la clôture.", "isMjpm": true }
     ],
     "faqLabel": "Questions fréquentes",
@@ -68,7 +68,7 @@
       { "q": "Mon testament numérique a-t-il une valeur légale ?", "a": "RestAssured outille votre notaire, il ne le remplace pas. Votre testament est enregistré au FCDDV par votre notaire partenaire, ce qui lui confère sa pleine valeur juridique." },
       { "q": "Est-ce que quelqu'un peut lire mes documents ?", "a": "Non. Vos documents sont chiffrés dans votre navigateur avant toute transmission. La reconstruction nécessite la clé conservée par votre notaire dans l'étude. RestAssured ne peut pas lire votre contenu." },
       { "q": "Mes données quittent-elles la France ?", "a": "Non. Hébergement en France, soumis au droit français et au RGPD. Vos données ne quittent jamais le territoire européen." },
-      { "q": "Ai-je besoin d'un rendez-vous notaire ?", "a": "Pour les coffres Solo et À deux, le parcours standard est entièrement en ligne. L'option Plénitude (+€100) ajoute un rendez-vous en étude et un binder physique certifié. Pour le coffre Proche, le rendez-vous notaire est inclus — votre situation l'exige." },
+      { "q": "Ai-je besoin d'un rendez-vous notaire ?", "a": "Pour les coffres Solo et À deux, le parcours standard est entièrement en ligne. L'option Plénitude (+€100) ajoute un rendez-vous en étude et un binder physique certifié. Pour le coffre Proche protégé, le rendez-vous notaire est inclus — votre situation l'exige." },
       { "q": "Puis-je modifier mon coffre après création ?", "a": "Oui, à tout moment. Ajout de documents, mise à jour des bénéficiaires, changement de notaire — tout reste modifiable tant que vous êtes en vie." },
       { "q": "Qu'est-ce que mes proches reçoivent exactement ?", "a": "Chaque personne désignée reçoit uniquement le dossier qui lui est destiné. Votre notaire reçoit séparément le dossier complet avec le 2705-SD pré-rempli." },
       { "q": "Comment mes héritiers accèdent-ils au coffre ?", "a": "Votre notaire déclare le décès sur la plateforme. Les héritiers reçoivent un lien sécurisé, vérifient leur identité via FranceConnect ou équivalent, et accèdent aux documents selon les permissions que vous avez configurées." },
@@ -122,15 +122,15 @@
   },
   "coffres": {
     "eyebrow": "Coffres-forts RestAssured",
-    "heading": "Trois formules.",
-    "headingAccent": "Un notaire. À vie.",
+    "heading": "Choisissez le coffre adapté à",
+    "headingAccent": "votre situation.",
     "sub": "Chaque coffre est ancré dans le notariat français dès la création. Votre notaire conserve sa clé. La transmission s'exécute sans démarche supplémentaire.",
     "vaults": [
-      { "tier": "Pour vous seul(e)", "name": "Solo", "pricePrefix": "à partir de", "price": "€179", "extra": "+ Plénitude €100 · versé à votre notaire", "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "urgent": false, "isMjpm": false },
+      { "tier": "Pour vous seul(e)", "name": "Solo", "price": "€179", "extra": "+ Plénitude €100 · versé à votre notaire", "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "urgent": false, "isMjpm": false },
       { "tier": "Co-titulaires", "name": "À deux", "tagline": "Votre patrimoine, transmis ensemble.", "price": "€299", "priceSub": "pour les deux · à vie", "extra": "+ Plénitude +€100 par coffre · versé à votre notaire", "desc": "Votre partenaire n'hérite pas automatiquement, quelle que soit la forme de votre union. Deux coffres distincts, enregistrés au FCDDV, liés par le même notaire.", "urgent": false, "isMjpm": false },
-      { "tier": "Pour votre proche", "name": "Proche", "price": "€349", "priceSub": "tout compris · rendez-vous notaire inclus · à vie", "extra": "", "desc": "Votre notaire évalue avec vous la situation de votre proche et recommande le cadre juridique adapté — arrangement familial, habilitation, ou mandat de protection future.", "urgent": false, "isMjpm": false }
+      { "tier": "Pour votre proche", "name": "Proche protégé", "price": "€349", "priceSub": "tout compris · rendez-vous notaire inclus · à vie", "extra": "", "desc": "Votre notaire évalue avec vous la situation de votre proche et recommande le cadre juridique adapté — arrangement familial, habilitation, ou mandat de protection future.", "urgent": false, "isMjpm": false }
     ],
-    "plenitudeDesc": "Votre notaire vous reçoit en étude, génère votre clé de sécurité en présence, et vous remet un classeur certifié. La preuve physique que votre transmission est en ordre. La totalité du supplément est reversée au notaire. RA ne perçoit rien.",
+    "plenitudeDesc": "Votre notaire vous reçoit en étude pour un bilan patrimonial : revue de votre testament et de vos clauses bénéficiaires, contrôle de vos pièces, et génération de votre clé de sécurité en présence. Vous repartez avec un classeur certifié — la preuve physique que votre transmission est en ordre. La totalité du supplément est reversée au notaire. RA ne perçoit rien.",
     "plenitudeNote": "supplément unique",
     "addonsTitle": "Renforcez votre protection",
     "heartbeatLabel": "30 secondes par mois",
@@ -159,7 +159,7 @@
       { "tag": "Couple non marié, propriétaire", "headline": "Vous venez d'acheter ensemble, ou vous êtes déjà propriétaires.", "body": "Sans testament, votre concubin ou partenaire pacsé peut se retrouver co-propriétaire avec vos parents ou vos frères et sœurs. RestAssured sécurise ce que vous avez construit ensemble, juridiquement, dès aujourd'hui.", "cta": "coffre À deux" },
       { "tag": "Divorce récent, bénéficiaires périmés", "headline": "Votre situation a changé. Votre testament, lui, n'a peut-être pas suivi.", "body": "Après un divorce, votre ex-conjoint(e) reste souvent bénéficiaire de vos assurances-vie, un point parmi les plus fréquemment oubliés. RestAssured vous aide à identifier et mettre à jour tous vos bénéficiaires en un seul endroit, avec votre notaire pour valider.", "cta": "coffre Solo" },
       { "tag": "Indépendant, chef d'entreprise", "headline": "Votre activité, c'est aussi votre patrimoine. Qui prend le relais ?", "body": "Sans instructions claires, vos héritiers se retrouveront face à des contrats en cours, des dettes professionnelles et des employés sans réponse. RestAssured permet d'intégrer des instructions opérationnelles à côté du testament, pour que votre travail continue de valoir quelque chose.", "cta": "coffre Solo" },
-      { "tag": "Proche en perte d'autonomie", "headline": "Vous gérez les affaires d'un parent ou d'un proche qui ne peut plus le faire seul.", "body": "Habilitation familiale, mandat de protection future, curatelle — votre notaire évalue avec vous le cadre adapté lors du rendez-vous Plénitude. Le coffre Proche organise le dossier, votre notaire le sécurise.", "cta": "coffre Proche" }
+      { "tag": "Proche en perte d'autonomie", "headline": "Vous gérez les affaires d'un parent ou d'un proche qui ne peut plus le faire seul.", "body": "Habilitation familiale, mandat de protection future, curatelle — votre notaire évalue avec vous le cadre adapté lors du rendez-vous Plénitude. Le coffre Proche protégé organise le dossier, votre notaire le sécurise.", "cta": "coffre Proche protégé" }
     ],
     "recommended": "Recommandé :",
     "heartbeatTitle": "30 secondes par mois. Pas une détection de décès.",

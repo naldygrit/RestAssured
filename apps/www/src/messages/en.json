@@ -55,10 +55,10 @@
     ],
     "pricingEyebrow": "Pricing",
     "pricingTitle": "One-time purchase. Transfer included for life.",
-    "pricingSub": "À deux or Proche?",
+    "pricingSub": "À deux or Proche protégé?",
     "pricingLink": "See all vaults →",
     "vaults": [
-      { "tier": "Individuals", "name": "solo", "hideName": true, "tagline": "For you and your loved ones", "cta": "Choose my vault", "pricePrefix": "from", "price": "€179", "extra": "", "addOns": ["+ Plénitude €100 · paid to your notaire, RA takes nothing", "+ Vault maintenance €69/yr · monthly check-in", "+ Concierge €149 · administrative closure, no burden on your loved ones"], "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "isMjpm": false },
+      { "tier": "Individuals", "name": "solo", "hideName": true, "tagline": "For you and your loved ones", "cta": "Choose my vault", "price": "€179", "extra": "", "addOns": ["+ Plénitude €100 · paid to your notaire, RA takes nothing", "+ Vault maintenance €69/yr · monthly check-in", "+ Concierge €149 · administrative closure, no burden on your loved ones"], "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "isMjpm": false },
       { "tier": "Professionals", "name": "MJPM", "tagline": "Guardians & legal representatives", "price": "€25", "priceSub": "/ month · guardian access", "extra": "+ €2.50 per ward / month · Vault maintenance included", "desc": "One vault per protected adult. Multi-file dashboard, Vault maintenance and notarial transfer orchestrated at closure.", "isMjpm": true }
     ],
     "faqLabel": "Frequently asked questions",
@@ -68,7 +68,7 @@
       { "q": "Does my digital will have legal standing?", "a": "RestAssured equips your notaire, it does not replace them. Your will is registered with the FCDDV by your partner notaire, which gives it its full legal standing." },
       { "q": "Can anyone read my documents?", "a": "No. Your documents are encrypted in your browser before any transmission. Reconstruction requires the key kept by your notaire in the office. RestAssured cannot read your content." },
       { "q": "Does my data leave France?", "a": "No. Hosted in France, subject to French law and GDPR. Your data never leaves European territory." },
-      { "q": "Do I need an appointment with a notaire?", "a": "For Solo and À deux vaults, the standard journey is fully online. The Plénitude option (+€100) adds an in-office appointment and a certified physical binder. For the Proche vault, the notaire appointment is included — your situation requires it." },
+      { "q": "Do I need an appointment with a notaire?", "a": "For Solo and À deux vaults, the standard journey is fully online. The Plénitude option (+€100) adds an in-office appointment and a certified physical binder. For the Proche protégé vault, the notaire appointment is included — your situation requires it." },
       { "q": "Can I update my vault after creation?", "a": "Yes, at any time. Add documents, update beneficiaries, change notaire — everything remains editable while you're alive." },
       { "q": "What exactly do my loved ones receive?", "a": "Each designated person receives only the file intended for them. Your notaire separately receives the complete file with the pre-filled 2705-SD." },
       { "q": "How do my heirs access the vault?", "a": "Your notaire declares the death on the platform. Heirs receive a secure link, verify their identity via FranceConnect or equivalent, and access documents according to the permissions you configured." },
@@ -122,15 +122,15 @@
   },
   "coffres": {
     "eyebrow": "RestAssured Vaults",
-    "heading": "Three plans.",
-    "headingAccent": "One notaire. For life.",
+    "heading": "Choose the vault that fits",
+    "headingAccent": "your situation.",
     "sub": "Every vault is anchored in the French notarial system from day one. Your notaire keeps their key. Transfer executes with no additional steps.",
     "vaults": [
-      { "tier": "For you alone", "name": "Solo", "pricePrefix": "from", "price": "€179", "extra": "+ Plénitude €100 · paid to your notaire", "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "urgent": false, "isMjpm": false },
+      { "tier": "For you alone", "name": "Solo", "price": "€179", "extra": "+ Plénitude €100 · paid to your notaire", "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "urgent": false, "isMjpm": false },
       { "tier": "Co-holders", "name": "À deux", "tagline": "Your estate, transferred together.", "price": "€299", "priceSub": "for both · for life", "extra": "+ Plénitude +€100 per vault · paid to your notaire", "desc": "Your partner does not automatically inherit, regardless of your union. Two separate vaults, registered with the FCDDV, linked to the same notaire.", "urgent": false, "isMjpm": false },
-      { "tier": "For your loved one", "name": "Proche", "price": "€349", "priceSub": "all in · notaire appointment included · for life", "extra": "", "desc": "Your notaire assesses your loved one's situation with you and recommends the right legal framework — family arrangement, enablement, or future protection mandate.", "urgent": false, "isMjpm": false }
+      { "tier": "For your loved one", "name": "Proche protégé", "price": "€349", "priceSub": "all in · notaire appointment included · for life", "extra": "", "desc": "Your notaire assesses your loved one's situation with you and recommends the right legal framework — family arrangement, enablement, or future protection mandate.", "urgent": false, "isMjpm": false }
     ],
-    "plenitudeDesc": "Your notaire receives you in office, generates your security key in person, and hands you a certified binder. Physical proof that your transfer is in order. The full supplement is paid to your notaire. RestAssured takes nothing.",
+    "plenitudeDesc": "Your notaire receives you in office for a full estate review: your will and beneficiary clauses checked, your documents verified, and your security key generated in person. You leave with a certified binder — physical proof that your transfer is in order. The full supplement is paid to your notaire. RestAssured takes nothing.",
     "plenitudeNote": "one-time",
     "addonsTitle": "Strengthen your protection",
     "heartbeatLabel": "30 seconds a month",
@@ -159,7 +159,7 @@
       { "tag": "Unmarried couple, homeowners", "headline": "You just bought together, or you already own property.", "body": "Without a will, your partner could end up co-owner with your parents or siblings. RestAssured protects what you have built together, legally, starting today.", "cta": "À deux" },
       { "tag": "Recent divorce, outdated beneficiaries", "headline": "Your situation has changed. Your will may not have followed.", "body": "After a divorce, your ex-partner often remains the beneficiary of your life insurance, one of the most frequently overlooked points. RestAssured helps you identify and update all your beneficiaries in one place, with your notaire to validate.", "cta": "Solo vault" },
       { "tag": "Self-employed, business owner", "headline": "Your business is also your estate. Who takes over?", "body": "Without clear instructions, your heirs will face ongoing contracts, professional debts and employees with no answers. RestAssured lets you include operational instructions alongside the will, so your work keeps its value.", "cta": "Solo vault" },
-      { "tag": "Loved one losing independence", "headline": "You are managing the affairs of a parent or loved one who can no longer do so alone.", "body": "Family enablement, future protection mandate, curatorship — your notaire assesses the right legal framework with you at the Plénitude appointment. The Proche vault organises the file, your notaire secures it.", "cta": "Proche vault" }
+      { "tag": "Loved one losing independence", "headline": "You are managing the affairs of a parent or loved one who can no longer do so alone.", "body": "Family enablement, future protection mandate, curatorship — your notaire assesses the right legal framework with you at the Plénitude appointment. The Proche protégé vault organises the file, your notaire secures it.", "cta": "Proche protégé vault" }
     ],
     "recommended": "Recommended:",
     "heartbeatTitle": "30 seconds a month. Not a death detector.",
