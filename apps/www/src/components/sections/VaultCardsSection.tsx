@@ -35,7 +35,7 @@ export function VaultCardsSection({ vaults, cols = 4, teaser = false }: { vaults
       <div className="sm:hidden">
         <VaultCardsMobile vaults={vaults} teaser={teaser} />
       </div>
-      <div className={`hidden sm:mt-10 sm:grid gap-4 ${gridCols}`}>
+      <div className={`hidden sm:mt-10 sm:grid ${teaser ? "gap-4" : "gap-6 lg:gap-8"} ${gridCols}`}>
         {vaults.map(({ tier, name, cta, tagline, pricePrefix, price, priceSub, plenitudePrice, features, extra, addOns, hideName, desc, urgent, isMjpm }, i) => (
           <motion.div
             key={name}
@@ -54,7 +54,7 @@ export function VaultCardsSection({ vaults, cols = 4, teaser = false }: { vaults
             whileHover={reducedMotion ? undefined : { scale: 1.02 }}
           >
             <div
-              className="rounded-xl p-5 flex flex-col h-full"
+              className={`rounded-xl ${teaser ? "p-5" : "p-8"} flex flex-col h-full`}
               style={{
                 background: urgent ? "#1f2d14" : "#1a2410",
                 border: isMjpm ? "1px dashed rgba(196,160,80,0.3)" : "none",

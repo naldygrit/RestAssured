@@ -52,11 +52,12 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
       </section>
 
       <section className="bg-white py-16 sm:py-24" style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <VaultCardsSection vaults={vaults} cols={3} />
-
+        </div>
+        <div className="mx-auto mt-8 max-w-6xl px-4 sm:px-6 lg:px-8">
           {/* Le rôle du notaire — security model + Plénitude upgrade, grouped as one block */}
-          <div className="mt-8 rounded-sm border"
+          <div className="rounded-sm border"
             style={{ borderColor: "rgba(196,160,80,0.25)", background: "#f9f6f0" }}>
             <div className="flex items-start gap-3 px-5 py-4">
               <span className="mt-0.5 text-ra-amber" aria-hidden="true">✦</span>
