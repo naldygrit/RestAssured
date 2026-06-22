@@ -180,13 +180,14 @@
     "cta1": "Prepare my estate",
     "cta2": "Find my situation",
     "situationsTitle": "Your situation, your vault",
-    "situationsSub": "These four situations represent the majority of pending files at French notaire offices.",
+    "situationsSub": "The most frequent cases, individuals and professionals alike.",
     "situations": [
       { "tag": "Blended family", "headline": "You have children from two unions. Or your partner does.", "body": "This is the most complex situation in French succession law, and the most often left without a clear answer. RestAssured lets you configure who receives what, in which order, in your own words, before tensions arise.", "cta": "Solo or À deux" },
       { "tag": "Unmarried couple, homeowners", "headline": "You just bought together, or you already own property.", "body": "Without a will, your partner could end up co-owner with your parents or siblings. RestAssured protects what you have built together, legally, starting today.", "cta": "À deux" },
       { "tag": "Recent divorce, outdated beneficiaries", "headline": "Your situation has changed. Your will may not have followed.", "body": "After a divorce, your ex-partner often remains the beneficiary of your life insurance, one of the most frequently overlooked points. RestAssured helps you identify and update all your beneficiaries in one place, with your notaire to validate.", "cta": "Solo vault" },
       { "tag": "Self-employed, business owner", "headline": "Your business is also your estate. Who takes over?", "body": "Without clear instructions, your heirs will face ongoing contracts, professional debts and employees with no answers. RestAssured lets you include operational instructions alongside the will, so your work keeps its value.", "cta": "Solo vault" },
-      { "tag": "Loved one losing independence", "headline": "You are managing the affairs of a parent or loved one who can no longer do so alone.", "body": "Family enablement, future protection mandate, curatorship — your notaire assesses the right legal framework with you at the Plénitude appointment. The Proche protégé vault organises the file, your notaire secures it.", "cta": "Proche protégé vault" }
+      { "tag": "Loved one losing independence", "headline": "You are managing the affairs of a parent or loved one who can no longer do so alone.", "body": "Family enablement, future protection mandate, curatorship — your notaire assesses the right legal framework with you at the Plénitude appointment. The Proche protégé vault organises the file, your notaire secures it.", "cta": "Proche protégé vault" },
+      { "tag": "Notaire or MJPM", "headline": "You arrange transmission or protection for others, not for yourself.", "body": "Notaire: equip your clients from day one, your key stays at the office. MJPM, guardian or conservator: one vault per protected adult, transfer orchestrated at closure.", "links": [{ "label": "Notaire space", "href": "/notaires" }, { "label": "MJPM space", "href": "/partenaires/mjpm" }] }
     ],
     "recommended": "Recommended:",
     "heartbeatTitle": "30 seconds a month. Not a death detector.",

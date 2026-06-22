@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Quelle que soit votre situation, RestAssured s'adapte. Famille recomposée, couple non marié, divorce récent, indépendant.",
 };
 
-type Situation = { tag: string; headline: string; body: string; cta: string };
+type Situation = { tag: string; headline: string; body: string; cta?: string; links?: { label: string; href: string }[] };
 type FaqItem = { q: string; a: string };
 
 export default async function DecouvrirPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -55,7 +55,7 @@ export default async function DecouvrirPage({ params }: { params: Promise<{ loca
             {t("situationsSub")}
           </p>
           <div className="mt-14 grid gap-8 md:grid-cols-2">
-            {situations.map(({ tag, headline, body, cta }) => (
+            {situations.map(({ tag, headline, body, cta, links }) => (
               <div key={tag} className="rounded-sm border bg-ra-parchment p-8"
                 style={{ borderColor: "rgba(196,160,80,0.2)" }}>
                 <span className="inline-block rounded px-3 py-1 text-xs font-semibold"
@@ -67,9 +67,19 @@ export default async function DecouvrirPage({ params }: { params: Promise<{ loca
                   {headline}
                 </h3>
                 <p className="mt-3 text-sm leading-relaxed text-slate-600">{body}</p>
-                <p className="mt-4 text-xs font-medium text-slate-400">
-                  {t("recommended")} {cta}
-                </p>
+                {links ? (
+                  <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+                    {links.map(({ label, href }) => (
+                      <a key={href} href={href} className="text-xs font-semibold text-ra-forest underline-offset-4 hover:underline">
+                        {label} →
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-4 text-xs font-medium text-slate-400">
+                    {t("recommended")} {cta}
+                  </p>
+                )}
               </div>
             ))}
           </div>
