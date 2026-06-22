@@ -22,7 +22,7 @@ export function TrustSection() {
       <svg
         viewBox="0 0 400 400" fill="none" aria-hidden="true"
         className="pointer-events-none absolute -right-28 top-1/2 hidden h-[700px] w-[700px] -translate-y-1/2 lg:block"
-        style={{ opacity: 0.13 }}
+        style={{ opacity: 0.3 }}
       >
         <polygon className="ra-ring ra-ring-1" points="200.0,25.0 351.6,112.5 351.6,287.5 200.0,375.0 48.4,287.5 48.4,112.5"  stroke="rgba(196,160,80,1)" strokeWidth="1"   fill="none"/>
         <polygon className="ra-ring ra-ring-2" points="200.0,60.0 321.2,130.0 321.2,270.0 200.0,340.0 78.8,270.0 78.8,130.0" stroke="rgba(196,160,80,1)" strokeWidth="1"   fill="none"/>

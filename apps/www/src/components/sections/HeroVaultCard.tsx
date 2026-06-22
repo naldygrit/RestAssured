@@ -115,14 +115,14 @@ export function HeroVaultCard({ status, owner, active, docs, shardsLabel, shards
           const Icon = STEP_ICONS[i];
           return (
             <div key={i} className="flex items-center">
-              <div className="flex flex-col items-center px-3 text-center">
+              <div className="flex flex-col items-center px-2 text-center">
                 <div
                   className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-sm"
                   style={{ background: "rgba(196,160,80,0.08)", border: "1px solid rgba(196,160,80,0.18)" }}
                 >
                   {Icon ? <Icon size={14} weight="light" color={GOLD} aria-hidden="true" /> : null}
                 </div>
-                <span className="text-[0.65rem] leading-tight text-ra-ivory/55" style={{ maxWidth: "76px" }}>
+                <span className="text-[0.65rem] leading-tight text-ra-ivory/55" style={{ maxWidth: "90px" }}>
                   {step}
                 </span>
               </div>
