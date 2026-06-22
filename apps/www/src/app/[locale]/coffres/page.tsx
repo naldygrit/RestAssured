@@ -6,7 +6,7 @@ import { AddOnCards } from "@/components/sections/AddOnCards";
 
 export const metadata: Metadata = {
   title: "RestAssured — Vaults",
-  description: "Solo, À deux, Proche. Three vaults anchored in the French notarial system.",
+  description: "Solo, À deux, Proche protégé. Three vaults anchored in the French notarial system.",
 };
 
 type Vault = { tier: string; name: string; tagline?: string; pricePrefix?: string; price: string; priceSub?: string; extra: string; desc: string; urgent: boolean; isMjpm: boolean };
@@ -55,25 +55,27 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <VaultCardsSection vaults={vaults} cols={3} />
 
-          <div className="mt-8 flex items-start gap-3 rounded-sm border px-5 py-4"
+          {/* Le rôle du notaire — security model + Plénitude upgrade, grouped as one block */}
+          <div className="mt-8 rounded-sm border"
             style={{ borderColor: "rgba(196,160,80,0.25)", background: "#f9f6f0" }}>
-            <span className="mt-0.5 text-ra-amber" aria-hidden="true">✦</span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-ra-forest">{t("keysLabel")}</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{t("keysNote")}</p>
+            <div className="flex items-start gap-3 px-5 py-4">
+              <span className="mt-0.5 text-ra-amber" aria-hidden="true">✦</span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-ra-forest">{t("keysLabel")}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{t("keysNote")}</p>
+              </div>
             </div>
-          </div>
-
-          {/* Plénitude — notaire upgrade attached to the vault decision (RA earns nothing) */}
-          <div className="mt-10 flex items-start gap-4 rounded-sm border px-5 py-3"
-            style={{ borderColor: "rgba(196,160,80,0.2)", background: "#f9f6f0" }}>
-            <div className="flex-1 min-w-0">
-              <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
-              <p className="mt-0.5 text-xs text-slate-500">{t("plenitudeDesc")}</p>
-            </div>
-            <div className="flex-shrink-0 text-right">
-              <span className="text-sm font-bold text-ra-forest">+€100</span>
-              <p className="mt-0.5 text-xs text-slate-400">{t("plenitudeNote")}</p>
+            <div className="mx-5 h-px" style={{ background: "rgba(196,160,80,0.2)" }} />
+            {/* Plénitude — notaire upgrade attached to the vault decision (RA earns nothing) */}
+            <div className="flex items-start gap-4 px-5 py-4">
+              <div className="flex-1 min-w-0">
+                <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
+                <p className="mt-0.5 text-xs text-slate-500">{t("plenitudeDesc")}</p>
+              </div>
+              <div className="flex-shrink-0 text-right">
+                <span className="text-sm font-bold text-ra-forest">+€100</span>
+                <p className="mt-0.5 text-xs text-slate-400">{t("plenitudeNote")}</p>
+              </div>
             </div>
           </div>
 
