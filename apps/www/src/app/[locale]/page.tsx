@@ -48,9 +48,14 @@ export default async function HomePage({
   return (
     <>
       {/* 1. Hero */}
-      <section className="relative overflow-hidden bg-ra-forest text-ra-ivory min-h-[100dvh] flex flex-col justify-center">
-        <div className="mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12">
+      <section className="relative overflow-hidden bg-ra-forest text-ra-ivory min-h-[100dvh] flex items-center">
+        {/* warm glow behind the dashboard, right side */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-0 top-1/2 h-[90%] w-[55%] -translate-y-1/2"
+          style={{ background: "radial-gradient(55% 50% at 55% 50%, rgba(196,160,80,0.16), transparent 70%)" }}
+        />
+        <div className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:gap-8">
             {/* Left — copy */}
             <div>
               <FadeUp>
@@ -85,22 +90,22 @@ export default async function HomePage({
               </FadeUp>
             </div>
 
-            {/* Right — full vault dashboard, complete (no fade) */}
-            <div className="relative hidden lg:block">
+            {/* Right — full vault dashboard, anchored left of its cell, bleeding off the right edge */}
+            <div className="relative hidden lg:block" style={{ minHeight: "540px" }}>
               <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -inset-8"
-                style={{ background: "radial-gradient(55% 55% at 50% 45%, rgba(196,160,80,0.16), transparent 70%)" }}
-              />
-              <div
-                className="relative z-10 overflow-hidden rounded-xl"
-                style={{ border: "1px solid rgba(196,160,80,0.3)", boxShadow: "0 40px 90px -30px rgba(0,0,0,0.7)" }}
+                className="absolute left-0 top-1/2 w-[840px] max-w-none -translate-y-1/2 overflow-hidden rounded-l-2xl"
+                style={{
+                  border: "1px solid rgba(196,160,80,0.28)",
+                  borderRight: "none",
+                  boxShadow: "0 40px 90px -30px rgba(0,0,0,0.7)",
+                  maskImage: "linear-gradient(to right, #000 72%, transparent 97%)",
+                  WebkitMaskImage: "linear-gradient(to right, #000 72%, transparent 97%)",
+                }}
               >
                 <VaultDashboard />
               </div>
             </div>
           </div>
-        </div>
       </section>
 
       {/* 2. How It Works */}
