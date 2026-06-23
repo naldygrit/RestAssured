@@ -18,6 +18,7 @@ type Activity = { type: "pulse" | "file" | "seal" | "user"; text: string; date: 
 
 const GOLD = "#c4a050";
 const GOLD_DEEP = "#8a6a1c";
+const AMBER = "#b45309"; // "needs attention" status — distinct from the gold "good" state
 const FOREST = "#0f1a0a";
 const PANEL = "#f1ece1";
 
@@ -27,6 +28,7 @@ const NAV = {
 } as const;
 
 const NAV_ICONS = [SquaresFourIcon, FileTextIcon, BankIcon, UsersIcon, ScalesIcon, KeyIcon, PaperPlaneTiltIcon];
+const METRIC_ICONS = [FileTextIcon, BankIcon, UsersIcon, ScalesIcon];
 const ACT_ICONS = { pulse: PulseIcon, file: FileTextIcon, seal: SealCheckIcon, user: UsersIcon };
 
 const COPY = {
@@ -138,21 +140,25 @@ export function VaultDashboardHybrid() {
 
           {/* METRIC TILES */}
           <div className="grid grid-cols-4 gap-2">
-            {c.metrics.map((m: Metric) => (
-              <div key={m.label} className="rounded-lg p-3 text-center" style={{ background: PANEL }}>
-                <div className="text-[1rem] font-semibold" style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: FOREST }}>{m.value}</div>
-                <div className="mt-0.5 text-[0.5rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.45)" }}>{m.label}</div>
-              </div>
-            ))}
+            {c.metrics.map((m: Metric, i) => {
+              const Icon = METRIC_ICONS[i];
+              return (
+                <div key={m.label} className="rounded-lg p-3 text-center" style={{ background: PANEL }}>
+                  <Icon size={13} color={GOLD_DEEP} aria-hidden="true" className="mx-auto mb-1.5" />
+                  <div className="text-[1rem] font-semibold" style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: FOREST }}>{m.value}</div>
+                  <div className="mt-0.5 text-[0.5rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.45)" }}>{m.label}</div>
+                </div>
+              );
+            })}
           </div>
 
           {/* NEXT STEP */}
-          <div className="flex items-center justify-between rounded-lg px-4 py-3" style={{ border: "1px solid rgba(196,160,80,0.45)", background: "rgba(196,160,80,0.06)" }}>
+          <div className="flex items-center justify-between rounded-lg px-4 py-3" style={{ border: "1px solid rgba(180,83,9,0.4)", background: "rgba(180,83,9,0.06)" }}>
             <div>
-              <div className="text-[0.5rem] font-semibold uppercase tracking-[0.18em]" style={{ color: GOLD_DEEP }}>{c.todoLabel}</div>
+              <div className="text-[0.5rem] font-semibold uppercase tracking-[0.18em]" style={{ color: AMBER }}>{c.todoLabel}</div>
               <div className="mt-0.5 text-[0.74rem] font-medium" style={{ color: FOREST }}>{c.todo}</div>
             </div>
-            <span className="flex-shrink-0 text-[0.8rem] font-bold" style={{ color: GOLD_DEEP }}>→</span>
+            <span className="flex-shrink-0 text-[0.8rem] font-bold" style={{ color: AMBER }}>→</span>
           </div>
 
           {/* RECENT ACTIVITY */}
