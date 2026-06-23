@@ -55,7 +55,7 @@ export default async function HomePage({
           className="pointer-events-none absolute right-0 top-1/2 h-[90%] w-[55%] -translate-y-1/2"
           style={{ background: "radial-gradient(55% 50% at 55% 50%, rgba(196,160,80,0.16), transparent 70%)" }}
         />
-        <div className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:gap-8">
+        <div className="relative z-10 grid w-full grid-cols-1 items-center gap-12 px-6 py-20 sm:px-10 lg:grid-cols-[minmax(0,34rem)_1fr] lg:gap-12 lg:px-16">
             {/* Left — copy */}
             <div>
               <FadeUp>
