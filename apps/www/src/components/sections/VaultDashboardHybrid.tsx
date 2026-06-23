@@ -142,14 +142,14 @@ export function VaultDashboardHybrid() {
 
       {/* Main */}
       <main className="flex flex-1 flex-col">
-        <div className="flex items-center justify-between gap-3 px-5 py-3" style={{ borderBottom: "1px solid rgba(15,26,10,0.07)" }}>
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5" style={{ borderBottom: "1px solid rgba(15,26,10,0.07)" }}>
           <div className="flex-1 rounded-md px-3 py-2 text-[0.66rem]" style={{ background: PANEL, color: "rgba(15,26,10,0.4)" }}>{c.search}</div>
           <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-[0.6rem] font-bold" style={{ background: GOLD, color: FOREST }}>{initials}</div>
         </div>
 
-        <div className="flex flex-col gap-3.5 p-5">
+        <div className="flex flex-col gap-2 p-4">
           {/* STATE */}
-          <div className="rounded-lg p-4" style={{ background: PANEL }}>
+          <div className="rounded-lg p-3.5" style={{ background: PANEL }}>
             <div className="flex items-start justify-between">
               <div>
                 <div className="flex items-center gap-2">
@@ -168,7 +168,7 @@ export function VaultDashboardHybrid() {
           {/* METRIC TILES */}
           <div className="grid grid-cols-4 gap-2">
             {c.metrics.map((m: Metric) => (
-              <div key={m.label} className="rounded-lg p-2.5 text-center" style={{ background: PANEL }}>
+              <div key={m.label} className="rounded-lg p-2 text-center" style={{ background: PANEL }}>
                 <div className="text-[0.9rem] font-semibold" style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: FOREST }}>{m.value}</div>
                 <div className="mt-0.5 text-[0.48rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.45)" }}>{m.label}</div>
               </div>
@@ -202,9 +202,9 @@ export function VaultDashboardHybrid() {
           {/* DOCUMENTS — stored files, dated */}
           <div>
             <div className="mb-2 text-[0.6rem] font-semibold uppercase tracking-[0.18em]" style={{ color: "rgba(15,26,10,0.4)" }}>{c.docsTitle}</div>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-3 gap-2">
               {c.documents.map((d) => (
-                <div key={d.name} className="rounded-lg p-3" style={{ background: PANEL, opacity: d.todo ? 0.6 : 1, border: d.todo ? "1px dashed rgba(15,26,10,0.2)" : "none" }}>
+                <div key={d.name} className="rounded-lg p-2.5" style={{ background: PANEL, opacity: d.todo ? 0.6 : 1, border: d.todo ? "1px dashed rgba(15,26,10,0.2)" : "none" }}>
                   <div className="mb-2 flex items-center justify-between">
                     <FileTextIcon size={15} color={GOLD_DEEP} aria-hidden="true" />
                     <span className="rounded px-1.5 py-0.5 text-[0.44rem] font-bold uppercase tracking-wider" style={{ background: "rgba(196,160,80,0.16)", color: GOLD_DEEP }}>{d.tag}</span>
