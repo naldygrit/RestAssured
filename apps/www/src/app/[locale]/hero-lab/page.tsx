@@ -2,13 +2,13 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { HeroHeadline } from "@/components/sections/HeroHeadline";
-import { LaptopFrame } from "@/components/sections/LaptopFrame";
 import { VaultDashboard } from "@/components/sections/VaultDashboard";
 
 export const metadata: Metadata = { title: "Hero lab", robots: { index: false } };
 
-// Prototype hero (Wayflyer-style): centered headline + the full vault dashboard on
-// a laptop, as the product centerpiece, on the dark forest hero. Not linked in nav.
+// Prototype hero (Wayflyer-style): centered headline + the full vault dashboard as a
+// large floating panel cropped at the bottom (it bleeds, implying "more inside").
+// Dark forest hero, warm glow pooled beneath. Not linked in nav.
 export default async function HeroLabPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -17,7 +17,7 @@ export default async function HeroLabPage({ params }: { params: Promise<{ locale
 
   return (
     <section className="relative overflow-hidden bg-ra-forest text-ra-ivory min-h-[100dvh] flex flex-col justify-center">
-      <div className="relative z-10 mx-auto w-full max-w-5xl px-4 py-20 text-center sm:px-6">
+      <div className="relative z-10 mx-auto w-full max-w-5xl px-4 pt-20 text-center sm:px-6">
         <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-ra-amber">{t("eyebrow")}</p>
         <div className="flex justify-center text-center">
           <HeroHeadline line1={th("line1")} name={th("name")} line3={th("line3")} />
@@ -27,6 +27,10 @@ export default async function HeroLabPage({ params }: { params: Promise<{ locale
           style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "rgba(232,217,176,0.75)" }}
         >
           {t("heroSub")}
+        </p>
+        {/* Trust line — above the CTA, Wayflyer-style */}
+        <p className="mx-auto mt-5 max-w-2xl text-xs" style={{ color: "rgba(232,217,176,0.5)", letterSpacing: "0.02em" }}>
+          {t("badge")}
         </p>
         <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
           <a
@@ -43,22 +47,26 @@ export default async function HeroLabPage({ params }: { params: Promise<{ locale
             {t("cta2")}
           </Link>
         </div>
+      </div>
 
-        {/* Laptop + full vault dashboard, pooled in a warm glow */}
-        <div className="relative mt-16">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 -z-0 h-[120%] w-[120%] -translate-x-1/2 -translate-y-1/2"
-            style={{ background: "radial-gradient(50% 45% at 50% 42%, rgba(196,160,80,0.20), transparent 70%)" }}
-          />
-          <div className="relative z-10">
-            <LaptopFrame>
-              <VaultDashboard />
-            </LaptopFrame>
-          </div>
+      {/* Full vault dashboard — large floating panel, cropped at the bottom, in a warm glow */}
+      <div className="relative mt-14 flex justify-center px-4 sm:px-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 left-1/2 h-[120%] w-[90%] max-w-5xl -translate-x-1/2"
+          style={{ background: "radial-gradient(60% 60% at 50% 60%, rgba(196,160,80,0.20), transparent 70%)" }}
+        />
+        <div
+          className="relative z-10 w-full max-w-5xl overflow-hidden rounded-t-2xl"
+          style={{
+            border: "1px solid rgba(196,160,80,0.28)",
+            borderBottom: "none",
+            boxShadow: "0 40px 90px -30px rgba(0,0,0,0.7)",
+            maxHeight: "52vh",
+          }}
+        >
+          <VaultDashboard />
         </div>
-
-        <p className="mt-5 text-xs" style={{ color: "rgba(232,217,176,0.5)" }}>{t("badge")}</p>
       </div>
     </section>
   );
