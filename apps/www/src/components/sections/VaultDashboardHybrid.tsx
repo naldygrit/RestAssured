@@ -130,6 +130,10 @@ export function VaultDashboardHybrid() {
               </div>
               <span className="flex-shrink-0 rounded-md px-2.5 py-1 text-[0.6rem] font-bold" style={{ background: "rgba(196,160,80,0.18)", color: GOLD_DEEP }}>{c.completeness}</span>
             </div>
+            {/* completeness progress bar — visual for the readiness % */}
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full" style={{ background: "rgba(15,26,10,0.08)" }} aria-hidden="true">
+              <div className="h-full rounded-full" style={{ width: "90%", background: GOLD }} />
+            </div>
           </div>
 
           {/* METRIC TILES */}
