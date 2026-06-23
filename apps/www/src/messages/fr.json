@@ -81,7 +81,7 @@
     "pricingLink": "Voir tous les coffres →",
     "vaults": [
       { "tier": "Particuliers", "name": "solo", "hideName": true, "tagline": "Pour vous et vos proches", "cta": "Choisir mon coffre", "price": "€179", "extra": "", "addOns": ["+ Plénitude €100 · versé à votre notaire, RA ne perçoit rien", "+ Maintenance du coffre €69/an · vérification mensuelle", "+ Concierge €149 · clôture administrative, sans rien demander à vos proches"], "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "isMjpm": false },
-      { "tier": "Professionnels", "name": "MJPM", "tagline": "Mandataires, tuteurs, curateurs", "price": "€25", "priceSub": "/ mois · accès mandataire", "extra": "+ €2,50 par pupille / mois · Maintenance du coffre incluse", "desc": "Un coffre par majeur protégé. Tableau de bord multi-dossiers, Maintenance du coffre et transmission notariale orchestrée à la clôture.", "isMjpm": true }
+      { "tier": "Professionnels", "name": "MJPM", "tagline": "Mandataires, tuteurs, curateurs", "price": "€25", "priceSub": "/ mois · accès mandataire", "extra": "+ €2,50 par mesure / mois · Maintenance du coffre incluse", "desc": "Un coffre par majeur protégé. Tableau de bord multi-dossiers, Maintenance du coffre et transmission notariale orchestrée à la clôture.", "isMjpm": true }
     ],
     "faqLabel": "Questions fréquentes",
     "faqTitle": "Ce que vous voulez savoir",
@@ -294,38 +294,70 @@
     ]
   },
   "mjpm": {
-    "eyebrow": "Partenaires · Protection des majeurs",
-    "heading": "Le coffre du majeur. L'accès du mandataire.",
-    "sub": "RestAssured crée un coffre au nom de la personne protégée, avec des droits d'accès calés exactement sur votre mandat. Ni plus, ni moins. Votre notaire partenaire valide le mandat à la création et conserve sa clé dans l'étude.",
-    "pricingTitle": "Un tarif simple. Actif pendant toute la mesure.",
-    "accessLabel": "Accès mandataire",
-    "accessPrice": "€25",
-    "accessUnit": "/ mois",
-    "accessDesc": "Tableau de bord, alertes, accès multi-dossiers. Un abonnement par cabinet ou mandataire indépendant.",
-    "wardLabel": "Par pupille",
-    "wardPrice": "€2,50",
-    "wardUnit": "/ mois",
-    "wardDesc": "Actif pendant toute la durée de la mesure. Inclut Maintenance du coffre et Concierge. Résiliation automatique des abonnements au décès. Cesse automatiquement à la clôture ou au retrait du dossier. Sans frais d'installation, sans engagement minimum.",
-    "pricingExample": "Exemple : 20 pupilles → €25 + 20 × €2,50 = €75 / mois.",
-    "pricingBulk": "Pour les associations gérant 500+ mesures, convention tarifaire sur devis.",
-    "mandateSupportedLabel": "Mandats pris en charge",
+    "eyebrow": "RestAssured pour les mandataires judiciaires",
+    "heading": "Un coffre sécurisé pour chaque majeur que vous protégez.",
+    "sub": "RestAssured donne aux mandataires judiciaires un espace documentaire chiffré et auditable pour chaque mesure : tutelle, curatelle, sauvegarde de justice, accompagnement judiciaire. Distinct du coffre que les particuliers ouvrent en ligne, il est activé par votre notaire partenaire et conçu pour les exigences du contrôle judiciaire.",
+    "heroStats": [
+      { "value": "2,50 €", "label": "Par mesure / mois", "note": "Maintenance du coffre et Concierge inclus" },
+      { "value": "25 €", "label": "Par cabinet / mois", "note": "Sans engagement minimum" },
+      { "value": "4", "label": "Mesures prises en charge", "note": "Tutelle, curatelle, sauvegarde, MAJ" },
+      { "value": "0", "label": "Accès sans notaire", "note": "Activation notariale obligatoire" }
+    ],
+    "calloutLabel": "Un canal professionnel distinct",
+    "callout": "Ce coffre n'est pas celui qu'un particulier crée en ligne pour protéger un proche. L'accès au tableau de bord passe obligatoirement par un notaire partenaire, lors d'un rendez-vous en étude, et il est validé par RestAssured.",
+    "heroCta": "Parlez-en à votre notaire partenaire",
+    "mandateEyebrow": "Mesures prises en charge",
+    "mandateTitle": "Toutes vos mesures de protection, un seul tableau de bord.",
     "mandateTypes": [
-      "Habilitation familiale",
       "Tutelle",
       "Curatelle",
-      "Mandat de protection future (MPF)",
-      "Mandataire judiciaire à la protection des majeurs (MJPM)",
-      "Sauvegarde de justice"
+      "Sauvegarde de justice",
+      "Mesure d'accompagnement judiciaire"
     ],
+    "mandateBody": "Chaque majeur protégé est rattaché à une seule mesure. Le type apparaît dans votre tableau de bord et dans celui du notaire référent, en lecture seule pour lui. La mesure peut être modifiée si la situation juridique évolue.",
+    "featuresEyebrow": "Ce que RestAssured apporte",
+    "featuresTitle": "Conçu pour la rigueur du compte de gestion.",
     "features": [
-      { "title": "Le majeur protégé reste titulaire de son coffre", "body": "Votre mandat vous confère un accès délégué, pas la propriété du coffre. Les droits sont configurés à la création selon le régime (habilitation, tutelle, curatelle, MPF) et ne peuvent excéder votre autorité légale." },
-      { "title": "Le mandat, fondement juridique de l'accès", "body": "Le document constitutif (décision de tutelle, convention MPF, jugement d'habilitation familiale) est téléversé dans le coffre à la création. Votre notaire partenaire en confirme la validité avant que tout accès délégué ne soit activé." },
-      { "title": "Tutelle : libération de clé sur autorisation judiciaire", "body": "Lorsque la personne est dans l'incapacité totale d'agir, le tuteur peut solliciter une libération temporaire de clé sur présentation de la décision judiciaire et après autorisation du notaire. Chaque accès est consigné dans le journal d'audit. Aucune dérogation ne sort du cadre judiciaire." },
-      { "title": "Tableau de bord multi-dossiers. Transmission orchestrée.", "body": "Un seul tableau de bord pour l'ensemble de vos mesures : statut de chaque dossier, alertes d'expiration de mandat, historique des accès par coffre. À la clôture de la mesure ou au décès, le notaire désigné reçoit automatiquement le dossier de succession." }
+      { "title": "Un dossier structuré par mesure", "body": "Pièces d'identité, inventaire du patrimoine, contrats d'assurance-vie, titres de propriété, acte de désignation. Tout est réuni, chiffré et accessible selon vos seuls droits. L'inventaire exigé à l'ouverture de la mesure reste tenu à jour." },
+      { "title": "Une traçabilité opposable", "body": "Chaque accès au coffre est inscrit dans un journal d'audit chiffré. En cas de contrôle du juge des tutelles ou du procureur, vous disposez d'une preuve irréfutable de chaque action." },
+      { "title": "Une clé conservée par un notaire indépendant", "body": "Pour chaque mesure, un notaire partenaire conserve une clé d'accès. Ce notaire n'est pas nécessairement celui qui vous a accompagné : la séparation des rôles est garantie, aucun acteur seul n'ouvre le coffre." },
+      { "title": "Maintenance du coffre et Concierge inclus", "body": "La Maintenance du coffre et le Concierge sont actifs pour chaque mesure, compris dans les 2,50 € mensuels. Aucune souscription à gérer séparément." }
     ],
-    "ctaTitle": "Rejoindre le réseau pilote.",
-    "ctaSub": "Nous constituons un premier réseau de mandataires professionnels et d'études notariales partenaires. Les places de la phase pilote sont limitées. Présentez votre situation par email. L'activation est réalisée en présence de votre notaire partenaire, qui valide vos justificatifs de mandat lors d'un rendez-vous physique.",
-    "ctaButton": "Nous contacter →",
+    "stepsEyebrow": "Comment ça fonctionne",
+    "stepsTitle": "L'accès passe par votre notaire. Sans exception.",
+    "steps": [
+      { "n": "01", "title": "Votre notaire vous présente", "body": "L'accès au tableau de bord se fait uniquement par l'intermédiaire d'un notaire partenaire. Aucune inscription directe n'est possible." },
+      { "n": "02", "title": "Rendez-vous en étude", "body": "Vous présentez vos justificatifs de désignation et votre certificat national de compétence. Le notaire les vérifie et transmet la demande d'activation à RestAssured." },
+      { "n": "03", "title": "Activation du tableau de bord", "body": "RestAssured vérifie et active votre cabinet. Votre tableau de bord est opérationnel ; la facturation commence à ce moment-là." },
+      { "n": "04", "title": "Vous gérez vos mesures", "body": "Vous ajoutez chaque majeur protégé, indiquez la mesure et désignez le notaire qui conservera la clé. Maintenance du coffre et Concierge sont compris." }
+    ],
+    "pricingEyebrow": "Tarification",
+    "pricingTitle": "Simple et prévisible.",
+    "priceOrgLabel": "Par cabinet",
+    "priceOrg": "25 €",
+    "priceOrgUnit": "/ mois",
+    "priceOrgFeatures": [
+      "Tableau de bord complet",
+      "Mesures illimitées",
+      "Sans engagement minimum",
+      "Activation par notaire partenaire"
+    ],
+    "priceWardLabel": "Par mesure / mois",
+    "priceWard": "2,50 €",
+    "priceWardUnit": "facturation à l'usage",
+    "priceWardFeatures": [
+      "Coffre chiffré, accès réparti entre trois détenteurs",
+      "Maintenance du coffre incluse",
+      "Concierge inclus",
+      "Facturation interrompue dès le retrait de la mesure"
+    ],
+    "pricingExample": "Exemple : 10 mesures actives = 25 € + (10 × 2,50 €) = 50 € / mois. La facturation s'arrête immédiatement au retrait d'une mesure ou à la mainlevée.",
+    "pricingBulk": "Pour les associations gérant 500 mesures et plus, convention tarifaire sur devis.",
+    "ctaEyebrow": "Demander l'accès",
+    "ctaTitle": "L'accès se fait par votre notaire partenaire.",
+    "ctaSub": "Parlez de RestAssured à votre étude habituelle. Si elle n'est pas encore partenaire, elle peut demander son activation depuis son propre espace. Aucune inscription directe n'est possible.",
+    "ctaButton": "Contacter notre équipe",
+    "ctaSecondary": "Espace notaires",
     "ctaEmail": "partenaires@restassured.fr"
   },
   "roiCalc": {
