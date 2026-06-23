@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { HeroHeadline }      from "@/components/sections/HeroHeadline";
-import { VaultDashboard }    from "@/components/sections/VaultDashboard";
+import { VaultDashboardHybrid } from "@/components/sections/VaultDashboardHybrid";
 import { HowItWorksCards }   from "@/components/sections/HowItWorksCards";
 import { TimelineSection }   from "@/components/sections/TimelineSection";
 import { VaultCardsSection } from "@/components/sections/VaultCardsSection";
@@ -104,7 +104,7 @@ export default async function HomePage({
                   WebkitMaskImage: "linear-gradient(to right, #000 72%, transparent 97%)",
                 }}
               >
-                <VaultDashboard />
+                <VaultDashboardHybrid />
               </div>
             </div>
           </div>
