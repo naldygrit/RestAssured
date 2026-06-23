@@ -1,8 +1,8 @@
 {
   "hero": {
-    "line1": "Préparez votre",
-    "name": "transmission.",
-    "line3": "Sereinement.",
+    "line1": "Préparez votre transmission.",
+    "name": "Sereinement.",
+    "line3": "",
     "cardStatus": "COFFRE SOLO",
     "cardOwner": "Marie-Claire Fontaine",
     "cardActive": "Actif",

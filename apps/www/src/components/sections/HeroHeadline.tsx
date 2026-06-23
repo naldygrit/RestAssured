@@ -13,10 +13,11 @@ export function HeroHeadline({ line1, name, line3 }: Props) {
   const className = "mb-4 text-display font-medium leading-none text-balance break-words";
   const style = { fontFamily: "var(--font-playfair), Georgia, serif", lineHeight: "1.12" };
 
-  // line1 + gold accent word inline (same line); line3 on its own line below.
+  // line1 on the first line(s); gold accent word (the benefit) on its own line below.
   const content = (
     <>
-      <span style={{ color: "#e8d9b0" }}>{line1}</span>{" "}
+      <span style={{ color: "#e8d9b0" }}>{line1}</span>
+      <br />
       <span style={{ color: "#c4a050", fontStyle: "italic" }}>{name}</span>
       {line3 && (
         <>
