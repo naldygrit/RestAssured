@@ -46,7 +46,7 @@ const COPY = {
     docsTitle: "Documents",
     documents: [
       { name: "Testament olographe", tag: "Copie" },
-      { name: "Volontés funéraires", tag: "Scellé" },
+      { name: "Volontés personnelles", tag: "Scellé" },
       { name: "Mandat de protection future", tag: "Scellé" },
       { name: "Contrat d'assurance-vie", tag: "Scellé" },
       { name: "Lettres à mes proches", tag: "Scellé" },
@@ -84,7 +84,7 @@ const COPY = {
     docsTitle: "Documents",
     documents: [
       { name: "Holographic will", tag: "Copy" },
-      { name: "Funeral wishes", tag: "Sealed" },
+      { name: "Personal wishes", tag: "Sealed" },
       { name: "Future protection mandate", tag: "Sealed" },
       { name: "Life-insurance policy", tag: "Sealed" },
       { name: "Letters to loved ones", tag: "Sealed" },
