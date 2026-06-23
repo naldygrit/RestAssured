@@ -296,7 +296,7 @@
   "mjpm": {
     "eyebrow": "RestAssured pour les mandataires judiciaires",
     "heading": "Un coffre sécurisé pour chaque majeur que vous protégez.",
-    "sub": "RestAssured donne aux mandataires judiciaires un espace documentaire chiffré et auditable pour chaque mesure : tutelle, curatelle, sauvegarde de justice, accompagnement judiciaire. Distinct du coffre que les particuliers ouvrent en ligne, il est activé par votre notaire partenaire et conçu pour les exigences du contrôle judiciaire.",
+    "sub": "RestAssured vous donne un espace documentaire chiffré et auditable pour chaque mesure : tutelle, curatelle, sauvegarde de justice, accompagnement judiciaire. Distinct du coffre que les particuliers ouvrent en ligne, il est activé par votre notaire partenaire et conçu pour les exigences du contrôle judiciaire.",
     "heroStats": [
       { "value": "2,50 €", "label": "Par mesure / mois", "note": "Maintenance du coffre et Concierge inclus" },
       { "value": "25 €", "label": "Par cabinet / mois", "note": "Sans engagement minimum" },
@@ -354,7 +354,7 @@
     "pricingExample": "Exemple : 10 mesures actives = 25 € + (10 × 2,50 €) = 50 € / mois. La facturation s'arrête immédiatement au retrait d'une mesure ou à la mainlevée.",
     "pricingBulk": "Pour les associations gérant 500 mesures et plus, convention tarifaire sur devis.",
     "ctaEyebrow": "Demander l'accès",
-    "ctaTitle": "L'accès se fait par votre notaire partenaire.",
+    "ctaTitle": "Tout commence par votre notaire partenaire.",
     "ctaSub": "Parlez de RestAssured à votre étude habituelle. Si elle n'est pas encore partenaire, elle peut demander son activation depuis son propre espace. Aucune inscription directe n'est possible.",
     "ctaButton": "Contacter notre équipe",
     "ctaSecondary": "Espace notaires",

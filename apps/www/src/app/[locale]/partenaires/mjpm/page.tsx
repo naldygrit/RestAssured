@@ -17,19 +17,19 @@ const serif = { fontFamily: "var(--font-playfair), Georgia, serif" } as const;
 const goldHair = "0.5px solid rgba(196,160,80,0.2)";
 const ivoryMuted = "rgba(232,217,176,0.6)";
 
-// Server-renderable inline icons (no client component, no hydration cost)
+// Server-renderable inline icons (Lucide, 24-grid; no client component, no hydration cost)
 const icons: Record<string, React.ReactNode> = {
   file: (
-    <path d="M6 2.5h7L17.5 7v10.5a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z M13 2.5V7h4.5" />
+    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4 M10 9H8 M16 13H8 M16 17H8" />
   ),
   scale: (
-    <path d="M12 3.5v14 M5 7.5h14 M8.5 6 5 12.5h7L8.5 6Z M15.5 6 12 12.5h7L15.5 6Z M8 17.5h8" />
+    <path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z M2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z M7 21h10 M12 3v18 M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2" />
   ),
   key: (
-    <path d="M14.5 4.5a4 4 0 1 1-3.4 6.1L5 17.5H3v-2l.8-.8H6v-2.2l1.4-1.4A4 4 0 0 1 14.5 4.5Z M15.5 7.5h.01" />
+    <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 1 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z M16.5 7.5h.01" />
   ),
   users: (
-    <path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M2.5 18.5a5.5 5.5 0 0 1 11 0 M15 5.5a3 3 0 0 1 0 6 M16 13.2a5.5 5.5 0 0 1 3.5 5.3" />
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 7a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75" />
   ),
 };
 const featureIcons = ["file", "scale", "key", "users"];
@@ -182,10 +182,10 @@ export default async function MjpmPage({ params }: { params: Promise<{ locale: s
                     <svg
                       width="20"
                       height="20"
-                      viewBox="0 0 22 22"
+                      viewBox="0 0 24 24"
                       fill="none"
                       stroke="var(--ra-forest)"
-                      strokeWidth="1.7"
+                      strokeWidth="1.6"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     >

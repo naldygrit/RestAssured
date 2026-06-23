@@ -294,7 +294,7 @@
   "mjpm": {
     "eyebrow": "RestAssured for judicial guardians",
     "heading": "A secure vault for every adult you protect.",
-    "sub": "RestAssured gives judicial guardians an encrypted, auditable document space for every measure: guardianship, curatorship, judicial safeguard, judicial assistance. Distinct from the vault individuals open online, it is activated by your partner notaire and built for the demands of judicial oversight.",
+    "sub": "RestAssured gives you an encrypted, auditable document space for every measure: guardianship, curatorship, judicial safeguard, judicial assistance. Distinct from the vault individuals open online, it is activated by your partner notaire and built for the demands of judicial oversight.",
     "heroStats": [
       { "value": "2,50 €", "label": "Per measure / month", "note": "Vault maintenance and Concierge included" },
       { "value": "25 €", "label": "Per office / month", "note": "No minimum commitment" },
@@ -352,7 +352,7 @@
     "pricingExample": "Example: 10 active measures = 25 € + (10 × 2,50 €) = 50 € / month. Billing stops immediately when a measure is removed or the mandate is lifted.",
     "pricingBulk": "For associations managing 500 measures or more, volume pricing on request.",
     "ctaEyebrow": "Request access",
-    "ctaTitle": "Access runs through your partner notaire.",
+    "ctaTitle": "It all starts with your partner notaire.",
     "ctaSub": "Mention RestAssured to your usual notaire office. If it is not yet a partner, it can request activation from its own dashboard. No direct sign-up is possible.",
     "ctaButton": "Contact our team",
     "ctaSecondary": "Notaire space",
