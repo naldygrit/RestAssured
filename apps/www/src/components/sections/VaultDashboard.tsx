@@ -124,8 +124,8 @@ export function VaultDashboard() {
             </span>
           </div>
 
-          {/* Fragments */}
-          <div className="rounded-lg p-4" style={{ border: "1px solid rgba(15,26,10,0.08)" }}>
+          {/* Fragments — highlighted: the zero-access differentiator */}
+          <div className="rounded-lg p-4" style={{ border: "1px solid rgba(196,160,80,0.45)", background: "rgba(196,160,80,0.05)" }}>
             <div className="mb-3 text-[0.6rem] font-semibold uppercase tracking-[0.18em]" style={{ color: GOLD_DEEP, fontFamily: "var(--font-geist-mono), monospace" }}>
               {t("shardsLabel")}
             </div>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { HeroHeadline }      from "@/components/sections/HeroHeadline";
-import { HeroVaultCard }     from "@/components/sections/HeroVaultCard";
+import { VaultDashboard }    from "@/components/sections/VaultDashboard";
 import { HowItWorksCards }   from "@/components/sections/HowItWorksCards";
 import { TimelineSection }   from "@/components/sections/TimelineSection";
 import { VaultCardsSection } from "@/components/sections/VaultCardsSection";
@@ -48,9 +48,10 @@ export default async function HomePage({
   return (
     <>
       {/* 1. Hero */}
-      <section className="bg-ra-forest text-ra-ivory min-h-[100dvh] flex flex-col justify-center">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 w-full">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <section className="relative overflow-hidden bg-ra-forest text-ra-ivory min-h-[100dvh] flex flex-col justify-center">
+        <div className="mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12">
+            {/* Left — copy */}
             <div>
               <FadeUp>
                 <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-ra-amber">
@@ -60,7 +61,7 @@ export default async function HomePage({
               <HeroHeadline line1={th("line1")} name={th("name")} line3={th("line3")} />
               <FadeUp delay={0.35}>
                 <p
-                  className="mb-6 text-lg leading-relaxed sm:text-xl"
+                  className="mb-6 mt-4 max-w-md text-lg leading-relaxed sm:text-xl"
                   style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "rgba(232,217,176,0.75)" }}
                 >
                   {t("heroSub")}
@@ -83,15 +84,19 @@ export default async function HomePage({
                 </p>
               </FadeUp>
             </div>
-            <div className="relative hidden lg:flex lg:items-center lg:justify-center">
-              {/* cinematic lift — soft warm glow so the ivory vault card reads as lit, not just placed */}
+
+            {/* Right — full vault dashboard, complete (no fade) */}
+            <div className="relative hidden lg:block">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{ background: "radial-gradient(52% 50% at 50% 48%, rgba(196,160,80,0.18), transparent 70%)" }}
+                className="pointer-events-none absolute -inset-8"
+                style={{ background: "radial-gradient(55% 55% at 50% 45%, rgba(196,160,80,0.16), transparent 70%)" }}
               />
-              <div className="relative z-10">
-                <HeroVaultCard />
+              <div
+                className="relative z-10 overflow-hidden rounded-xl"
+                style={{ border: "1px solid rgba(196,160,80,0.3)", boxShadow: "0 40px 90px -30px rgba(0,0,0,0.7)" }}
+              >
+                <VaultDashboard />
               </div>
             </div>
           </div>
