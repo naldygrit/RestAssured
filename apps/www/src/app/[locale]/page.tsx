@@ -83,8 +83,16 @@ export default async function HomePage({
                 </p>
               </FadeUp>
             </div>
-            <div className="hidden lg:flex lg:items-center lg:justify-center">
-              <HeroVaultCard />
+            <div className="relative hidden lg:flex lg:items-center lg:justify-center">
+              {/* cinematic lift — soft warm glow so the ivory vault card reads as lit, not just placed */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{ background: "radial-gradient(52% 50% at 50% 48%, rgba(196,160,80,0.18), transparent 70%)" }}
+              />
+              <div className="relative z-10">
+                <HeroVaultCard />
+              </div>
             </div>
           </div>
         </div>
