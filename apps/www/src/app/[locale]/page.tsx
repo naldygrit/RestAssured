@@ -98,8 +98,6 @@ export default async function HomePage({
                   maxHeight: "82vh",
                   border: "1px solid rgba(196,160,80,0.28)",
                   boxShadow: "0 40px 90px -30px rgba(0,0,0,0.7)",
-                  maskImage: "linear-gradient(to bottom, #000 90%, transparent)",
-                  WebkitMaskImage: "linear-gradient(to bottom, #000 90%, transparent)",
                 }}
               >
                 <VaultDashboardHybrid />
