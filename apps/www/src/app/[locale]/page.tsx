@@ -160,7 +160,7 @@ export default async function HomePage({
         >
           <Image
             src="/images/couple-notaire.jpg"
-            alt="Un couple signe leur coffre-fort testamentaire chez le notaire"
+            alt="Un couple prépare sa transmission chez le notaire"
             fill
             className="object-cover"
             style={{ objectPosition: "center 70%", opacity: 0.65 }}
