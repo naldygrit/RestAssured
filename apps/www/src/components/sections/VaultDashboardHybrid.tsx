@@ -11,6 +11,8 @@ import {
   PaperPlaneTiltIcon,
   PulseIcon,
   SealCheckIcon,
+  BellIcon,
+  CaretDownIcon,
 } from "@phosphor-icons/react";
 
 type Metric = { label: string; value: string };
@@ -113,7 +115,18 @@ export function VaultDashboardHybrid() {
       <main className="flex flex-1 flex-col">
         <div className="flex items-center justify-between gap-3 px-4 py-2.5" style={{ borderBottom: "1px solid rgba(15,26,10,0.07)" }}>
           <div className="flex-1 rounded-md px-3 py-2 text-[0.66rem]" style={{ background: PANEL, color: "rgba(15,26,10,0.4)" }}>{c.search}</div>
-          <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-[0.6rem] font-bold" style={{ background: GOLD, color: FOREST }}>{initials}</div>
+          <div className="flex flex-shrink-0 items-center gap-3">
+            {/* notification bell + status dot */}
+            <div className="relative">
+              <BellIcon size={15} color="rgba(15,26,10,0.5)" aria-hidden="true" />
+              <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full" style={{ background: AMBER, border: "1px solid #faf8f2" }} aria-hidden="true" />
+            </div>
+            {/* account menu — logout lives here */}
+            <div className="flex items-center gap-1">
+              <div className="flex h-6 w-6 items-center justify-center rounded-full text-[0.6rem] font-bold" style={{ background: GOLD, color: FOREST }}>{initials}</div>
+              <CaretDownIcon size={10} color="rgba(15,26,10,0.4)" aria-hidden="true" />
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-col gap-3 p-5">
