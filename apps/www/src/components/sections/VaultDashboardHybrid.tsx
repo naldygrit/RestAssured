@@ -13,7 +13,7 @@ import {
   SealCheckIcon,
 } from "@phosphor-icons/react";
 
-type Doc = { name: string; tag: string; todo?: boolean };
+type Doc = { name: string; date: string; tag: string; todo?: boolean };
 type Asset = { name: string; note: string };
 type Metric = { label: string; value: string };
 
@@ -23,11 +23,11 @@ const FOREST = "#0f1a0a";
 const PANEL = "#f1ece1";
 
 const NAV = {
-  fr: ["Tableau de bord", "Documents", "Patrimoine", "Bénéficiaires", "Notaire", "Clé & fragments"],
-  en: ["Dashboard", "Documents", "Assets", "Beneficiaries", "Notaire", "Key & shards"],
+  fr: ["Tableau de bord", "Documents", "Patrimoine", "Bénéficiaires", "Notaire", "Clé & fragments", "Transmission"],
+  en: ["Dashboard", "Documents", "Assets", "Beneficiaries", "Notaire", "Key & shards", "Transfer"],
 } as const;
 
-const NAV_ICONS = [SquaresFourIcon, FileTextIcon, BankIcon, UsersIcon, ScalesIcon, KeyIcon];
+const NAV_ICONS = [SquaresFourIcon, FileTextIcon, BankIcon, UsersIcon, ScalesIcon, KeyIcon, PaperPlaneTiltIcon];
 
 const COPY = {
   fr: {
@@ -39,18 +39,18 @@ const COPY = {
       { label: "Documents", value: "6" },
       { label: "Patrimoine", value: "4" },
       { label: "Bénéficiaires", value: "3" },
-      { label: "Clé", value: "2/3" },
+      { label: "Notaire", value: "Confirmé" },
     ],
     todoLabel: "Votre prochaine étape",
     todo: "Ajoutez vos directives anticipées",
     docsTitle: "Documents",
     documents: [
-      { name: "Testament olographe", tag: "Copie" },
-      { name: "Volontés personnelles", tag: "Scellé" },
-      { name: "Mandat de protection future", tag: "Scellé" },
-      { name: "Contrat d'assurance-vie", tag: "Scellé" },
-      { name: "Lettres à mes proches", tag: "Scellé" },
-      { name: "Directives anticipées", tag: "À ajouter", todo: true },
+      { name: "Testament olographe", date: "12 mars 2024", tag: "Copie" },
+      { name: "Volontés personnelles", date: "5 avr. 2024", tag: "Scellé" },
+      { name: "Mandat de protection future", date: "18 nov. 2023", tag: "Scellé" },
+      { name: "Contrat d'assurance-vie", date: "3 janv. 2023", tag: "Scellé" },
+      { name: "Lettres à mes proches", date: "2 juin 2024", tag: "Scellé" },
+      { name: "Directives anticipées", date: "—", tag: "À ajouter", todo: true },
     ] as Doc[],
     patriTitle: "Patrimoine",
     assets: [
@@ -77,18 +77,18 @@ const COPY = {
       { label: "Documents", value: "6" },
       { label: "Assets", value: "4" },
       { label: "Beneficiaries", value: "3" },
-      { label: "Key", value: "2/3" },
+      { label: "Notaire", value: "Confirmed" },
     ],
     todoLabel: "Your next step",
     todo: "Add your advance directives",
     docsTitle: "Documents",
     documents: [
-      { name: "Holographic will", tag: "Copy" },
-      { name: "Personal wishes", tag: "Sealed" },
-      { name: "Future protection mandate", tag: "Sealed" },
-      { name: "Life-insurance policy", tag: "Sealed" },
-      { name: "Letters to loved ones", tag: "Sealed" },
-      { name: "Advance directives", tag: "To add", todo: true },
+      { name: "Holographic will", date: "12 Mar 2024", tag: "Copy" },
+      { name: "Personal wishes", date: "5 Apr 2024", tag: "Sealed" },
+      { name: "Future protection mandate", date: "18 Nov 2023", tag: "Sealed" },
+      { name: "Life-insurance policy", date: "3 Jan 2023", tag: "Sealed" },
+      { name: "Letters to loved ones", date: "2 Jun 2024", tag: "Sealed" },
+      { name: "Advance directives", date: "—", tag: "To add", todo: true },
     ] as Doc[],
     patriTitle: "Assets",
     assets: [
@@ -108,14 +108,15 @@ const COPY = {
   },
 } as const;
 
-// Hybrid Tableau de bord — three distinct layers: STATE (readiness + metrics + next
-// step), DOCUMENTS (stored files) and PATRIMOINE (assets) kept separate, and the
-// MAINTENANCE strip (monthly check — locked framing, never "Veille"/continuous).
+// Hybrid Tableau de bord — state-led (readiness + metrics + next step), three distinct
+// layers (Documents / Patrimoine / Maintenance), plus the strengths adopted from the
+// files-list version: full Fragments A/B/C reveal, dated documents, Transmission nav.
 export function VaultDashboardHybrid() {
   const t = useTranslations("hero");
   const locale = useLocale() === "en" ? "en" : "fr";
   const c = COPY[locale];
   const nav = NAV[locale];
+  const shards = t.raw("shards") as string[];
   const owner = t("cardOwner");
   const initials = owner.split(" ").map((w) => w[0]).slice(0, 2).join("");
 
@@ -130,7 +131,7 @@ export function VaultDashboardHybrid() {
           const Icon = NAV_ICONS[i];
           const active = i === 0;
           return (
-            <div key={label} className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[0.68rem]"
+            <div key={label} className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[0.66rem]"
               style={active ? { background: "rgba(196,160,80,0.18)", color: FOREST, fontWeight: 600 } : { color: "rgba(15,26,10,0.55)" }}>
               <Icon size={14} weight={active ? "fill" : "regular"} color={active ? GOLD_DEEP : "rgba(15,26,10,0.5)"} aria-hidden="true" />
               <span className="truncate">{label}</span>
@@ -168,8 +169,8 @@ export function VaultDashboardHybrid() {
           <div className="grid grid-cols-4 gap-2">
             {c.metrics.map((m: Metric) => (
               <div key={m.label} className="rounded-lg p-2.5 text-center" style={{ background: PANEL }}>
-                <div className="text-[0.95rem] font-semibold" style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: FOREST }}>{m.value}</div>
-                <div className="mt-0.5 text-[0.5rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.45)" }}>{m.label}</div>
+                <div className="text-[0.9rem] font-semibold" style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: FOREST }}>{m.value}</div>
+                <div className="mt-0.5 text-[0.48rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.45)" }}>{m.label}</div>
               </div>
             ))}
           </div>
@@ -183,7 +184,22 @@ export function VaultDashboardHybrid() {
             <span className="flex-shrink-0 text-[0.8rem] font-bold" style={{ color: GOLD_DEEP }}>→</span>
           </div>
 
-          {/* DOCUMENTS — stored files */}
+          {/* FRAGMENTS A/B/C — the zero-access proof (adopted from files-list) */}
+          <div className="rounded-lg p-4" style={{ border: "1px solid rgba(196,160,80,0.45)", background: "rgba(196,160,80,0.05)" }}>
+            <div className="mb-3 text-[0.58rem] font-semibold uppercase tracking-[0.18em]" style={{ color: GOLD_DEEP, fontFamily: "var(--font-geist-mono), monospace" }}>
+              {t("shardsLabel")}
+            </div>
+            <div className="flex items-stretch gap-2">
+              {shards.map((shard, i) => (
+                <div key={i} className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 py-2" style={{ background: PANEL }}>
+                  <KeyIcon size={12} weight="fill" color={GOLD} aria-hidden="true" className="flex-shrink-0" />
+                  <span className="truncate text-[0.58rem]" style={{ color: "rgba(15,26,10,0.72)" }}>{shard}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* DOCUMENTS — stored files, dated */}
           <div>
             <div className="mb-2 text-[0.6rem] font-semibold uppercase tracking-[0.18em]" style={{ color: "rgba(15,26,10,0.4)" }}>{c.docsTitle}</div>
             <div className="grid grid-cols-3 gap-2.5">
@@ -191,15 +207,16 @@ export function VaultDashboardHybrid() {
                 <div key={d.name} className="rounded-lg p-3" style={{ background: PANEL, opacity: d.todo ? 0.6 : 1, border: d.todo ? "1px dashed rgba(15,26,10,0.2)" : "none" }}>
                   <div className="mb-2 flex items-center justify-between">
                     <FileTextIcon size={15} color={GOLD_DEEP} aria-hidden="true" />
-                    <span className="rounded px-1.5 py-0.5 text-[0.46rem] font-bold uppercase tracking-wider" style={{ background: "rgba(196,160,80,0.16)", color: GOLD_DEEP }}>{d.tag}</span>
+                    <span className="rounded px-1.5 py-0.5 text-[0.44rem] font-bold uppercase tracking-wider" style={{ background: "rgba(196,160,80,0.16)", color: GOLD_DEEP }}>{d.tag}</span>
                   </div>
                   <div className="text-[0.62rem] font-medium leading-tight" style={{ color: FOREST }}>{d.name}</div>
+                  <div className="mt-1 text-[0.5rem]" style={{ fontFamily: "var(--font-geist-mono), monospace", color: "rgba(15,26,10,0.4)" }}>{d.date}</div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* PATRIMOINE — assets, distinct from documents, kept à jour */}
+          {/* PATRIMOINE — assets, distinct, kept à jour */}
           <div>
             <div className="mb-2 text-[0.6rem] font-semibold uppercase tracking-[0.18em]" style={{ color: "rgba(15,26,10,0.4)" }}>{c.patriTitle}</div>
             <div className="space-y-2">
