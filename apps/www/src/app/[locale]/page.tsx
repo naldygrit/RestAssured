@@ -90,16 +90,19 @@ export default async function HomePage({
               </FadeUp>
             </div>
 
-            {/* Right — full vault dashboard, fully visible (no right bleed), bottom fades */}
-            <div className="hidden lg:block">
+            {/* Right — full vault dashboard, anchored left of its cell, bleeding off the right edge */}
+            <div className="relative hidden lg:block" style={{ minHeight: "540px" }}>
               <div
-                className="w-full overflow-hidden rounded-xl"
+                className="absolute left-0 w-[840px] max-w-none overflow-hidden rounded-l-2xl"
                 style={{
+                  top: "50%",
+                  transform: "translateY(-50%)",
                   maxHeight: "82vh",
                   border: "1px solid rgba(196,160,80,0.28)",
+                  borderRight: "none",
                   boxShadow: "0 40px 90px -30px rgba(0,0,0,0.7)",
-                  maskImage: "linear-gradient(to bottom, #000 90%, transparent)",
-                  WebkitMaskImage: "linear-gradient(to bottom, #000 90%, transparent)",
+                  maskImage: "linear-gradient(to right, #000 72%, transparent 97%)",
+                  WebkitMaskImage: "linear-gradient(to right, #000 72%, transparent 97%)",
                 }}
               >
                 <VaultDashboardHybrid />

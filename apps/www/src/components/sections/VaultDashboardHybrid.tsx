@@ -116,6 +116,7 @@ export function VaultDashboardHybrid() {
   const locale = useLocale() === "en" ? "en" : "fr";
   const c = COPY[locale];
   const nav = NAV[locale];
+  const shards = t.raw("shards") as string[];
   const owner = t("cardOwner");
   const initials = owner.split(" ").map((w) => w[0]).slice(0, 2).join("");
 
@@ -181,6 +182,21 @@ export function VaultDashboardHybrid() {
               <div className="mt-0.5 text-[0.72rem] font-medium" style={{ color: FOREST }}>{c.todo}</div>
             </div>
             <span className="flex-shrink-0 text-[0.8rem] font-bold" style={{ color: GOLD_DEEP }}>→</span>
+          </div>
+
+          {/* FRAGMENTS A/B/C — the zero-access proof (adopted from files-list) */}
+          <div className="rounded-lg p-4" style={{ border: "1px solid rgba(196,160,80,0.45)", background: "rgba(196,160,80,0.05)" }}>
+            <div className="mb-3 text-[0.58rem] font-semibold uppercase tracking-[0.18em]" style={{ color: GOLD_DEEP, fontFamily: "var(--font-geist-mono), monospace" }}>
+              {t("shardsLabel")}
+            </div>
+            <div className="flex items-stretch gap-2">
+              {shards.map((shard, i) => (
+                <div key={i} className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 py-2" style={{ background: PANEL }}>
+                  <KeyIcon size={12} weight="fill" color={GOLD} aria-hidden="true" className="flex-shrink-0" />
+                  <span className="truncate text-[0.58rem]" style={{ color: "rgba(15,26,10,0.72)" }}>{shard}</span>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* DOCUMENTS — stored files, dated */}
