@@ -78,8 +78,8 @@ export default async function HomePage({
                     {t("cta1")}
                   </a>
                   <Link href="/notaires"
-                    className="rounded border px-5 py-2.5 text-sm font-semibold transition-[transform,colors] duration-100 hover:border-ra-ivory/40 hover:text-ra-ivory active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
-                    style={{ color: "rgba(232,217,176,0.6)", borderColor: "rgba(232,217,176,0.35)" }}
+                    className="text-sm font-semibold transition-colors duration-100 hover:text-ra-ivory active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
+                    style={{ color: "rgba(232,217,176,0.6)" }}
                   >
                     {t("cta2")}
                   </Link>
@@ -93,8 +93,10 @@ export default async function HomePage({
             {/* Right — full vault dashboard, anchored left of its cell, bleeding off the right edge */}
             <div className="relative hidden lg:block" style={{ minHeight: "540px" }}>
               <div
-                className="absolute left-0 top-1/2 w-[840px] max-w-none -translate-y-1/2 overflow-hidden rounded-l-2xl"
+                className="absolute left-0 w-[840px] max-w-none overflow-hidden rounded-l-2xl"
                 style={{
+                  top: "50%",
+                  transform: "translateY(calc(-50% + 20px))",
                   border: "1px solid rgba(196,160,80,0.28)",
                   borderRight: "none",
                   boxShadow: "0 40px 90px -30px rgba(0,0,0,0.7)",
