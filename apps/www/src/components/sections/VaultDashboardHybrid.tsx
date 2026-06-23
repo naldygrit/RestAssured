@@ -4,6 +4,7 @@ import { useTranslations, useLocale } from "next-intl";
 import {
   SquaresFourIcon,
   FileTextIcon,
+  BankIcon,
   UsersIcon,
   ScalesIcon,
   KeyIcon,
@@ -12,7 +13,8 @@ import {
   SealCheckIcon,
 } from "@phosphor-icons/react";
 
-type Inv = { name: string; tag: string; todo?: boolean };
+type Doc = { name: string; tag: string; todo?: boolean };
+type Asset = { name: string; note: string };
 type Metric = { label: string; value: string };
 
 const GOLD = "#c4a050";
@@ -21,35 +23,43 @@ const FOREST = "#0f1a0a";
 const PANEL = "#f1ece1";
 
 const NAV = {
-  fr: ["Tableau de bord", "Documents", "Bénéficiaires", "Notaire", "Clé & fragments", "Transmission"],
-  en: ["Dashboard", "Documents", "Beneficiaries", "Notaire", "Key & shards", "Transfer"],
+  fr: ["Tableau de bord", "Documents", "Patrimoine", "Bénéficiaires", "Notaire", "Clé & fragments"],
+  en: ["Dashboard", "Documents", "Assets", "Beneficiaries", "Notaire", "Key & shards"],
 } as const;
+
+const NAV_ICONS = [SquaresFourIcon, FileTextIcon, BankIcon, UsersIcon, ScalesIcon, KeyIcon];
 
 const COPY = {
   fr: {
     ready: "Votre coffre est prêt",
     notaire: "Maître Leroux, notaire · Bordeaux",
-    heartbeat: "Présence confirmée · ce mois-ci",
+    maintenance: "À jour · vérifié ce mois-ci",
     completeness: "Complet à 90 %",
     metrics: [
       { label: "Documents", value: "6" },
+      { label: "Patrimoine", value: "4" },
       { label: "Bénéficiaires", value: "3" },
       { label: "Clé", value: "2/3" },
-      { label: "Notaire", value: "Confirmé" },
     ],
     todoLabel: "Votre prochaine étape",
     todo: "Ajoutez vos directives anticipées",
-    docsTitle: "Vos documents",
-    inventory: [
+    docsTitle: "Documents",
+    documents: [
       { name: "Testament olographe", tag: "Copie" },
       { name: "Volontés funéraires", tag: "Scellé" },
-      { name: "Inventaire des biens", tag: "Scellé" },
-      { name: "Assurance-vie", tag: "Scellé" },
+      { name: "Mandat de protection future", tag: "Scellé" },
+      { name: "Contrat d'assurance-vie", tag: "Scellé" },
       { name: "Lettres à mes proches", tag: "Scellé" },
       { name: "Directives anticipées", tag: "À ajouter", todo: true },
-    ] as Inv[],
-    auditTitle: "Journal d'audit",
-    auditLine: "147 entrées scellées et horodatées",
+    ] as Doc[],
+    patriTitle: "Patrimoine",
+    assets: [
+      { name: "Résidence principale, Bordeaux", note: "À jour" },
+      { name: "Comptes bancaires", note: "2 · suivis" },
+      { name: "Assurance-vie AXA", note: "À jour" },
+    ] as Asset[],
+    maintTitle: "Maintenance du coffre",
+    maintLines: ["Vérification mensuelle · 30 s", "Bénéficiaires joignables", "Notaire prévenu si besoin"],
     beneTitle: "Bénéficiaires",
     bene: [
       { name: "Hugo Fontaine", rel: "Fils" },
@@ -61,27 +71,33 @@ const COPY = {
   en: {
     ready: "Your vault is ready",
     notaire: "Maître Leroux, notaire · Bordeaux",
-    heartbeat: "Presence confirmed · this month",
+    maintenance: "Up to date · checked this month",
     completeness: "90% complete",
     metrics: [
       { label: "Documents", value: "6" },
+      { label: "Assets", value: "4" },
       { label: "Beneficiaries", value: "3" },
       { label: "Key", value: "2/3" },
-      { label: "Notaire", value: "Confirmed" },
     ],
     todoLabel: "Your next step",
     todo: "Add your advance directives",
-    docsTitle: "Your documents",
-    inventory: [
+    docsTitle: "Documents",
+    documents: [
       { name: "Holographic will", tag: "Copy" },
       { name: "Funeral wishes", tag: "Sealed" },
-      { name: "Asset inventory", tag: "Sealed" },
-      { name: "Life insurance", tag: "Sealed" },
+      { name: "Future protection mandate", tag: "Sealed" },
+      { name: "Life-insurance policy", tag: "Sealed" },
       { name: "Letters to loved ones", tag: "Sealed" },
       { name: "Advance directives", tag: "To add", todo: true },
-    ] as Inv[],
-    auditTitle: "Audit log",
-    auditLine: "147 entries sealed and timestamped",
+    ] as Doc[],
+    patriTitle: "Assets",
+    assets: [
+      { name: "Primary residence, Bordeaux", note: "Up to date" },
+      { name: "Bank accounts", note: "2 · tracked" },
+      { name: "AXA life insurance", note: "Up to date" },
+    ] as Asset[],
+    maintTitle: "Vault maintenance",
+    maintLines: ["Monthly check · 30 s", "Beneficiaries reachable", "Notaire alerted if needed"],
     beneTitle: "Beneficiaries",
     bene: [
       { name: "Hugo Fontaine", rel: "Son" },
@@ -92,10 +108,9 @@ const COPY = {
   },
 } as const;
 
-const NAV_ICONS = [SquaresFourIcon, FileTextIcon, UsersIcon, ScalesIcon, KeyIcon, PaperPlaneTiltIcon];
-
-// Hybrid Tableau de bord: leads with STATE (readiness + metrics + next step), then
-// the FILES (inventory), then protection + beneficiaries. "Tableau de bord" active.
+// Hybrid Tableau de bord — three distinct layers: STATE (readiness + metrics + next
+// step), DOCUMENTS (stored files) and PATRIMOINE (assets) kept separate, and the
+// MAINTENANCE strip (monthly check — locked framing, never "Veille"/continuous).
 export function VaultDashboardHybrid() {
   const t = useTranslations("hero");
   const locale = useLocale() === "en" ? "en" : "fr";
@@ -113,7 +128,7 @@ export function VaultDashboardHybrid() {
         </div>
         {nav.map((label, i) => {
           const Icon = NAV_ICONS[i];
-          const active = i === 0; // Tableau de bord
+          const active = i === 0;
           return (
             <div key={label} className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[0.68rem]"
               style={active ? { background: "rgba(196,160,80,0.18)", color: FOREST, fontWeight: 600 } : { color: "rgba(15,26,10,0.55)" }}>
@@ -126,14 +141,13 @@ export function VaultDashboardHybrid() {
 
       {/* Main */}
       <main className="flex flex-1 flex-col">
-        {/* Top bar */}
         <div className="flex items-center justify-between gap-3 px-5 py-3" style={{ borderBottom: "1px solid rgba(15,26,10,0.07)" }}>
           <div className="flex-1 rounded-md px-3 py-2 text-[0.66rem]" style={{ background: PANEL, color: "rgba(15,26,10,0.4)" }}>{c.search}</div>
           <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-[0.6rem] font-bold" style={{ background: GOLD, color: FOREST }}>{initials}</div>
         </div>
 
         <div className="flex flex-col gap-3.5 p-5">
-          {/* STATE — readiness */}
+          {/* STATE */}
           <div className="rounded-lg p-4" style={{ background: PANEL }}>
             <div className="flex items-start justify-between">
               <div>
@@ -143,14 +157,14 @@ export function VaultDashboardHybrid() {
                 </div>
                 <div className="mt-1 text-[0.68rem]" style={{ color: "rgba(15,26,10,0.5)" }}>{owner} · {c.notaire}</div>
                 <div className="mt-1.5 flex items-center gap-1.5 text-[0.62rem]" style={{ color: GOLD_DEEP }}>
-                  <PulseIcon size={12} weight="bold" aria-hidden="true" /> {c.heartbeat}
+                  <PulseIcon size={12} weight="bold" aria-hidden="true" /> {c.maintenance}
                 </div>
               </div>
               <span className="flex-shrink-0 rounded-md px-2.5 py-1 text-[0.6rem] font-bold" style={{ background: "rgba(196,160,80,0.18)", color: GOLD_DEEP }}>{c.completeness}</span>
             </div>
           </div>
 
-          {/* STATE — metric tiles */}
+          {/* METRIC TILES */}
           <div className="grid grid-cols-4 gap-2">
             {c.metrics.map((m: Metric) => (
               <div key={m.label} className="rounded-lg p-2.5 text-center" style={{ background: PANEL }}>
@@ -169,28 +183,48 @@ export function VaultDashboardHybrid() {
             <span className="flex-shrink-0 text-[0.8rem] font-bold" style={{ color: GOLD_DEEP }}>→</span>
           </div>
 
-          {/* FILES — the inventory */}
+          {/* DOCUMENTS — stored files */}
           <div>
             <div className="mb-2 text-[0.6rem] font-semibold uppercase tracking-[0.18em]" style={{ color: "rgba(15,26,10,0.4)" }}>{c.docsTitle}</div>
             <div className="grid grid-cols-3 gap-2.5">
-              {c.inventory.map((d) => (
+              {c.documents.map((d) => (
                 <div key={d.name} className="rounded-lg p-3" style={{ background: PANEL, opacity: d.todo ? 0.6 : 1, border: d.todo ? "1px dashed rgba(15,26,10,0.2)" : "none" }}>
                   <div className="mb-2 flex items-center justify-between">
                     <FileTextIcon size={15} color={GOLD_DEEP} aria-hidden="true" />
-                    <span className="rounded px-1.5 py-0.5 text-[0.48rem] font-bold uppercase tracking-wider" style={{ background: "rgba(196,160,80,0.16)", color: GOLD_DEEP }}>{d.tag}</span>
+                    <span className="rounded px-1.5 py-0.5 text-[0.46rem] font-bold uppercase tracking-wider" style={{ background: "rgba(196,160,80,0.16)", color: GOLD_DEEP }}>{d.tag}</span>
                   </div>
-                  <div className="text-[0.64rem] font-medium leading-tight" style={{ color: FOREST }}>{d.name}</div>
+                  <div className="text-[0.62rem] font-medium leading-tight" style={{ color: FOREST }}>{d.name}</div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* PROTECTION — audit */}
-          <div className="flex items-center gap-2.5 rounded-lg px-4 py-3" style={{ background: PANEL }}>
-            <SealCheckIcon size={16} weight="fill" color={GOLD_DEEP} aria-hidden="true" className="flex-shrink-0" />
-            <div className="min-w-0">
-              <div className="text-[0.62rem] font-semibold" style={{ color: FOREST }}>{c.auditTitle}</div>
-              <div className="truncate text-[0.55rem]" style={{ fontFamily: "var(--font-geist-mono), monospace", color: "rgba(15,26,10,0.5)" }}>{c.auditLine}</div>
+          {/* PATRIMOINE — assets, distinct from documents, kept à jour */}
+          <div>
+            <div className="mb-2 text-[0.6rem] font-semibold uppercase tracking-[0.18em]" style={{ color: "rgba(15,26,10,0.4)" }}>{c.patriTitle}</div>
+            <div className="space-y-2">
+              {c.assets.map((a) => (
+                <div key={a.name} className="flex items-center justify-between rounded-md px-3 py-2" style={{ background: PANEL }}>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <BankIcon size={14} color={GOLD_DEEP} aria-hidden="true" className="flex-shrink-0" />
+                    <span className="truncate text-[0.64rem] font-medium" style={{ color: FOREST }}>{a.name}</span>
+                  </div>
+                  <span className="flex-shrink-0 text-[0.52rem]" style={{ fontFamily: "var(--font-geist-mono), monospace", color: GOLD_DEEP }}>{a.note}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* MAINTENANCE — monthly check (locked framing) */}
+          <div className="rounded-lg p-3.5" style={{ background: PANEL }}>
+            <div className="mb-2 flex items-center gap-2">
+              <PulseIcon size={13} weight="bold" color={GOLD_DEEP} aria-hidden="true" />
+              <span className="text-[0.62rem] font-semibold" style={{ color: FOREST }}>{c.maintTitle}</span>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {c.maintLines.map((l) => (
+                <span key={l} className="text-[0.55rem]" style={{ color: "rgba(15,26,10,0.55)" }}>· {l}</span>
+              ))}
             </div>
           </div>
 
