@@ -61,7 +61,7 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
             <div className="flex items-start gap-4 rounded-sm border px-5 py-3"
               style={{ borderColor: "rgba(196,160,80,0.15)", background: "#fafaf9" }}>
               <div className="flex-1 min-w-0">
-                <span className="text-sm font-semibold text-ra-forest">Veille Testamentaire</span>
+                <span className="text-sm font-semibold text-ra-forest">Maintenance du coffre</span>
                 <p className="mt-0.5 text-xs text-slate-500">{t("vigilDesc")}</p>
               </div>
               <div className="flex-shrink-0 text-right">

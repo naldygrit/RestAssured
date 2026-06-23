@@ -57,8 +57,8 @@
     "pricingSub": "À deux or Proche?",
     "pricingLink": "See all vaults →",
     "vaults": [
-      { "tier": "Individual(s)", "name": "solo", "hideName": true, "cta": "Prepare my estate", "pricePrefix": "from", "price": "€149", "extra": "", "addOns": ["+ Plénitude €100 · paid directly to your notaire", "+ Veille Testamentaire €49/yr · living inventory", "+ Concierge €99 · administrative closure, no burden on your loved ones"], "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "isMjpm": false },
-      { "tier": "For professionals", "name": "MJPM", "price": "€25", "priceSub": "/ month · guardian access", "extra": "+ €2.50 per ward / month · Veille Testamentaire included", "desc": "One vault per protected adult. Multi-file dashboard, Veille Testamentaire and notarial transfer orchestrated at closure.", "isMjpm": true }
+      { "tier": "Individual(s)", "name": "solo", "hideName": true, "cta": "Prepare my estate", "pricePrefix": "from", "price": "€149", "extra": "", "addOns": ["+ Plénitude €100 · paid directly to your notaire", "+ Maintenance du coffre €49/yr · living inventory", "+ Concierge €99 · administrative closure, no burden on your loved ones"], "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "isMjpm": false },
+      { "tier": "For professionals", "name": "MJPM", "price": "€25", "priceSub": "/ month · guardian access", "extra": "+ €2.50 per ward / month · Maintenance du coffre included", "desc": "One vault per protected adult. Multi-file dashboard, Maintenance du coffre and notarial transfer orchestrated at closure.", "isMjpm": true }
     ],
     "faq": [
       { "q": "Does my digital will have legal standing?", "a": "RestAssured equips your notaire, it does not replace them. Your will is registered with the FCDDV by your partner notaire, which gives it its full legal standing." },
