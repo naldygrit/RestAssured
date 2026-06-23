@@ -246,38 +246,70 @@
     ]
   },
   "mjpm": {
-    "eyebrow": "Partners · Adult protection",
-    "heading": "The protected person's vault. The guardian's access.",
-    "sub": "RestAssured creates a vault in the name of the protected person, with access rights scoped exactly to your mandate. No more, no less. Your partner notaire validates the mandate at creation and keeps their key in the office.",
-    "pricingTitle": "Simple pricing. Active for the duration of the measure.",
-    "accessLabel": "Guardian access",
-    "accessPrice": "€25",
-    "accessUnit": "/ month",
-    "accessDesc": "Dashboard, alerts, multi-file access. One subscription per office or independent guardian.",
-    "wardLabel": "Per ward",
-    "wardPrice": "€2.50",
-    "wardUnit": "/ month",
-    "wardDesc": "Active for the full duration of the measure. Includes Vigil and Concierge. Automatic subscription cancellation at death. Ceases automatically at closure or file withdrawal. No setup fees, no minimum commitment.",
-    "pricingExample": "Example: 20 wards → €25 + 20 × €2.50 = €75/month.",
-    "pricingBulk": "For associations managing 500+ measures, volume pricing on request.",
-    "mandateSupportedLabel": "Supported mandates",
+    "eyebrow": "RestAssured for judicial guardians",
+    "heading": "A secure vault for every adult you protect.",
+    "sub": "RestAssured gives judicial guardians an encrypted, auditable document space for every measure: guardianship, curatorship, judicial safeguard, judicial assistance. Distinct from the vault individuals open online, it is activated by your partner notaire and built for the demands of judicial oversight.",
+    "heroStats": [
+      { "value": "2,50 €", "label": "Per measure / month", "note": "Maintenance du coffre and Concierge included" },
+      { "value": "25 €", "label": "Per office / month", "note": "No minimum commitment" },
+      { "value": "4", "label": "Measures supported", "note": "Tutelle, curatelle, sauvegarde, MAJ" },
+      { "value": "0", "label": "Access without a notaire", "note": "Notarial activation required" }
+    ],
+    "calloutLabel": "A distinct professional channel",
+    "callout": "This is not the vault an individual creates online to protect a relative. Access to the dashboard runs exclusively through a partner notaire, at an in-office appointment, and is validated by RestAssured.",
+    "heroCta": "Speak to your partner notaire",
+    "mandateEyebrow": "Measures supported",
+    "mandateTitle": "All your protection measures, one dashboard.",
     "mandateTypes": [
-      "Family enablement (habilitation familiale)",
       "Guardianship (tutelle)",
       "Curatorship (curatelle)",
-      "Future protection mandate (MPF)",
-      "Judicial representative for adult protection (MJPM)",
-      "Judicial safeguard (sauvegarde de justice)"
+      "Judicial safeguard (sauvegarde de justice)",
+      "Judicial assistance measure (MAJ)"
     ],
+    "mandateBody": "Each protected adult is attached to a single measure. The type appears in your dashboard and in the referring notaire's, read-only for them. The measure can be changed if the legal situation evolves.",
+    "featuresEyebrow": "What RestAssured brings",
+    "featuresTitle": "Built for the rigour of the management account.",
     "features": [
-      { "title": "The protected person remains vault holder", "body": "Your mandate grants you delegated access, not ownership of the vault. Rights are configured at creation according to the regime (enablement, guardianship, curatorship, FPM) and cannot exceed your legal authority." },
-      { "title": "The mandate, legal basis for access", "body": "The founding document (guardianship decision, FPM agreement, family enablement ruling) is uploaded to the vault at creation. Your partner notaire confirms its validity before any delegated access is activated." },
-      { "title": "Guardianship: key release on court authorisation", "body": "When the person is wholly unable to act, the guardian may request a temporary key release on presentation of the court order and after notaire authorisation. Every access is logged in the audit trail. No exception falls outside the judicial framework." },
-      { "title": "Multi-file dashboard. Orchestrated transfer.", "body": "One dashboard for all your measures: each file's status, mandate expiry alerts, access history per vault. At closure or death, the designated notaire automatically receives the succession file." }
+      { "title": "A structured file per measure", "body": "Identity documents, asset inventory, life-insurance contracts, property deeds, appointment order. Everything is gathered, encrypted and accessible by your rights alone. The inventory required at the opening of the measure stays current." },
+      { "title": "Defensible traceability", "body": "Every vault access is recorded in an encrypted audit trail. In the event of review by the guardianship judge or the prosecutor, you hold irrefutable proof of every action." },
+      { "title": "A key held by an independent notaire", "body": "For each measure, a partner notaire holds an access key. That notaire is not necessarily the one who onboarded you: separation of roles is guaranteed, no single party opens the vault." },
+      { "title": "Maintenance du coffre and Concierge included", "body": "Maintenance du coffre and Concierge are active for every measure, included in the 2,50 € monthly fee. No separate subscription to manage." }
     ],
-    "ctaTitle": "Join the pilot network.",
-    "ctaSub": "We are building an initial network of professional guardians and partner notaire offices. Pilot phase places are limited. Present your situation by email.",
-    "ctaButton": "Contact us →",
+    "stepsEyebrow": "How it works",
+    "stepsTitle": "Access runs through your notaire. No exception.",
+    "steps": [
+      { "n": "01", "title": "Your notaire introduces you", "body": "Access to the dashboard is granted only through a partner notaire. No direct sign-up is possible." },
+      { "n": "02", "title": "In-office appointment", "body": "You present your appointment documents and your national certificate of competence. The notaire verifies them and submits the activation request to RestAssured." },
+      { "n": "03", "title": "Dashboard activation", "body": "RestAssured verifies and activates your office. Your dashboard is live; billing begins at that point." },
+      { "n": "04", "title": "You manage your measures", "body": "You add each protected adult, set the measure, and designate the notaire who will hold the key. Maintenance du coffre and Concierge are included." }
+    ],
+    "pricingEyebrow": "Pricing",
+    "pricingTitle": "Simple and predictable.",
+    "priceOrgLabel": "Per office",
+    "priceOrg": "25 €",
+    "priceOrgUnit": "/ month",
+    "priceOrgFeatures": [
+      "Full dashboard",
+      "Unlimited measures",
+      "No minimum commitment",
+      "Activated by a partner notaire"
+    ],
+    "priceWardLabel": "Per measure / month",
+    "priceWard": "2,50 €",
+    "priceWardUnit": "usage-based billing",
+    "priceWardFeatures": [
+      "Encrypted vault, access split across three holders",
+      "Maintenance du coffre included",
+      "Concierge included",
+      "Billing stops as soon as the measure is removed"
+    ],
+    "pricingExample": "Example: 10 active measures = 25 € + (10 × 2,50 €) = 50 € / month. Billing stops immediately when a measure is removed or the mandate is lifted.",
+    "pricingBulk": "For associations managing 500 measures or more, volume pricing on request.",
+    "ctaEyebrow": "Request access",
+    "ctaTitle": "Access runs through your partner notaire.",
+    "ctaSub": "Mention RestAssured to your usual notaire office. If it is not yet a partner, it can request activation from its own dashboard. No direct sign-up is possible.",
+    "ctaButton": "Contact our team",
+    "ctaSecondary": "Notaire space",
     "ctaEmail": "partenaires@restassured.fr"
   },
   "roiCalc": {
