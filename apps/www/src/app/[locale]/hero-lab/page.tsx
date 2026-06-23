@@ -56,7 +56,13 @@ export default async function HeroLabPage({ params }: { params: Promise<{ locale
         <div className="relative hidden lg:block" style={{ minHeight: "540px" }}>
           <div
             className="absolute left-0 top-1/2 w-[840px] max-w-none -translate-y-1/2 overflow-hidden rounded-l-2xl"
-            style={{ border: "1px solid rgba(196,160,80,0.28)", borderRight: "none", boxShadow: "0 40px 90px -30px rgba(0,0,0,0.7)" }}
+            style={{
+              border: "1px solid rgba(196,160,80,0.28)",
+              borderRight: "none",
+              boxShadow: "0 40px 90px -30px rgba(0,0,0,0.7)",
+              maskImage: "linear-gradient(to right, #000 72%, transparent 97%)",
+              WebkitMaskImage: "linear-gradient(to right, #000 72%, transparent 97%)",
+            }}
           >
             <VaultDashboard />
           </div>
