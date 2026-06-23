@@ -58,7 +58,7 @@
     "pricingLink": "Voir tous les coffres →",
     "vaults": [
       { "tier": "Individuel(s)", "name": "solo", "hideName": true, "cta": "Préparer ma transmission", "pricePrefix": "à partir de", "price": "€149", "extra": "", "addOns": ["+ Plénitude €100 · versé à votre notaire", "+ Maintenance du coffre €49/an · inventaire vivant", "+ Concierge €99 · clôture administrative, sans rien demander à vos proches"], "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "isMjpm": false },
-      { "tier": "Pour les professionnels", "name": "MJPM", "price": "€25", "priceSub": "/ mois · accès mandataire", "extra": "+ €2,50 par pupille / mois · Maintenance du coffre incluse", "desc": "Un coffre par majeur protégé. Tableau de bord multi-dossiers, Maintenance du coffre et transmission notariale orchestrée à la clôture.", "isMjpm": true }
+      { "tier": "Pour les professionnels", "name": "MJPM", "price": "€25", "priceSub": "/ mois · accès mandataire", "extra": "+ €2,50 par mesure / mois · Maintenance du coffre incluse", "desc": "Un coffre par majeur protégé. Tableau de bord multi-dossiers, Maintenance du coffre et transmission notariale orchestrée à la clôture.", "isMjpm": true }
     ],
     "faq": [
       { "q": "Mon testament numérique a-t-il une valeur légale ?", "a": "RestAssured outille votre notaire, il ne le remplace pas. Votre testament est enregistré au FCDDV par votre notaire partenaire, ce qui lui confère sa pleine valeur juridique." },
