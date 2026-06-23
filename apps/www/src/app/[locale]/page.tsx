@@ -96,7 +96,8 @@ export default async function HomePage({
                 className="absolute left-0 w-[840px] max-w-none overflow-hidden rounded-l-2xl"
                 style={{
                   top: "50%",
-                  transform: "translateY(calc(-50% + 20px))",
+                  transform: "translateY(-50%) scale(0.82)",
+                  transformOrigin: "left center",
                   border: "1px solid rgba(196,160,80,0.28)",
                   borderRight: "none",
                   boxShadow: "0 40px 90px -30px rgba(0,0,0,0.7)",
