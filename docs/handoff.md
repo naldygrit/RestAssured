@@ -35,77 +35,52 @@ Tests: 415 Django passing + 12 Foundry passing.
 Head migration:
   0020_session24_solana_event.
 
-## Strategic decision — onboarding sequencing (Council, 2026-06-24)
+## Onboarding decision — council reconciled with SPEC + gate-0 (2026-06-24)
 
-Council (5 advisors / 5 models + 2-model peer review + legal tripwire) on:
-two-funnel (self-service + notaire-led) vs notaire-mandatory onboarding.
+Ran a 5-model council on two-funnel vs notaire-mandatory onboarding, THEN
+reconciled against SPEC.md and docs/gate-0-shard-c-custody.md (which already lock
+most of it). OUTCOME: SPEC GOVERNS. Both entry paths ship DAY ONE — SPEC §164
+Entry A (D2C self-service) + §166 Entry B (B2B2C notaire-led). The council's
+"notaire-led pilot / gate self-service" is NOT adopted. No SPEC change.
 
-THE CALL: a SEQUENCE, not either/or.
-- PILOT = notaire-led funnel (bilan patrimonial -> prescribed dossier ->
-  in-person "Plenitude" Shard-C ceremony). Runs on existing rails (S10 notaire
-  dashboard, S6 Stripe Connect). Notaire is the primary CUSTOMER + channel.
-- LAUNCH = add the self-service consumer funnel (testament olographe, valid
-  without a notaire per Art. 970) as the low-CAC floor -- GATED behind the
-  counsel memo below.
-- Plenitude reframed: NOT a "+EUR100 convenience." It is the conclusion of the
-  bilan patrimonial, billed by the notaire. RA collects EUR0 of notaire fees.
+KEPT from the council (additive, non-conflicting):
+- FRAMING: the product is execution certainty at death, not the vault. Templates +
+  a vault with no guaranteed execution = "a dashboard, not certainty."
+- REAL GAP: notaire substitution AT DEATH. gate-0 covers v1 custody revoke/replace
+  (<=20 etudes) + v2 institutional custody, but the succession-time substitute-
+  notaire flow (referent retired/deceased/etude closed at reconstruction) is thin.
+  Worth a dedicated design pass; folds into Phase-4 post-mortem work, NOT a reason
+  to defer destination crypto (SPEC locks the full stack day one).
 
-SELF-SERVICE = templates + the bilan's document checklist (legaltech-standard;
-LegalPlace / Wonder.Legal operate this openly). Art. 54 Loi 71-1130 is a COPY
-rule, NOT a hard gate: templates must stay GENERIC (no personalised legal advice,
-no bespoke act-drafting) and must NEVER be marketed as replacing the bilan
-("organise the dossier a bilan covers", never "your bilan, done online"). So the
-binding self-service blocker is B3/B4 (passive Shard-C) + execution governance,
-NOT Art. 54. Residual risk shifts from unauthorised-practice to FALSE-COMPLETENESS
-(user believes templates = a finished plan). S12's pre-filled 2705-SD is
-notaire-fronted (handed to the notaire) = lower Art. 54 risk than a consumer-
-facing form.
+CORRECTIONS to my earlier (pre-reconciliation) handoff lines:
+- COMMERCIAL MODEL (SPEC §9/§166 authoritative; my "RA out of the fee path
+  entirely" was WRONG): ONE bundled price split via Stripe Connect. RA keeps its
+  own service fee; the notaire's advisory honoraire (e.g. EUR100 of EUR249 Solo) is
+  routed 100% untouched to the notaire; RA takes 0% of the NOTAIRE portion -> no
+  apporteur d'affaires. /coffres Plenitude copy ("RA ne percoit rien" = of the
+  supplement) is consistent. Tripwire compliance condition (needs counsel):
+  notaire = merchant of record for their portion; RA never holds that portion.
+- SHARD-C GATES (gate-0 doc authoritative; my "B3/B4 = passive vs in-person
+  custody" was WRONG):
+    B3 = death-path legal-evidence gate (acte de deces + acte de notoriete) + AML.
+    B4 = GDPR controller determination for Shard C (Art. 26 joint control).
+    B5 = client-integrity (RA serves the encrypting JS) — OPEN build problem.
+    B6 = A+C live-access last-mile — OPEN build problem.
+    Standard vs Plenitude path (SPEC §240) = HOW Shard C reaches the etude — a
+    SEPARATE axis from the B-gates, both ship day one.
 
-LEGAL — working assumptions, NOT confirmed (2-model tripwire agreed; needs
-French notarial + payments counsel):
-- Stripe-Connect client->notaire payment is likely-compliant on Art. 16 Decret
-  78-262 AND DSP2 ONLY IF: notaire = merchant of record, RA EUR0 commission, RA
-  never holds funds (technical-service-provider exemption, Art. L.521-3 I 10 CMF).
-- The "supplement reverse au notaire / RA ne percoit rien" wording on /coffres is
-  the Art. 16 risk surface — keep RA out of the notaire fee path entirely.
+art. 54 (exercice illegal du droit): already handled by SPEC §228 — all guidance
+(incl. forced-heirship check) is INFORMATIONAL, not advisory; no server-side legal
+interpretation. Residual risk = FALSE-COMPLETENESS framing only.
 
-COUNSEL MEMO (commission one, covering): (a) Art. 54 boundary for self-service
-onboarding copy; (b) Stripe-Connect Art. 16 + DSP2 confirmation; (c) whether RA
-inherits any notaire AML obligation; (d) Code conso 14-day withdrawal vs vault
-irrevocability. PLUS resolve B3/B4 passive vs in-person Shard-C custody (already
-counsel-gated) — passive custody is the hinge that unlocks self-service.
+LOCKED COPY RULE (apps/www + apps/app): never imply RA drafts wills, gives legal
+advice, or replaces the notaire's bilan. Templates = organisation; guidance
+informational only (SPEC §228).
 
-OPEN PRODUCT GAP (council blind-spot, build before launch): the BENEFICIARY /
-heir journey at death — vault discovery, engaging the notaire, and substitute-
-notaire routing if the referent is retired/deceased/uncooperative. "Execution
-certainty at death" is the real product and is currently unspecified.
+STILL NEEDS COUNSEL (real, unchanged): Stripe-Connect Art. 16 + DSP2 confirm; RA
+AML exposure; Code conso 14-day withdrawal vs vault; plus gate-0 B3 (death-path +
+LCB-FT) and B4 (GDPR controller), already booked.
 
-Self-service code stays feature-flagged OFF until the memo clears -> that flip
-IS the two-funnel launch state.
-
-PIPELINE MODEL: one intake spine, two front doors.
-- Front door A (PILOT) = notaire invites client from dashboard (S10), bilan-
-  prescribed dossier.
-- Front door B (LAUNCH, gated) = self sign-up.
-- Shared spine = S7 wizard (account/KYC -> upload -> beneficiaries -> permissions).
-- Anchor = Shard C: IN-PERSON for pilot (S9 ceremony, settled) / PASSIVE for
-  self-serve (B3/B4, gated). Bridge = self-serve end-prompt -> notaire bilan,
-  which re-enters front door A.
-
-ROADMAP RE-WEIGHT (execution governance > advanced crypto):
-- NEW session — Shard-C recovery / notaire substitution (notaire retired /
-  deceased / etude closed-or-merged / refuses): highest-leverage gap, schedule
-  BEFORE S16/S18. Single-notaire custody is the pipeline's real failure point.
-- EXPAND S17 into the full beneficiary-at-death journey (vault discovery,
-  notaire engagement, substitution).
-- PULL FORWARD S21 (Notaire Pro) — notaire is the primary customer.
-- DEFER S14/S15/S16/S18 (Arweave / L2 / ERC-4337 / ZK) to post-pilot.
-- COMPLIANCE REVIEW of built sessions: S6 (Connect fee config: notaire =
-  merchant of record, RA 0 application-fee), S19/S20 (keep notaire fees OUT of
-  RA's flow), S12 (2705-SD notaire-fronted).
-
-LOCKED COPY RULE (all apps/www + apps/app): never imply RA drafts wills, gives
-legal advice, or replaces the notaire's bilan. Templates = organisation only.
 Last session (24) built — per-event Solana emission:
   SolanaEvent model (migration 0020). OneToOneField to AuditLog.
   POST /anchor-event on chain sidecar — Solana memo tx per event.
