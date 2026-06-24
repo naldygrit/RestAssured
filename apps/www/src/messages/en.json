@@ -54,7 +54,7 @@
     "shamirTitle": "The Shamir 2-of-3 key",
     "shamirSub": "Your vault is encrypted with a key split into three fragments. Two fragments are enough to decrypt. Never one alone. No complete copy exists anywhere.",
     "shamirShards": [
-      { "badge": "A", "title": "Your device", "body": "Derived via WebAuthn PRF. Never transmitted. You alone hold it.", "accent": "forest" },
+      { "badge": "A", "title": "Your device", "body": "Protected by your Face ID or fingerprint. Never transmitted. You alone hold it.", "accent": "forest" },
       { "badge": "B", "title": "RestAssured server", "body": "Encrypted server-side. Not enough alone to open the vault.", "accent": "forest" },
       { "badge": "C", "title": "Your notaire", "body": "Held at their office. Triggers transmission when the time comes.", "accent": "amber" }
     ],
