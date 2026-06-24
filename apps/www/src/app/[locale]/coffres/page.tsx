@@ -64,7 +64,8 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
           <div className="flex items-start gap-4">
             <div className="flex-1 min-w-0">
               <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
-              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{t("plenitudeDesc")}</p>
+              <p className="mt-0.5 text-xs font-medium leading-relaxed text-ra-forest/85">{t("plenitudeBridge")}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">{t("plenitudeDesc")}</p>
             </div>
             <div className="flex-shrink-0 text-right">
               <span className="text-sm font-bold text-ra-forest">+€100</span>

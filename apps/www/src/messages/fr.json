@@ -159,6 +159,7 @@
     ],
     "plenitudeDesc": "Votre notaire vous reçoit en étude pour un bilan patrimonial : revue de votre testament et de vos clauses bénéficiaires, contrôle de vos pièces, et génération de votre clé de sécurité en présence. Vous repartez avec un classeur certifié — la preuve physique que votre transmission est en ordre. La totalité du supplément est reversée au notaire. RA ne perçoit rien.",
     "plenitudeNote": "supplément unique",
+    "plenitudeBridge": "Vous organisez vos documents. Votre notaire valide votre transmission.",
     "addonsTitle": "Renforcez votre protection",
     "heartbeatLabel": "30 secondes par mois",
     "protectionAddons": [

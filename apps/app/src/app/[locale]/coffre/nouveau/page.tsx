@@ -331,6 +331,23 @@ function Step3() {
         heures après la création du coffre. Vous pouvez indiquer votre département
         ci-dessous pour accélérer la correspondance.
       </div>
+      <div
+        className="mb-6 rounded-sm p-4"
+        style={{
+          background: "#f9f6f0",
+          border: "0.5px solid rgba(196,160,80,0.3)",
+        }}
+      >
+        <p className="mb-1 text-sm font-semibold text-ra-forest">
+          À distance, ou en personne ?
+        </p>
+        <p className="text-xs leading-relaxed text-slate-600">
+          Par défaut, votre notaire reçoit votre clé à distance : votre coffre est
+          organisé et scellé. Avec l&apos;option Plénitude (+100&nbsp;€), votre
+          notaire vous reçoit en étude, conduit un bilan patrimonial, génère votre
+          clé en personne et valide votre transmission.
+        </p>
+      </div>
       <label className="block">
         <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
           Département (optionnel)
