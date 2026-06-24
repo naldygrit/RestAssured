@@ -73,7 +73,7 @@ const TYPE_OPTIONS = [
   {
     value: "proche" as const,
     tier: "Pour votre proche",
-    name: "Proche",
+    name: "Proche protégé",
     price: "349 €",
     desc: "Votre notaire évalue la situation de votre proche et recommande le cadre adapté — arrangement familial ou habilitation.",
     urgent: false,
