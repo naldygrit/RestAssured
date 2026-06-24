@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
 const PARTICULIERS_HREFS = [
@@ -52,9 +53,9 @@ export async function Footer() {
               <br />
               {t("incubator")}
             </p>
-            <a href="/decouvrir" className="mt-4 inline-block text-sm font-medium transition-opacity hover:opacity-80" style={{ color: "var(--ra-amber)" }}>
+            <Link href="/decouvrir" className="mt-4 inline-block text-sm font-medium transition-opacity hover:opacity-80" style={{ color: "var(--ra-amber)" }}>
               {t("decouvrir")} →
-            </a>
+            </Link>
           </div>
 
           {/* Particuliers links */}
