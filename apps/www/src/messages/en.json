@@ -359,9 +359,7 @@
     "ctaSub": "Mention RestAssured to your usual notaire office. If it is not yet a partner, it can request activation from its own dashboard. No direct sign-up is possible.",
     "ctaButton": "Contact our team",
     "ctaSecondary": "Notaire space",
-    "ctaEmail": "partenaires@restassured.fr",
-    "mjpmLinkLabel": "Working with MJPM guardians?",
-    "mjpmLinkBody": "→ MJPM partner programme"
+    "ctaEmail": "partenaires@restassured.fr"
   },
   "roiCalc": {
     "title": "Calculate your time savings",
