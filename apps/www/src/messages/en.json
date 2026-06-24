@@ -49,6 +49,17 @@
       { "n": "02", "title": "Your notaire anchors the transfer", "body": "Your notaire registers your wishes with France's central wills registry (FCDDV) and keeps their share of the key in the office. Without them, no one can open your vault. Not even us.", "tag": "Notarial deed", "tagType": "amber" },
       { "n": "03", "title": "Your loved ones receive their share", "body": "When the time comes, your notaire confirms. Each beneficiary receives only the file intended for them.", "tag": "Automatic", "tagType": "sky" }
     ],
+    "transmissionTitle": "How your vault protects, then transmits.",
+    "transmissionSub": "A cryptographic system, simple in principle, rigorous in execution. Your notaire sits at the centre, as legal guarantor, not commercial intermediary.",
+    "shamirTitle": "The Shamir 2-of-3 key",
+    "shamirSub": "Your vault is encrypted with a key split into three fragments. Two fragments are enough to decrypt. Never one alone. No complete copy exists anywhere.",
+    "shamirShards": [
+      { "badge": "A", "title": "Your device", "body": "Derived via WebAuthn PRF. Never transmitted. You alone hold it.", "accent": "forest" },
+      { "badge": "B", "title": "RestAssured server", "body": "Encrypted server-side. Not enough alone to open the vault.", "accent": "forest" },
+      { "badge": "C", "title": "Your notaire", "body": "Held at their office. Triggers transmission when the time comes.", "accent": "amber" }
+    ],
+    "shamirRuleLabel": "The rule",
+    "shamirRule": "A + C = access · B + C = access · A + B ≠ access without C",
     "coupleEyebrow": "For both of you",
     "coupleHeading": "And your partner?",
     "coupleBody": "A joint vault means two co-holders configuring together. Your partner does not automatically inherit, regardless of your union.",

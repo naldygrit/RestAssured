@@ -49,6 +49,17 @@
       { "n": "02", "title": "Votre notaire ancre la transmission", "body": "Votre notaire enregistre vos volontés au Fichier Central des Dispositions de Dernières Volontés (FCDDV) et conserve sa part de la clé dans l'étude. Sans lui, personne ne peut ouvrir votre coffre. Pas même nous.", "tag": "Acte notarié", "tagType": "amber" },
       { "n": "03", "title": "Vos proches reçoivent leur part", "body": "Le moment venu, votre notaire confirme. Chaque bénéficiaire reçoit uniquement le dossier qui lui est destiné.", "tag": "Automatique", "tagType": "sky" }
     ],
+    "transmissionTitle": "Comment votre coffre protège, puis transmet.",
+    "transmissionSub": "Un système cryptographique simple dans son principe, rigoureux dans son exécution. Votre notaire est au centre, comme garant légal, pas comme intermédiaire commercial.",
+    "shamirTitle": "La clé Shamir 2-sur-3",
+    "shamirSub": "Votre coffre est chiffré avec une clé divisée en trois fragments. Deux fragments suffisent pour déchiffrer. Jamais un seul. Aucune copie complète n'existe nulle part.",
+    "shamirShards": [
+      { "badge": "A", "title": "Votre appareil", "body": "Dérivé via WebAuthn PRF. Jamais transmis. Vous seul le détenez.", "accent": "forest" },
+      { "badge": "B", "title": "Serveur RestAssured", "body": "Chiffré côté serveur. Ne suffit pas seul à ouvrir le coffre.", "accent": "forest" },
+      { "badge": "C", "title": "Votre notaire", "body": "Remis à votre étude. Déclenche la transmission au moment venu.", "accent": "amber" }
+    ],
+    "shamirRuleLabel": "La règle",
+    "shamirRule": "A + C = accès · B + C = accès · A + B ≠ accès sans C",
     "coupleEyebrow": "Pour vous deux",
     "coupleHeading": "Et votre conjoint(e) ?",
     "coupleBody": "Un coffre À deux, c'est deux co-titulaires qui configurent ensemble. Votre partenaire n'hérite pas automatiquement, quelle que soit votre union.",

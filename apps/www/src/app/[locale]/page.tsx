@@ -8,6 +8,7 @@ import { HowItWorksCards }   from "@/components/sections/HowItWorksCards";
 import { TimelineSection }   from "@/components/sections/TimelineSection";
 import { VaultCardsSection } from "@/components/sections/VaultCardsSection";
 import { HeartbeatSection }  from "@/components/sections/HeartbeatSection";
+import { ShamirKeySection }  from "@/components/sections/ShamirKeySection";
 import { FaqAccordion }      from "@/components/sections/FaqAccordion";
 import { TrustSection }      from "@/components/sections/TrustSection";
 import { FadeUp }            from "@/components/motion/FadeUp";
@@ -125,6 +126,9 @@ export default async function HomePage({
           <HowItWorksCards steps={how} />
         </div>
       </section>
+
+      {/* 2b. Shamir key — concrete 2-of-3 mechanism, notaire as legal guarantor */}
+      <ShamirKeySection />
 
       {/* 3. Couple split */}
       <section
