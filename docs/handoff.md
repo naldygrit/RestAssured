@@ -273,6 +273,31 @@ Set AUDIT_CHAIN_HMAC_KEY in production env before pilot launch.
     python manage.py backfill_audit_chain --verify-after
   on all vaults to recompute chain_hash values with the new key.
 
+Post-pilot trust-proof (www homepage). Conclusion of a
+  competitor sweep (Harvey, Wayflyer, Ebury): their
+  "impressive" elements are all EARNED social proof or
+  multi-product patterns we can't honestly replicate
+  pre-launch. Do NOT fabricate any of these — add only
+  when the real data exists:
+  - Logo strip / marquee — once real notaire-partner or
+    press logos exist. (One logo in a scroller reads as
+    insecurity; keep the static Trust row until then.)
+  - Testimonial carousel — once consented client quotes
+    exist (Trustpilot-style).
+  - Named case study/ies — once a real succession story
+    can be told with consent.
+  - Formal cert badges (SOC2/ISO) — only after the
+    Session-24 security audit. RGPD / hébergé-en-France /
+    zéro-accès are honest CLAIMS and already in Trust;
+    keep trust copy factual, not benefit-marketed.
+  Already done well, do not "improve" by copying them:
+  the warm-human + product-UI pairing (couple-notaire
+  photo + Sophie & Bruno vault card in the "Pour vous
+  deux" section) — it shows the real notaire moment, our
+  moat, and beats their anonymous stock. The notaire is
+  our human-partner / social-proof / moat in one; lean
+  there, not on generic stock photography.
+
 ## Key product decisions (locked — notaire channel)
 
 Notaire dashboard: free during pilot phase.
