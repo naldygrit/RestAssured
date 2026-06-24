@@ -5,6 +5,15 @@ import { useTranslations } from "next-intl";
 
 const MINUTES_AFTER = 28;
 
+// Deterministic thousands separator. Using toLocaleString("fr-FR") here caused a
+// hydration mismatch: Node's ICU and the browser's ICU can emit different group
+// separators (narrow no-break space U+202F vs others), and the mismatched text
+// node aborted hydration of this client island, freezing the sliders. A fixed
+// string literal renders identically on server and client.
+function formatEuros(n: number): string {
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
 export function RoiCalculator() {
   const t = useTranslations("roiCalc");
   const [dossiers, setDossiers] = useState(5);
@@ -78,7 +87,7 @@ export function RoiCalculator() {
         </div>
         <div>
           <p className="text-3xl font-bold text-ra-sky-ink">
-            {savedEuros.toLocaleString("fr-FR", { maximumFractionDigits: 0 })} €
+            {formatEuros(savedEuros)} €
           </p>
           <p className="mt-1 text-sm text-slate-400">{t("savedValue")}</p>
         </div>
