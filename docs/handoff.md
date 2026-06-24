@@ -34,6 +34,48 @@ Security remediation pass 2 (ultra #2/#3/#7/#8/#13): Deploy hard-fail +
 Tests: 415 Django passing + 12 Foundry passing.
 Head migration:
   0020_session24_solana_event.
+
+## Strategic decision — onboarding sequencing (Council, 2026-06-24)
+
+Council (5 advisors / 5 models + 2-model peer review + legal tripwire) on:
+two-funnel (self-service + notaire-led) vs notaire-mandatory onboarding.
+
+THE CALL: a SEQUENCE, not either/or.
+- PILOT = notaire-led funnel (bilan patrimonial -> prescribed dossier ->
+  in-person "Plenitude" Shard-C ceremony). Runs on existing rails (S10 notaire
+  dashboard, S6 Stripe Connect). Notaire is the primary CUSTOMER + channel.
+- LAUNCH = add the self-service consumer funnel (testament olographe, valid
+  without a notaire per Art. 970) as the low-CAC floor -- GATED behind the
+  counsel memo below.
+- Plenitude reframed: NOT a "+EUR100 convenience." It is the conclusion of the
+  bilan patrimonial, billed by the notaire. RA collects EUR0 of notaire fees.
+
+DO NOT SHIP until counsel clears: self-service consumer will-guidance.
+Risk = Art. 54 Loi 71-1130 (consultation juridique / unauthorised practice of
+law). Self-service onboarding copy must be pure document-organisation, no legal
+advice.
+
+LEGAL — working assumptions, NOT confirmed (2-model tripwire agreed; needs
+French notarial + payments counsel):
+- Stripe-Connect client->notaire payment is likely-compliant on Art. 16 Decret
+  78-262 AND DSP2 ONLY IF: notaire = merchant of record, RA EUR0 commission, RA
+  never holds funds (technical-service-provider exemption, Art. L.521-3 I 10 CMF).
+- The "supplement reverse au notaire / RA ne percoit rien" wording on /coffres is
+  the Art. 16 risk surface — keep RA out of the notaire fee path entirely.
+
+COUNSEL MEMO (commission one, covering): (a) Art. 54 boundary for self-service
+onboarding copy; (b) Stripe-Connect Art. 16 + DSP2 confirmation; (c) whether RA
+inherits any notaire AML obligation; (d) Code conso 14-day withdrawal vs vault
+irrevocability. PLUS resolve B3/B4 passive vs in-person Shard-C custody (already
+counsel-gated) — passive custody is the hinge that unlocks self-service.
+
+OPEN PRODUCT GAP (council blind-spot, build before launch): the BENEFICIARY /
+heir journey at death — vault discovery, engaging the notaire, and substitute-
+notaire routing if the referent is retired/deceased/uncooperative. "Execution
+certainty at death" is the real product and is currently unspecified.
+
+Self-service code stays feature-flagged OFF until the memo clears -> that flip
+IS the two-funnel launch state.
 Last session (24) built — per-event Solana emission:
   SolanaEvent model (migration 0020). OneToOneField to AuditLog.
   POST /anchor-event on chain sidecar — Solana memo tx per event.
