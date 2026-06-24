@@ -69,3 +69,61 @@ export enum Canal {
   DIRECT = "direct",
   MJPM = "mjpm",
 }
+
+// ─── Dashboard read-model (contract-first) ─────────────────────────────────────
+// The shape the consumer dashboard renders. The frontend codes against this; the
+// Django GET /api/v1/vaults/ summary endpoint must serve it (Session 7+, pending
+// plan-eng-review). Until that endpoint lands, the dashboard fetch is non-200 and
+// the empty state shows — no fake data.
+
+/** Which custodian holds a 2-of-3 key fragment (A = device, B = RA server, C = notaire). */
+export type FragmentHolder = "device" | "server" | "notaire";
+
+/** Seal state of a document in the vault. */
+export type DocumentSealStatus = "sealed" | "copy" | "todo";
+
+export interface VaultFragment {
+  holder: FragmentHolder;
+  label: string; // "Votre appareil" · "Serveur RestAssured" · "Maître Leroux, notaire"
+  held: boolean; // custody confirmed
+}
+
+export interface VaultDocumentSummary {
+  id: string;
+  title: string;
+  status: DocumentSealStatus;
+  date: string | null; // pre-formatted FR date; null when status === "todo"
+}
+
+export interface VaultAssetSummary {
+  id: string;
+  label: string; // "Résidence principale, Bordeaux"
+  detail?: string; // "Bordeaux" · "AXA" · "2 comptes"
+}
+
+export interface VaultBeneficiarySummary {
+  id: string;
+  name: string;
+  relation?: string;
+}
+
+export interface VaultNextStep {
+  label: string; // "Planifiez votre rendez-vous Plénitude"
+  href?: string;
+}
+
+export interface VaultSummary {
+  id: string;
+  ownerName: string;
+  vaultType: VaultType;
+  notaire: { name: string; city: string; confirmed: boolean } | null;
+  completeness: number; // 0–100
+  maintenance: { active: boolean; checkedThisMonth: boolean } | null;
+  plenitudeChosen: boolean;
+  counts: { documents: number; assets: number; beneficiaries: number };
+  fragments: VaultFragment[];
+  nextStep: VaultNextStep | null;
+  documents: VaultDocumentSummary[];
+  assets: VaultAssetSummary[];
+  beneficiaries: VaultBeneficiarySummary[];
+}
