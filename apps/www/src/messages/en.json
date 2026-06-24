@@ -244,8 +244,8 @@
     "dashboardLabel": "Dashboard",
     "motionsTitle": "Two ways to work with RestAssured",
     "motions": [
-      { "label": "Motion 1 — Your client invites you", "body": "Your client creates their vault online and selects you from our directory for Shard C custody. You receive your key fragment, see the vault in your dashboard, and have no further action until the succession opens." },
-      { "label": "Motion 2 — You invite your client", "body": "You open your dashboard, click 'Invite a client', configure the vault together, and run the Plénitude appointment. Full dossier control from day one." }
+      { "label": "Motion 1 — Your client chooses you", "body": "Your client creates their vault online and designates you as their notaire. They organise their documents, you validate the transmission. You receive Shard C, see the vault in your dashboard, and have no further action until the succession opens." },
+      { "label": "Motion 2 — You invite your client", "body": "You open your dashboard, click 'Invite a client', and configure the vault together. They organise their documents with you, and you validate the transmission in person during the Plénitude appointment. Full dossier control from day one." }
     ],
     "inviteClientCta": "Invite a client →",
     "caseFileTitle": "The succession file you receive",

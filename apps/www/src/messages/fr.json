@@ -244,8 +244,8 @@
     "dashboardLabel": "Tableau de bord",
     "motionsTitle": "Deux façons de travailler avec RestAssured",
     "motions": [
-      { "label": "Motion 1 — Votre client vous invite", "body": "Votre client crée son coffre en ligne et vous sélectionne dans notre annuaire pour la garde du Shard C. Vous recevez votre fragment de clé, voyez le coffre dans votre tableau de bord, et n'avez aucune action supplémentaire jusqu'à l'ouverture de la succession." },
-      { "label": "Motion 2 — Vous invitez votre client", "body": "Vous ouvrez votre tableau de bord, cliquez sur « Inviter un client », configurez le coffre ensemble et conduisez le rendez-vous Plénitude. Maîtrise complète du dossier dès le premier jour." }
+      { "label": "Motion 1 — Votre client vous choisit", "body": "Votre client crée son coffre en ligne et vous désigne comme notaire référent. Il organise ses documents, vous validez sa transmission. Vous recevez le Fragment C, voyez le coffre dans votre tableau de bord, et n'avez aucune action supplémentaire jusqu'à l'ouverture de la succession." },
+      { "label": "Motion 2 — Vous invitez votre client", "body": "Vous ouvrez votre tableau de bord, cliquez sur « Inviter un client » et configurez le coffre ensemble. Il organise ses documents avec vous, vous validez sa transmission en présence lors du rendez-vous Plénitude. Maîtrise complète du dossier dès le premier jour." }
     ],
     "inviteClientCta": "Inviter un client →",
     "caseFileTitle": "Le dossier de succession que vous recevez",
