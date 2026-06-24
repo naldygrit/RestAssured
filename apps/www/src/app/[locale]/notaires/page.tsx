@@ -56,7 +56,14 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
 
       <section id="calculateur" className="bg-ra-parchment py-20 sm:py-28">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-12 lg:grid-cols-2 lg:items-start">
+          {/* The product first: the structured dossier the notaire works from */}
+          <div>
+            <p className="mb-4 text-sm font-semibold text-ra-forest">{t("dashboardLabel")}</p>
+            <NotaireDashboardMock />
+          </div>
+
+          {/* Then quantify the value it creates */}
+          <div className="mt-16 grid gap-12 lg:grid-cols-2 lg:items-start">
             <div>
               <h2 className="text-3xl font-medium tracking-tight text-ra-forest"
                 style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}>
@@ -73,11 +80,6 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
               </div>
             </div>
             <RoiCalculator />
-          </div>
-
-          <div className="mt-12">
-            <p className="mb-4 text-sm font-semibold text-ra-forest">{t("dashboardLabel")}</p>
-            <NotaireDashboardMock />
           </div>
         </div>
       </section>
