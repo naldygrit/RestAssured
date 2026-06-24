@@ -50,10 +50,16 @@ THE CALL: a SEQUENCE, not either/or.
 - Plenitude reframed: NOT a "+EUR100 convenience." It is the conclusion of the
   bilan patrimonial, billed by the notaire. RA collects EUR0 of notaire fees.
 
-DO NOT SHIP until counsel clears: self-service consumer will-guidance.
-Risk = Art. 54 Loi 71-1130 (consultation juridique / unauthorised practice of
-law). Self-service onboarding copy must be pure document-organisation, no legal
-advice.
+SELF-SERVICE = templates + the bilan's document checklist (legaltech-standard;
+LegalPlace / Wonder.Legal operate this openly). Art. 54 Loi 71-1130 is a COPY
+rule, NOT a hard gate: templates must stay GENERIC (no personalised legal advice,
+no bespoke act-drafting) and must NEVER be marketed as replacing the bilan
+("organise the dossier a bilan covers", never "your bilan, done online"). So the
+binding self-service blocker is B3/B4 (passive Shard-C) + execution governance,
+NOT Art. 54. Residual risk shifts from unauthorised-practice to FALSE-COMPLETENESS
+(user believes templates = a finished plan). S12's pre-filled 2705-SD is
+notaire-fronted (handed to the notaire) = lower Art. 54 risk than a consumer-
+facing form.
 
 LEGAL — working assumptions, NOT confirmed (2-model tripwire agreed; needs
 French notarial + payments counsel):
@@ -76,6 +82,30 @@ certainty at death" is the real product and is currently unspecified.
 
 Self-service code stays feature-flagged OFF until the memo clears -> that flip
 IS the two-funnel launch state.
+
+PIPELINE MODEL: one intake spine, two front doors.
+- Front door A (PILOT) = notaire invites client from dashboard (S10), bilan-
+  prescribed dossier.
+- Front door B (LAUNCH, gated) = self sign-up.
+- Shared spine = S7 wizard (account/KYC -> upload -> beneficiaries -> permissions).
+- Anchor = Shard C: IN-PERSON for pilot (S9 ceremony, settled) / PASSIVE for
+  self-serve (B3/B4, gated). Bridge = self-serve end-prompt -> notaire bilan,
+  which re-enters front door A.
+
+ROADMAP RE-WEIGHT (execution governance > advanced crypto):
+- NEW session — Shard-C recovery / notaire substitution (notaire retired /
+  deceased / etude closed-or-merged / refuses): highest-leverage gap, schedule
+  BEFORE S16/S18. Single-notaire custody is the pipeline's real failure point.
+- EXPAND S17 into the full beneficiary-at-death journey (vault discovery,
+  notaire engagement, substitution).
+- PULL FORWARD S21 (Notaire Pro) — notaire is the primary customer.
+- DEFER S14/S15/S16/S18 (Arweave / L2 / ERC-4337 / ZK) to post-pilot.
+- COMPLIANCE REVIEW of built sessions: S6 (Connect fee config: notaire =
+  merchant of record, RA 0 application-fee), S19/S20 (keep notaire fees OUT of
+  RA's flow), S12 (2705-SD notaire-fronted).
+
+LOCKED COPY RULE (all apps/www + apps/app): never imply RA drafts wills, gives
+legal advice, or replaces the notaire's bilan. Templates = organisation only.
 Last session (24) built — per-event Solana emission:
   SolanaEvent model (migration 0020). OneToOneField to AuditLog.
   POST /anchor-event on chain sidecar — Solana memo tx per event.
