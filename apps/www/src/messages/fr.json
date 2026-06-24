@@ -54,7 +54,7 @@
     "shamirTitle": "La clé Shamir 2-sur-3",
     "shamirSub": "Votre coffre est chiffré avec une clé divisée en trois fragments. Deux fragments suffisent pour déchiffrer. Jamais un seul. Aucune copie complète n'existe nulle part.",
     "shamirShards": [
-      { "badge": "A", "title": "Votre appareil", "body": "Protégé par votre Face ID ou votre empreinte. Jamais transmis. Vous seul le détenez.", "accent": "forest" },
+      { "badge": "A", "title": "Votre appareil", "body": "Jamais transmis à nos serveurs. Vous seul le détenez.", "accent": "forest" },
       { "badge": "B", "title": "Serveur RestAssured", "body": "Chiffré côté serveur. Ne suffit pas seul à ouvrir le coffre.", "accent": "forest" },
       { "badge": "C", "title": "Votre notaire", "body": "Remis à votre étude. Déclenche la transmission au moment venu.", "accent": "amber" }
     ],
