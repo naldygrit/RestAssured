@@ -46,7 +46,7 @@ const COPY = {
       { label: "Notaire", value: "Confirmé" },
     ],
     todoLabel: "Votre prochaine étape",
-    todo: "Ajoutez vos directives anticipées",
+    todo: "Planifiez votre rendez-vous Plénitude",
     activityTitle: "Activité récente",
     activity: [
       { type: "pulse", text: "Vérification mensuelle effectuée", date: "ce mois-ci" },
@@ -68,7 +68,7 @@ const COPY = {
       { label: "Notaire", value: "Confirmed" },
     ],
     todoLabel: "Your next step",
-    todo: "Add your advance directives",
+    todo: "Book your Plénitude appointment",
     activityTitle: "Recent activity",
     activity: [
       { type: "pulse", text: "Monthly check completed", date: "this month" },

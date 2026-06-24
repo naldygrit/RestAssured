@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { RoiCalculator } from "@/components/notaires/RoiCalculator";
+import { NotaireDashboardMock } from "@/components/notaires/NotaireDashboardMock";
 
 export const metadata: Metadata = {
   title: "For partner notaires",
@@ -74,9 +75,9 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
             <RoiCalculator />
           </div>
 
-          <div className="mt-10 rounded-sm border px-5 py-3"
-            style={{ borderColor: "rgba(196,160,80,0.2)", background: "#ffffff" }}>
-            <span className="text-sm font-semibold text-ra-forest">{t("dashboardLabel")}</span>
+          <div className="mt-12">
+            <p className="mb-4 text-sm font-semibold text-ra-forest">{t("dashboardLabel")}</p>
+            <NotaireDashboardMock />
           </div>
         </div>
       </section>
