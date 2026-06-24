@@ -270,7 +270,9 @@
     "formVille": "City",
     "formVillePlaceholder": "Paris, Lyon, Bordeaux…",
     "formSubmit": "Send my application",
-    "formNote": "This form opens your email client. API integration in Session 6."
+    "formNote": "This form opens your email client. API integration in Session 6.",
+    "mjpmLinkLabel": "Working with MJPM guardians?",
+    "mjpmLinkBody": "→ MJPM partner programme"
   },
   "equipe": {
     "eyebrow": "The team",
