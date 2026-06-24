@@ -8,6 +8,7 @@ interface ProtectionAddOn {
   name: string;
   price: string;
   priceUnit: string;
+  timing: string;
   tagline: string;
   features: readonly string[];
 }
@@ -20,10 +21,12 @@ const ICONS = {
 export function AddOnCards({
   addons,
   title,
+  reassure,
   heartbeatLabel,
 }: {
   addons: readonly ProtectionAddOn[];
   title: string;
+  reassure: string;
   heartbeatLabel: string;
 }) {
   const reducedMotion = useReducedMotion();
@@ -31,11 +34,14 @@ export function AddOnCards({
   return (
     <div className="mt-12">
       <h2
-        className="mb-6 text-section-sm font-medium text-ra-forest"
+        className="mb-2 text-section-sm font-medium text-ra-forest"
         style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
       >
         {title}
       </h2>
+      <p className="mb-6 max-w-xl text-sm leading-relaxed text-slate-500">
+        {reassure}
+      </p>
 
       <div className="grid max-w-3xl grid-cols-1 gap-5 sm:grid-cols-2">
         {addons.map((a, i) => {
@@ -70,11 +76,25 @@ export function AddOnCards({
                 {a.name}
               </h3>
               <p
-                className="mt-1 mb-5 text-sm italic leading-relaxed text-slate-500"
+                className="mt-1 mb-3 text-sm italic leading-relaxed text-slate-500"
                 style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}
               >
                 {a.tagline}
               </p>
+
+              <div className="mb-5 flex items-center gap-2">
+                <span
+                  className="inline-block h-1 w-1 flex-shrink-0 rounded-full"
+                  style={{ background: "#c4a050" }}
+                  aria-hidden="true"
+                />
+                <span
+                  className="text-xs text-ra-forest/65"
+                  style={{ fontFamily: "var(--font-geist-mono), 'Courier New', monospace", letterSpacing: "0.02em" }}
+                >
+                  {a.timing}
+                </span>
+              </div>
 
               <ul className="space-y-2.5">
                 {a.features.map((f) => (

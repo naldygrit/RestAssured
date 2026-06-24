@@ -49,6 +49,13 @@ const STEP_FIELDS: Record<number, (keyof WizardValues)[]> = {
 
 const STEP_LABELS = ["Type de coffre", "Informations", "Notaire", "Bénéficiaires", "Sécurité"];
 
+// Vault is paid once at creation; Plénitude is settled with the notaire, Concierge
+// at creation or alongside Plénitude. These selections are captured as intent here —
+// nothing is charged inside the wizard (see Stripe checkout endpoints).
+const BASE_PRICE: Record<ConsumerVaultType, number> = { solo: 179, a_deux: 299, proche: 349 };
+const PLENITUDE_PRICE = 100;
+const CONCIERGE_PRICE = 149;
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 // ─── Step 1: Vault type selector ──────────────────────────────────────────────
@@ -302,10 +309,107 @@ function Step2() {
   );
 }
 
+// ─── Add-on toggle (Plénitude / Concierge) ────────────────────────────────────
+
+function AddOnToggle({
+  active,
+  onToggle,
+  locked,
+  title,
+  price,
+  desc,
+  rec,
+}: {
+  active: boolean;
+  onToggle: () => void;
+  locked?: boolean;
+  title: string;
+  price: string;
+  desc: string;
+  rec?: string;
+}) {
+  return (
+    <div
+      className="rounded-sm p-4 transition-colors"
+      style={{
+        background: active ? "#131f0d" : "#f9f6f0",
+        border: active ? "1.5px solid #c4a050" : "0.5px solid rgba(196,160,80,0.25)",
+      }}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <p className="text-sm font-semibold" style={{ color: active ? "#e8d9b0" : "#0f1a0a" }}>
+              {title}
+            </p>
+            <span className="text-sm font-bold" style={{ color: active ? "#c4a050" : "#0f1a0a" }}>
+              {price}
+            </span>
+          </div>
+          <p
+            className="mt-1 text-xs leading-relaxed"
+            style={{ color: active ? "rgba(232,217,176,0.62)" : "#64748b" }}
+          >
+            {desc}
+          </p>
+          {rec && (
+            <p
+              className="mt-1.5 text-xs font-medium uppercase tracking-wide"
+              style={{ color: active ? "rgba(196,160,80,0.55)" : "rgba(100,116,139,0.7)" }}
+            >
+              {rec}
+            </p>
+          )}
+        </div>
+        {locked ? (
+          <span
+            className="flex-shrink-0 rounded px-2 py-1 text-xs font-semibold"
+            style={{ background: "rgba(196,160,80,0.25)", color: active ? "#e8d9b0" : "#0f1a0a" }}
+          >
+            Inclus
+          </span>
+        ) : (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={active}
+            aria-label={title}
+            onClick={onToggle}
+            className="relative h-6 w-11 flex-shrink-0 rounded-full transition-[background-color,transform] duration-200 active:scale-95"
+            style={{ background: active ? "#c4a050" : "rgba(196,160,80,0.3)" }}
+          >
+            <span
+              className="absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200"
+              style={{ transform: active ? "translateX(22px)" : "translateX(4px)" }}
+            />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Step 3: Notaire ──────────────────────────────────────────────────────────
 
-function Step3() {
-  const { register } = useFormContext<WizardValues>();
+function Step3({
+  plenitude,
+  onPlenitudeChange,
+  concierge,
+  onConciergeChange,
+}: {
+  plenitude: boolean;
+  onPlenitudeChange: (v: boolean) => void;
+  concierge: boolean;
+  onConciergeChange: (v: boolean) => void;
+}) {
+  const { register, watch } = useFormContext<WizardValues>();
+  const vaultType = watch("vault_type");
+  const isProche = vaultType === "proche";
+  // Proche protégé requires notarial support from the start — Plénitude is forced on.
+  const effectivePlenitude = isProche || plenitude;
+  const base = vaultType ? BASE_PRICE[vaultType] : 0;
+  const total =
+    base + (effectivePlenitude ? PLENITUDE_PRICE : 0) + (concierge ? CONCIERGE_PRICE : 0);
   return (
     <div>
       <h2
@@ -331,23 +435,64 @@ function Step3() {
         heures après la création du coffre. Vous pouvez indiquer votre département
         ci-dessous pour accélérer la correspondance.
       </div>
-      <div
-        className="mb-6 rounded-sm p-4"
-        style={{
-          background: "#f9f6f0",
-          border: "0.5px solid rgba(196,160,80,0.3)",
-        }}
-      >
-        <p className="mb-1 text-sm font-semibold text-ra-forest">
-          À distance, ou en personne ?
+      {/* Renforcez votre accompagnement — contextual add-ons, captured as intent */}
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <p className="text-sm font-semibold text-ra-forest">
+          Renforcez votre accompagnement
         </p>
-        <p className="text-xs leading-relaxed text-slate-600">
-          Par défaut, votre notaire reçoit votre clé à distance : votre coffre est
-          organisé et scellé. Avec l&apos;option Plénitude (+100&nbsp;€), votre
-          notaire vous reçoit en étude, conduit un bilan patrimonial, génère votre
-          clé en personne et valide votre transmission.
-        </p>
+        <span className="text-xs text-slate-400">
+          Optionnel · rien n&apos;est prélevé maintenant
+        </span>
       </div>
+      <div className="mb-4 space-y-3">
+        <AddOnToggle
+          active={effectivePlenitude}
+          onToggle={() => onPlenitudeChange(!plenitude)}
+          locked={isProche}
+          title="Plénitude"
+          price={`+${PLENITUDE_PRICE} €`}
+          desc="Votre notaire vous reçoit en étude, conduit un bilan patrimonial, génère votre clé en personne et valide votre transmission. La totalité est reversée à votre notaire."
+          rec={
+            isProche
+              ? "Accompagnement notarial requis pour ce coffre"
+              : "Recommandé sans testament rédigé, en famille recomposée ou si vous êtes propriétaire"
+          }
+        />
+        <AddOnToggle
+          active={concierge}
+          onToggle={() => onConciergeChange(!concierge)}
+          title="Concierge"
+          price={`+${CONCIERGE_PRICE} €`}
+          desc="Vos lettres de clôture rédigées à l'avance et envoyées par La Poste au moment venu, sans rien demander à vos proches."
+        />
+      </div>
+
+      {/* Live total */}
+      <div
+        className="mb-6 flex items-center justify-between gap-4 rounded-sm p-4"
+        style={{ background: "#0f1a0a", border: "0.5px solid rgba(196,160,80,0.25)" }}
+      >
+        <div>
+          <p
+            className="text-xs font-semibold uppercase tracking-widest"
+            style={{ color: "rgba(232,217,176,0.5)" }}
+          >
+            Total estimé
+          </p>
+          <p
+            className="text-2xl font-bold"
+            style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: "#c4a050" }}
+          >
+            {total} €
+          </p>
+        </div>
+        <div className="text-right text-xs leading-relaxed" style={{ color: "rgba(232,217,176,0.6)" }}>
+          <p>Coffre {base} € · réglé à la création</p>
+          {effectivePlenitude && <p>+ Plénitude {PLENITUDE_PRICE} € · avec votre notaire</p>}
+          {concierge && <p>+ Concierge {CONCIERGE_PRICE} €</p>}
+        </div>
+      </div>
+
       <label className="block">
         <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
           Département (optionnel)
@@ -714,6 +859,9 @@ function VaultWizard() {
   const [ceremonyPassword, setCeremonyPassword] = useState("");
   const [ceremonyConfirm, setCeremonyConfirm] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  // Contextual add-on intent (captured in Step 3, settled later — not charged in-wizard)
+  const [plenitude, setPlenitude] = useState(false);
+  const [concierge, setConcierge] = useState(false);
 
   const presetType = searchParams.get("type") as ConsumerVaultType | null;
   const validPreset =
@@ -974,7 +1122,14 @@ function VaultWizard() {
               >
                 {step === 1 && <Step1 />}
                 {step === 2 && <Step2 />}
-                {step === 3 && <Step3 />}
+                {step === 3 && (
+                  <Step3
+                    plenitude={plenitude}
+                    onPlenitudeChange={setPlenitude}
+                    concierge={concierge}
+                    onConciergeChange={setConcierge}
+                  />
+                )}
                 {step === 4 && <Step4 />}
                 {step === 5 && (
                   <Step5

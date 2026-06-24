@@ -22,6 +22,7 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
     name: string;
     price: string;
     priceUnit: string;
+    timing: string;
     tagline: string;
     features: readonly string[];
   }[];
@@ -57,24 +58,53 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
         </div>
       </section>
 
-      {/* Le rôle du notaire — full-width parchment band: Plénitude upgrade leads, then security model */}
+      {/* Le rôle du notaire — Plénitude as a dark forest card (notaire upgrade, RA earns nothing), then security model */}
       <section className="bg-ra-parchment py-12 sm:py-16" style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-          {/* Plénitude — leads (notaire upgrade, RA earns nothing) */}
-          <div className="flex items-start gap-4">
-            <div className="flex-1 min-w-0">
-              <span className="text-sm font-semibold text-ra-forest">Plénitude</span>
-              <p className="mt-0.5 text-xs font-medium leading-relaxed text-ra-forest/85">{t("plenitudeBridge")}</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">{t("plenitudeDesc")}</p>
-            </div>
-            <div className="flex-shrink-0 text-right">
-              <span className="text-sm font-bold text-ra-forest">+€100</span>
-              <p className="mt-0.5 text-xs text-slate-500">{t("plenitudeNote")}</p>
+          {/* Plénitude dark card */}
+          <div
+            className="overflow-hidden rounded-2xl"
+            style={{ background: "#0f1a0a", border: "0.5px solid rgba(196,160,80,0.25)" }}
+          >
+            <div className="grid gap-8 p-7 sm:p-9 md:grid-cols-2 md:gap-10">
+              {/* Left: framing */}
+              <div className="min-w-0">
+                <p
+                  className="mb-3 text-xs font-semibold uppercase tracking-widest"
+                  style={{ color: "rgba(196,160,80,0.75)" }}
+                >
+                  {t("plenitudeLabel")}
+                </p>
+                <p
+                  className="text-2xl font-medium leading-snug text-ra-ivory"
+                  style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+                >
+                  Plénitude
+                </p>
+                <p className="mt-3 text-sm font-medium leading-relaxed" style={{ color: "rgba(232,217,176,0.85)" }}>
+                  {t("plenitudeBridge")}
+                </p>
+                <div className="mt-6 flex items-baseline gap-2">
+                  <span className="text-2xl font-bold" style={{ color: "#c4a050" }}>+€100</span>
+                  <span className="text-xs" style={{ color: "rgba(232,217,176,0.5)" }}>{t("plenitudeNote")}</span>
+                </div>
+                <p className="mt-3 max-w-xs text-xs leading-relaxed" style={{ color: "rgba(232,217,176,0.55)" }}>
+                  {t("plenitudeReversed")}
+                </p>
+              </div>
+              {/* Right: what's included */}
+              <ul className="space-y-3 md:border-l md:pl-10" style={{ borderColor: "rgba(196,160,80,0.18)" }}>
+                {(t.raw("plenitudeChecklist") as string[]).map((item) => (
+                  <li key={item} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex-shrink-0" style={{ color: "#c4a050" }} aria-hidden="true">✦</span>
+                    <span className="text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.9)" }}>{item}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
-          <div className="my-5 h-px" style={{ background: "rgba(196,160,80,0.2)" }} />
-          {/* Comment votre coffre reste scellé — security model */}
-          <div className="flex items-start gap-3">
+          {/* Comment votre coffre reste scellé — security model, quiet beneath the card */}
+          <div className="mt-8 flex items-start gap-3">
             <span className="mt-0.5 text-ra-amber" aria-hidden="true">✦</span>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-ra-forest">{t("keysLabel")}</p>
@@ -90,6 +120,7 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
           <AddOnCards
             addons={protectionAddons}
             title={t("addonsTitle")}
+            reassure={t("addonsReassure")}
             heartbeatLabel={t("heartbeatLabel")}
           />
         </div>

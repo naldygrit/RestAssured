@@ -171,11 +171,20 @@
     "plenitudeDesc": "Your notaire receives you in office for a full estate review: your will and beneficiary clauses checked, your documents verified, and your security key generated in person. You leave with a certified binder — physical proof that your transfer is in order. The full supplement is paid to your notaire. RestAssured takes nothing.",
     "plenitudeNote": "one-time",
     "plenitudeBridge": "You organise your documents. Your notaire validates your transmission.",
+    "plenitudeLabel": "Notarial support",
+    "plenitudeChecklist": [
+      "In-office appointment for a full estate review",
+      "Your will and beneficiary clauses reviewed",
+      "Your security key generated in person",
+      "A certified binder handed to you in person"
+    ],
+    "plenitudeReversed": "The full supplement is paid to your notaire. RestAssured takes nothing.",
     "addonsTitle": "Strengthen your protection",
+    "addonsReassure": "Your vault is paid once. These services are added whenever you wish — nothing is charged before you confirm.",
     "heartbeatLabel": "30 seconds a month",
     "protectionAddons": [
-      { "key": "maintenance", "name": "Vault maintenance", "price": "€69", "priceUnit": "/yr", "tagline": "Your vault stays current, without you thinking about it.", "features": ["30-second monthly check-in", "Alert if a beneficiary becomes unreachable", "Your accounts tracked automatically", "Your notaire notified if you stop responding"] },
-      { "key": "concierge", "name": "Concierge", "price": "€149", "priceUnit": "prepaid at creation", "tagline": "Administrative closure, with nothing asked of your loved ones.", "features": ["Your letters drafted in advance", "La Poste dispatch triggered at death", "Registered with delivery receipt", "Tracked through to full closure"] }
+      { "key": "maintenance", "name": "Vault maintenance", "price": "€69", "priceUnit": "/yr", "timing": "Once your vault is set up", "tagline": "Your vault stays current, without you thinking about it.", "features": ["30-second monthly check-in", "Alert if a beneficiary becomes unreachable", "Your accounts tracked automatically", "Your notaire notified if you stop responding"] },
+      { "key": "concierge", "name": "Concierge", "price": "€149", "priceUnit": "prepaid at creation", "timing": "At creation, or with your Plénitude appointment", "tagline": "Administrative closure, with nothing asked of your loved ones.", "features": ["Your letters drafted in advance", "La Poste dispatch triggered at death", "Registered with delivery receipt", "Tracked through to full closure"] }
     ],
     "keysLabel": "How your vault stays sealed",
     "keysNote": "Your vault uses 2-of-3 key sharing: opening it takes two keys out of three. You hold one, your notaire holds another. The result: neither RestAssured, nor your notaire, nor anyone else can open your vault alone.",

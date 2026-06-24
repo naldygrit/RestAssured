@@ -171,11 +171,20 @@
     "plenitudeDesc": "Votre notaire vous reçoit en étude pour un bilan patrimonial : revue de votre testament et de vos clauses bénéficiaires, contrôle de vos pièces, et génération de votre clé de sécurité en présence. Vous repartez avec un classeur certifié — la preuve physique que votre transmission est en ordre. La totalité du supplément est reversée au notaire. RA ne perçoit rien.",
     "plenitudeNote": "supplément unique",
     "plenitudeBridge": "Vous organisez vos documents. Votre notaire valide votre transmission.",
+    "plenitudeLabel": "L'accompagnement notarial",
+    "plenitudeChecklist": [
+      "Rendez-vous en étude pour un bilan patrimonial",
+      "Revue de votre testament et de vos clauses bénéficiaires",
+      "Génération de votre clé de sécurité en présence",
+      "Classeur certifié remis en main propre"
+    ],
+    "plenitudeReversed": "La totalité du supplément est reversée à votre notaire. RestAssured ne perçoit rien.",
     "addonsTitle": "Renforcez votre protection",
+    "addonsReassure": "Votre coffre se règle une seule fois. Ces services s'ajoutent quand vous le souhaitez — rien ne vous est prélevé avant votre confirmation.",
     "heartbeatLabel": "30 secondes par mois",
     "protectionAddons": [
-      { "key": "maintenance", "name": "Maintenance du coffre", "price": "€69", "priceUnit": "/an", "tagline": "Votre coffre reste à jour, sans que vous y pensiez.", "features": ["Vérification mensuelle en 30 secondes", "Alerte si un bénéficiaire devient injoignable", "Vos comptes suivis automatiquement", "Votre notaire prévenu si vous ne répondez plus"] },
-      { "key": "concierge", "name": "Concierge", "price": "€149", "priceUnit": "prépayé à la création", "tagline": "La clôture administrative, sans rien demander à vos proches.", "features": ["Vos lettres rédigées à l'avance", "Envoi par La Poste déclenché au décès", "Recommandés avec accusé de réception", "Suivi jusqu'à la clôture complète"] }
+      { "key": "maintenance", "name": "Maintenance du coffre", "price": "€69", "priceUnit": "/an", "timing": "Dès votre coffre en place", "tagline": "Votre coffre reste à jour, sans que vous y pensiez.", "features": ["Vérification mensuelle en 30 secondes", "Alerte si un bénéficiaire devient injoignable", "Vos comptes suivis automatiquement", "Votre notaire prévenu si vous ne répondez plus"] },
+      { "key": "concierge", "name": "Concierge", "price": "€149", "priceUnit": "prépayé à la création", "timing": "À la création, ou avec votre rendez-vous Plénitude", "tagline": "La clôture administrative, sans rien demander à vos proches.", "features": ["Vos lettres rédigées à l'avance", "Envoi par La Poste déclenché au décès", "Recommandés avec accusé de réception", "Suivi jusqu'à la clôture complète"] }
     ],
     "keysLabel": "Comment votre coffre reste scellé",
     "keysNote": "Votre coffre utilise un partage de clé 2-sur-3 : il faut deux clés sur trois pour l'ouvrir. Vous en détenez une, votre notaire une autre. Résultat : ni RestAssured, ni votre notaire, ni quiconque ne peut ouvrir votre coffre seul.",
