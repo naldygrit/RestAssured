@@ -1,7 +1,7 @@
 # À deux vault — design spec
 
 **Date:** 2026-06-25
-**Status:** Draft — awaiting genuine council pass (PAL/OpenRouter was down at authoring; legal foundation verified by web search only)
+**Status:** Draft v2 — revised after a gpt-5.2 adversarial pass (envelope encryption, global invisibility, DDV modeling). Awaiting genuine 5-model council pass. Legal foundation verified by web search; notaire sign-off still required.
 **Scope:** How the "À deux" (couples) vault works: one shared vault, two private dashboards, one notaire.
 
 ---
@@ -77,17 +77,56 @@ Add `designated_by` (owner FK) to `Beneficiary`. A beneficiary row and its
 `ConditionalPermission` are private to the designating owner. The other partner cannot see whom
 their spouse named.
 
-### 4.3 Invisibility, not just locking
+### 4.3 Invisibility is a global property, not a dashboard rule
 
-French law forbids even *confirming the existence* of the other's will. Therefore a partner's
-private items must be **absent from the other partner's view entirely** — not shown as "locked":
+French law forbids even *confirming the existence* of the other's will. So a partner's private
+items must be **absent from every surface the co-owner can observe** — not merely filtered from the
+document list. Filtering `VaultSummary.counts` is necessary but nowhere near sufficient: a hidden
+object still emits events, anchors, and invoices.
 
-- Each viewer's `VaultSummary.counts.documents` / `beneficiaries` **excludes** the other owner's
-  private items.
-- No badge, count, date, or placeholder may leak that a private item exists.
-- The dashboard read-model filters `private` items to `viewer == uploaded_by` / `designated_by`.
+**Rule:** every read model, aggregate, log, export, webhook, email, metric, and on-chain anchor
+visible to or derivable by the co-owner must be **viewer-scoped identically to the document list.**
+A private item must change *nothing* the co-owner can see.
 
-### 4.4 Two dashboards
+Side channels that exist in this codebase today and must be closed:
+
+| Surface | Leak | Required behavior |
+|---|---|---|
+| `AuditLog` | "X uploaded/sealed a document" entry | private-item audit rows never surfaced to the co-owner; viewer-scoped |
+| `Document.arweave_tx_id` (Arweave anchor, mig 0011) | on-chain tx linkable to the vault confirms a sealing | private wills not anchored under a co-owner-linkable identifier (see §4.5) |
+| Solana event anchoring (mig 0020) | same as Arweave | same |
+| Storage/size totals, Stripe line items | "+1 doc", overage, invoice line | aggregates exclude private items from the co-owner's view |
+| Notifications / email / activity feed | "new will sealed in your vault" | no co-owner notification for the partner's private actions |
+
+**Acceptance gate (test):** acting as co-owner A, capture every API response, count, total, audit
+feed, and notification; have co-owner B add and seal a private will; re-capture. **No
+co-owner-visible response may differ** — not a count, timestamp, etag, pagination total, or feed
+entry. This diff test is a merge gate for the partition.
+
+### 4.5 Cryptographic enforcement — privacy is enforced by keys, not by the API
+
+A shared 2-of-3 vault key would make the co-owner a *privileged insider*: with vault access, only
+API filtering stops them decrypting the partner's "private" will — and that fails on any ciphertext
+leak (DB export, support dump, client cache, endpoint bug) or against a co-owner who is the adversary
+(exactly the §2 legal scenario). Authorization is the wrong security model for a guarantee the law
+treats as absolute.
+
+Therefore privacy is enforced **cryptographically**, using only the project's existing audited
+primitives (no new crypto invention — but new key-wrapping *behavior*):
+
+- **Envelope encryption per document.** Each document has its own DEK. The DEK is wrapped to a
+  recipient set:
+  - `shared` docs → wrapped to **both owners + the notaire** key scheme.
+  - `private` docs → wrapped to **owner + notaire only**; the co-owner is **excluded** and is
+    cryptographically incapable of decrypting, even with full vault access or a raw DB dump.
+- The 2-of-3 ceremony for vault-level recovery is unchanged; this is a per-document recipient policy
+  layered on top, not a second ceremony.
+- Post-mortem, the notaire's recipient capability is what releases a private will to the deceased's
+  heirs (consistent with §5).
+
+This supersedes the earlier "no new crypto" framing (see §8).
+
+### 4.6 Two dashboards
 
 Each dashboard renders: **shared zone** (joint patrimoine, the notaire, Plénitude status, shared
 completeness) **+ the viewer's own private zone** (my will, my designations). The partner's private
@@ -121,6 +160,20 @@ copywriting + `ra-french-voice`, e.g.:
 > *À chaque décès, le coffre du défunt s'ouvre selon son testament; le conjoint survivant est
 > protégé par la donation au dernier vivant.*
 
+### 6.1 Modeling the donation au dernier vivant (DDV)
+
+The promise can't rest on the DDV rhetorically while modeling nothing for it. Minimal modeling:
+
+- A first-class **DDV record** per owner (or a dedicated `Document` category + structured
+  attestation): captures whether a DDV exists, the notaire who received it, and the date executed.
+- A **wizard step** for À deux: *"Souhaitez-vous une donation au dernier vivant ?"* → routes to the
+  shared notaire → stores the outcome as a notaire attestation, not a self-declared flag.
+- **Timing note:** the DDV is relevant at the **first** death (it protects the survivor then), unlike
+  `AFTER_SECOND_DEATH` designations. The model and copy must not conflate the two.
+
+A DDV is itself a notarial act and a per-owner liberality; it is **not** a joint instrument, so it
+does not run into Art. 968.
+
 ## 7. What changes in code (small, additive — not a re-architecture)
 
 | Area | Change |
@@ -130,10 +183,13 @@ copywriting + `ra-french-voice`, e.g.:
 | `models.py` `VaultOwnership` | `CO_OWNER` role retained — it is correct for À deux |
 | `models.py` `TriggerState` | `HALF_TRIGGERED` retained, meaning clarified (per-death) |
 | `serializers.py:59` | À deux own-will default condition → `IMMEDIATE`, not `AFTER_SECOND_DEATH` |
-| dashboard read-model (`VaultSummary`) | filter `private` items per viewer; exclude from counts |
-| `coffre/nouveau` wizard | `co_owner_email` → invite partner as co-owner of the **same** vault |
+| `packages/crypto` (Session 9) | per-document envelope encryption: DEK wrapped to recipient set; `private` excludes co-owner (§4.5) |
+| dashboard read-model (`VaultSummary`) | viewer-scope **all** surfaces: counts, audit feed, anchors, totals, notifications (§4.3) |
+| `AuditLog` / anchoring / billing | exclude private-item rows, anchors, and line items from the co-owner's view |
+| DDV | per-owner DDV record/attestation + wizard step (§6.1) |
+| `coffre/nouveau` wizard | `co_owner_email` → invite partner as co-owner of the **same** vault; add DDV prompt |
 | `packages/types/src/vault.ts` | mirror visibility enum + corrected condition default |
-| migrations | one additive migration for the two new fields; dev data migration if any À deux vaults exist |
+| migrations | additive migration for new fields (`visibility`, `designated_by`, DDV); dev data migration if any À deux vaults exist |
 
 **Timing advantage:** the `HALF_TRIGGERED` / sequential-release machinery lives on the parked
 `session/13-death-trigger` branch (blocked on counsel) and is **not in production**. Fold this
@@ -143,25 +199,29 @@ correction into that branch's unparking rather than shipping twice.
 
 - No second `Vault` per couple. No `CoupleLink` cross-vault entity.
 - No change to Solo / Proche / MJPM vault types.
-- No new crypto. The 2-of-3 key ceremony for the shared vault is unchanged (Session 9 scope).
-- Document-level encryption of `private` docs from the co-owner at the crypto layer is **not**
-  specified here — v1 enforces privacy at the API/read-model layer (visibility filtering). Whether
-  `private` docs also need a per-owner key so the co-owner *cryptographically* cannot read them is an
-  open question for the council pass (see §10).
+- No new crypto **primitives** — but envelope encryption (§4.5) is new key-wrapping *behavior* using
+  the existing audited primitives. The earlier "privacy enforced at the API layer only" framing is
+  **rejected**: API filtering is insufficient against a co-owner with vault access (§4.5). The 2-of-3
+  vault-recovery ceremony itself is unchanged.
 
-## 9. Open questions for the council pass (when PAL is back)
+## 9. Open questions for the council pass
 
-1. Is API-layer visibility filtering sufficient for `private` wills, or must `private` docs be
-   encrypted to a per-owner key so the co-owner cannot decrypt them even with vault access?
-2. Does sharing one 2-of-3 key across both owners weaken the confidentiality guarantee in §4?
+Resolved since v1 (was §9.1–9.2): API-layer filtering is **not** sufficient; private docs use
+envelope encryption excluding the co-owner (§4.5). Remaining:
+
+1. Does the envelope-encryption recipient policy interact cleanly with the post-mortem notaire
+   release path and the Arweave/Solana anchoring of private wills (§4.3) without reintroducing an
+   existence leak?
+2. Is the response-diff acceptance test (§4.3) complete, or are there derived surfaces (search
+   indexes, ETags, rate-limit headers) it must also assert on?
 3. Confirm `HALF_TRIGGERED` per-death semantics with the Session 13 counsel gate.
-4. Validate the §6 copy rewrite with `ra-french-voice` + legal review.
+4. Validate the §6 copy rewrite + the §6.1 DDV flow with `ra-french-voice` + notaire review.
 
 ## 10. Human sign-off required before build
 
-French notaire/avocat confirmation on §2 ⚠️ and §9.1–9.3. This rests on web-search-verified law
-plus single-model analysis; the genuine multi-model council did not run (PAL/OpenRouter down at
-authoring).
+French notaire/avocat confirmation on §2 ⚠️ and the §9 open questions. This rests on
+web-search-verified law plus model analysis and pending the 5-model council pass; no human legal
+professional has yet reviewed it.
 
 ---
 
