@@ -40,21 +40,39 @@
     }
   },
   "commencer": {
-    "title": "Let's prepare your transmission",
-    "subtitle": "A few questions, and we'll recommend the vault that fits your situation.",
-    "stepSituation": "Your situation",
-    "stepVault": "Your vault",
-    "situationQuestion": "Who are you preparing this transmission for?",
-    "situationSolo": "For myself",
-    "situationSoloBody": "My wishes, my beneficiaries. An online journey, anchored with a notaire.",
-    "situationDeux": "For the two of us",
-    "situationDeuxBody": "As a couple: two separate vaults, linked by the same notaire.",
-    "situationProche": "For a loved one I protect",
-    "situationProcheBody": "Guardianship, curatorship, habilitation or future protection mandate.",
+    "understandingSituation": "Understanding your situation",
     "recommendedEyebrow": "Your recommended vault",
-    "vaultHeading": "{name} vault",
+    "notSaved": "Your answers are not saved.",
+    "q": {
+      "yes": "Yes",
+      "no": "No",
+      "partner": {
+        "title": "Are you preparing alone or as a couple?",
+        "sub": "This helps us know whether your vault should cover a joint transmission.",
+        "optAlone": "Alone",
+        "optPartner": "À deux"
+      },
+      "dependent": {
+        "title": "Are you managing the affairs of a loved one who can no longer do so alone?",
+        "sub": "If so, the right legal framework and your notaire's support are needed from the start."
+      },
+      "property": {
+        "title": "Do you own real estate in France?",
+        "sub": "Real estate is often the most significant asset in a succession. It shapes the documents and acts to anticipate."
+      },
+      "blended": {
+        "title": "Do you have children from a previous relationship?",
+        "sub": "Blended families call for specific acts (gift between spouses, gift-partition) that your notaire can prepare."
+      }
+    },
+    "confirmTitle": "Confirm your choice",
+    "confirmSub": "We've pre-selected the vault best suited to your answers. You can change it below.",
+    "recommendedBadge": "Recommended",
     "whyLabel": "Why this vault",
+    "whyProperty": "You're a homeowner: your real estate deserves particular attention in your transmission.",
+    "whyBlended": "In a blended family, your succession calls for more anticipation.",
     "priceLine": "€{price} · for life",
+    "totalLabel": "Total",
     "nextStepLabel": "Next step",
     "nextStepProche": "The appointment with your notaire is included: they assess your loved one's situation and set up the right legal framework.",
     "nextStepStandard": "You gather your documents and generate your included templates (handwritten will, beneficiary clause). Then your notaire completes your file: estate review and notarial acts, with the Plénitude option.",
@@ -263,6 +281,7 @@
       "includedHeading": "Included in your vault",
       "plenitudeHeading": "With the Plénitude option — drawn up by your notaire",
       "footnote": "These acts are billed separately by your notaire, at the indicated rate. RestAssured receives nothing on the acts.",
+      "suggested": "Suggested",
       "testament_olographe": { "name": "Holographic will", "tarif": "Free · included", "desc": "We generate your personalised template based on your family situation. You copy it by hand and place it in your vault." },
       "clause_av": { "name": "Life-insurance beneficiary clause", "tarif": "Free · included", "desc": "We generate your personalised clause. You send it to your insurer by registered mail and upload the confirmation." },
       "testament_authentique": { "name": "Authentic will", "tarifNote": "regulated rate", "desc": "Drawn up by your notaire, maximum evidential value, registered with the FCDDV." },

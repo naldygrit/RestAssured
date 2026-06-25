@@ -40,21 +40,39 @@
     }
   },
   "commencer": {
-    "title": "Préparons votre transmission",
-    "subtitle": "Quelques questions, et nous vous recommandons le coffre adapté à votre situation.",
-    "stepSituation": "Votre situation",
-    "stepVault": "Votre coffre",
-    "situationQuestion": "Pour qui préparez-vous cette transmission ?",
-    "situationSolo": "Pour moi",
-    "situationSoloBody": "Mes volontés, mes bénéficiaires. Un parcours en ligne, ancré chez un notaire.",
-    "situationDeux": "Pour nous deux",
-    "situationDeuxBody": "En couple : deux coffres distincts, liés par un même notaire.",
-    "situationProche": "Pour un proche que je protège",
-    "situationProcheBody": "Tutelle, curatelle, habilitation ou mandat de protection future.",
+    "understandingSituation": "Comprendre votre situation",
     "recommendedEyebrow": "Votre coffre recommandé",
-    "vaultHeading": "Coffre {name}",
+    "notSaved": "Vos réponses ne sont pas enregistrées.",
+    "q": {
+      "yes": "Oui",
+      "no": "Non",
+      "partner": {
+        "title": "Vous préparez seul(e) ou à deux ?",
+        "sub": "Cela nous aide à savoir si votre coffre doit couvrir une transmission conjointe.",
+        "optAlone": "Seul(e)",
+        "optPartner": "À deux"
+      },
+      "dependent": {
+        "title": "Gérez-vous les affaires d'un proche qui ne peut plus le faire seul ?",
+        "sub": "Si oui, un cadre juridique adapté et l'accompagnement de votre notaire sont nécessaires dès le départ."
+      },
+      "property": {
+        "title": "Êtes-vous propriétaire d'un bien immobilier en France ?",
+        "sub": "Un bien immobilier est souvent l'actif le plus important d'une succession. Il oriente les documents et actes à prévoir."
+      },
+      "blended": {
+        "title": "Avez-vous des enfants d'une union précédente ?",
+        "sub": "Les familles recomposées appellent des actes spécifiques (donation entre époux, donation-partage) que votre notaire peut préparer."
+      }
+    },
+    "confirmTitle": "Confirmez votre choix",
+    "confirmSub": "Nous avons présélectionné le coffre le plus adapté à vos réponses. Vous pouvez le modifier ci-dessous.",
+    "recommendedBadge": "Recommandé",
     "whyLabel": "Pourquoi ce coffre",
+    "whyProperty": "Vous êtes propriétaire : votre bien immobilier mérite une attention particulière dans votre transmission.",
+    "whyBlended": "En famille recomposée, votre succession demande plus d'anticipation.",
     "priceLine": "{price} € · à vie",
+    "totalLabel": "Total",
     "nextStepLabel": "Prochaine étape",
     "nextStepProche": "Le rendez-vous avec votre notaire est inclus : il évalue la situation de votre proche et met en place le cadre juridique adapté.",
     "nextStepStandard": "Vous réunissez vos documents et générez vos modèles inclus (testament olographe, clause bénéficiaire). Ensuite, votre notaire complète votre dossier : bilan patrimonial et actes notariés, avec l'option Plénitude.",
@@ -263,6 +281,7 @@
       "includedHeading": "Inclus dans votre coffre",
       "plenitudeHeading": "Avec l'option Plénitude — rédigés par votre notaire",
       "footnote": "Ces actes sont facturés séparément par votre notaire, au tarif indiqué. RestAssured ne perçoit rien sur les actes.",
+      "suggested": "Suggéré",
       "testament_olographe": { "name": "Testament olographe", "tarif": "Gratuit · inclus", "desc": "Nous générons votre modèle personnalisé selon votre situation familiale. Vous le recopiez à la main et le déposez dans votre coffre." },
       "clause_av": { "name": "Clause bénéficiaire assurance-vie", "tarif": "Gratuit · inclus", "desc": "Nous générons votre clause personnalisée. Vous l'envoyez à votre assureur par recommandé et déposez la confirmation." },
       "testament_authentique": { "name": "Testament authentique", "tarifNote": "tarif réglementé", "desc": "Rédigé par votre notaire, valeur probante maximale, enregistré au FCDDV." },

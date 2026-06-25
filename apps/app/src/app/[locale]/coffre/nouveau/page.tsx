@@ -735,10 +735,12 @@ const LEGAL_ACTS: LegalAct[] = [
 function ActCard({
   act,
   selected,
+  suggested,
   onToggle,
 }: {
   act: LegalAct;
   selected: boolean;
+  suggested?: boolean;
   onToggle?: () => void;
 }) {
   const t = useTranslations("wizard");
@@ -766,6 +768,14 @@ function ActCard({
             {act.hasTarifNote && (
               <span className="text-xs" style={{ color: active ? "rgba(232,217,176,0.5)" : "#94a3b8" }}>
                 {t(`acts.${act.id}.tarifNote`)}
+              </span>
+            )}
+            {!isTemplate && suggested && (
+              <span
+                className="rounded-sm px-1.5 py-0.5 text-[0.55rem] font-semibold uppercase tracking-[0.12em]"
+                style={{ background: "rgba(196,160,80,0.22)", color: active ? "#c4a050" : "#8a6a1c" }}
+              >
+                {t("acts.suggested")}
               </span>
             )}
           </div>
@@ -806,9 +816,11 @@ function ActCard({
 
 function ActsStep({
   selectedActs,
+  suggestedActs,
   onToggleAct,
 }: {
   selectedActs: Set<string>;
+  suggestedActs: Set<string>;
   onToggleAct: (id: string) => void;
 }) {
   const t = useTranslations("wizard");
@@ -844,6 +856,7 @@ function ActsStep({
             key={act.id}
             act={act}
             selected={selectedActs.has(act.id)}
+            suggested={suggestedActs.has(act.id)}
             onToggle={() => onToggleAct(act.id)}
           />
         ))}
@@ -1036,6 +1049,14 @@ function VaultWizard() {
   // Prefilled from the /commencer recommendation wizard via ?plenitude=1.
   const [plenitude, setPlenitude] = useState(searchParams.get("plenitude") === "1");
   const [concierge, setConcierge] = useState(false);
+  // Suggested acts — triaged from the /commencer discovery answers (?property,
+  // ?blended). Surfaced as a hint in the Actes step, never auto-selected.
+  const suggestedActs = (() => {
+    const s = new Set<string>();
+    if (searchParams.get("property") === "1") { s.add("sci"); s.add("donation_partage"); }
+    if (searchParams.get("blended") === "1") { s.add("donation_epoux"); s.add("donation_partage"); }
+    return s;
+  })();
   // Selected notaire acts (intent only). Choosing one implies Plénitude. The
   // bundled Stripe Connect charge to the notaire is flag-gated, post-clearance.
   const [selectedActs, setSelectedActs] = useState<Set<string>>(new Set());
@@ -1321,7 +1342,7 @@ function VaultWizard() {
                     onConciergeChange={setConcierge}
                   />
                 )}
-                {step === 4 && <ActsStep selectedActs={selectedActs} onToggleAct={toggleAct} />}
+                {step === 4 && <ActsStep selectedActs={selectedActs} suggestedActs={suggestedActs} onToggleAct={toggleAct} />}
                 {step === 5 && <Step4 />}
                 {step === 6 && (
                   <Step5
