@@ -178,7 +178,9 @@ export default function CommencerPage() {
       >
         <a
           href="https://restassured.fr"
-          className="text-base font-semibold tracking-wide"
+          translate="no"
+          suppressHydrationWarning
+          className="notranslate text-base font-semibold tracking-wide"
           style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: IVORY, letterSpacing: "0.04em" }}
         >
           Rest<span style={{ color: GOLD }}>Assured</span>
@@ -341,7 +343,7 @@ export default function CommencerPage() {
                   Créer mon coffre {v.name} →
                 </button>
                 <p className="mt-3 text-center text-[0.7rem]" style={{ color: "rgba(232,217,176,0.4)" }}>
-                  Aucun paiement maintenant. Vous configurez votre coffre, puis validez.
+                  Cette étape ne vous engage à rien. Vous configurez votre coffre, puis réglez l&apos;achat unique à sa création.
                 </p>
                 <button
                   type="button"
