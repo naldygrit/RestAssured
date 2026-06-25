@@ -22,6 +22,35 @@ html {
   scroll-behavior: smooth;
 }
 
+/* ---- Skeleton shimmer ---- *
+ * Single shared keyframe, GPU-only (transform). The sweep is disabled under
+ * prefers-reduced-motion; the gray placeholder still shows, so structure
+ * remains legible without animation. */
+@keyframes ra-shimmer {
+  100% { transform: translateX(100%); }
+}
+.ra-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgba(15, 26, 10, 0.07);
+}
+.ra-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.55),
+    transparent
+  );
+  animation: ra-shimmer 1.6s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ra-skeleton::after { animation: none; }
+}
+
 body {
   background: var(--ra-parchment);
   color: var(--ra-forest);

@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/providers/AuthContext";
 import { postLogin } from "@/lib/auth";
 
+// Dev/demo only — stripped from production builds via dead-code elimination.
+const SHOW_DEMO = process.env.NODE_ENV !== "production";
+const DEMO_EMAIL = "demo@restassured.fr";
+const DEMO_PASSWORD = "restassured123";
+
 export default function ConnexionPage() {
   const { login } = useAuth();
   const router = useRouter();
@@ -14,12 +19,11 @@ export default function ConnexionPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function signIn(emailArg: string, passwordArg: string) {
     setError(null);
     setSubmitting(true);
     try {
-      const token = await postLogin(email, password);
+      const token = await postLogin(emailArg, passwordArg);
       login(token);
       router.replace("/dashboard");
     } catch {
@@ -27,6 +31,11 @@ export default function ConnexionPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    await signIn(email, password);
   }
 
   return (
@@ -139,6 +148,18 @@ export default function ConnexionPage() {
             </svg>
             Se connecter avec FranceConnect
           </button>
+
+          {SHOW_DEMO && (
+            <button
+              type="button"
+              onClick={() => signIn(DEMO_EMAIL, DEMO_PASSWORD)}
+              disabled={submitting}
+              className="mt-3 w-full rounded py-2.5 text-xs font-medium tracking-wide transition-opacity hover:opacity-80 disabled:opacity-60"
+              style={{ background: "transparent", border: "0.5px solid rgba(196,160,80,0.3)", color: "rgba(232,217,176,0.7)" }}
+            >
+              {submitting ? "Connexion en cours…" : "Accéder à la démonstration →"}
+            </button>
+          )}
         </div>
       </div>
     </main>

@@ -7,9 +7,10 @@ import { useAuth } from "@/providers/AuthContext";
 import { postLogout } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
 import { VaultDashboard } from "@/components/vault/VaultDashboard";
+import { VaultDashboardSkeleton } from "@/components/vault/VaultDashboardSkeleton";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-
+// Relative path → goes through the Next rewrite proxy to Django (same-origin,
+// no CORS), matching the auth client. See next.config.mjs rewrites.
 // Contract-first: the dashboard fetches GET /api/v1/vaults/, expecting VaultSummary[].
 // That endpoint is not implemented yet (returns 405 today) — so we degrade to the
 // empty state. It lights up automatically once the backend serves the contract.
@@ -30,7 +31,7 @@ export default function DashboardPage() {
     const controller = new AbortController();
     (async () => {
       try {
-        const res = await apiFetch(`${API_BASE}/api/v1/vaults/`, {
+        const res = await apiFetch(`/api/v1/vaults/`, {
           signal: controller.signal,
         });
         if (res.status === 401) {
@@ -56,6 +57,10 @@ export default function DashboardPage() {
     })();
     return () => controller.abort();
   }, [router]);
+
+  if (state === "loading") {
+    return <VaultDashboardSkeleton />;
+  }
 
   if (state === "ready" && summary) {
     return <VaultDashboard summary={summary} email={user?.email} onLogout={handleLogout} />;
@@ -106,36 +111,25 @@ export default function DashboardPage() {
           Bienvenue{user?.email ? `, ${user.email.split("@")[0]}` : ""}.
         </h1>
 
-        {state === "loading" ? (
-          <div
-            className="rounded-sm p-8"
-            style={{ background: "#ffffff", border: "0.5px solid rgba(196,160,80,0.15)" }}
-          >
-            <div className="h-4 w-40 animate-pulse rounded" style={{ background: "rgba(15,26,10,0.08)" }} />
-            <div className="mt-3 h-3 w-full animate-pulse rounded" style={{ background: "rgba(15,26,10,0.06)" }} />
-            <div className="mt-2 h-3 w-2/3 animate-pulse rounded" style={{ background: "rgba(15,26,10,0.06)" }} />
+        <div
+          className="rounded-sm p-8 flex flex-col gap-6"
+          style={{ background: "#ffffff", border: "0.5px solid rgba(196,160,80,0.15)" }}
+        >
+          <div>
+            <p className="text-sm font-medium text-ra-forest mb-1">Vous n&apos;avez pas encore de coffre.</p>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              La création complète prend environ 15 minutes. Vous choisirez le type de coffre, désignerez votre notaire et ajouterez vos bénéficiaires.
+            </p>
           </div>
-        ) : (
-          <div
-            className="rounded-sm p-8 flex flex-col gap-6"
-            style={{ background: "#ffffff", border: "0.5px solid rgba(196,160,80,0.15)" }}
+          <button
+            type="button"
+            onClick={() => router.push("/coffre/nouveau")}
+            className="self-start rounded px-6 py-3 text-sm font-semibold transition-opacity hover:opacity-80"
+            style={{ background: "#0f1a0a", color: "#e8d9b0" }}
           >
-            <div>
-              <p className="text-sm font-medium text-ra-forest mb-1">Vous n&apos;avez pas encore de coffre.</p>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                La création complète prend environ 15 minutes. Vous choisirez le type de coffre, désignerez votre notaire et ajouterez vos bénéficiaires.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => router.push("/coffre/nouveau")}
-              className="self-start rounded px-6 py-3 text-sm font-semibold transition-opacity hover:opacity-80"
-              style={{ background: "#0f1a0a", color: "#e8d9b0" }}
-            >
-              Créer mon coffre →
-            </button>
-          </div>
-        )}
+            Créer mon coffre →
+          </button>
+        </div>
       </div>
     </main>
   );

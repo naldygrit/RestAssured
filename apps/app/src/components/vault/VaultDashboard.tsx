@@ -1,7 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import type { VaultSummary, DocumentSealStatus, FragmentHolder } from "@restassured/types";
+import { useEffect, useState } from "react";
+import type {
+  VaultSummary,
+  DocumentStatus,
+  FragmentHolder,
+  VaultDocumentSummary,
+  VaultAssetSummary,
+  VaultBeneficiarySummary,
+  VaultFragment,
+} from "@restassured/types";
+import { DOCUMENT_CATEGORY_LABELS } from "@restassured/types";
 import {
   SquaresFourIcon,
   FileTextIcon,
@@ -17,6 +26,7 @@ import {
   PlusIcon,
   DeviceMobileIcon,
   CloudIcon,
+  XIcon,
 } from "@phosphor-icons/react";
 
 const GOLD = "#c4a050";
@@ -25,15 +35,21 @@ const AMBER = "#b45309";
 const FOREST = "#0f1a0a";
 const PANEL = "#f1ece1";
 
+const DRAWER_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+
+// Section ids are the scroll-spy anchors. `soon` nav items have no section yet —
+// clicking them opens an explanatory drawer instead of scrolling.
 const NAV = [
-  { label: "Tableau de bord", icon: SquaresFourIcon },
-  { label: "Documents", icon: FileTextIcon },
-  { label: "Patrimoine", icon: BankIcon },
-  { label: "Bénéficiaires", icon: UsersIcon },
-  { label: "Notaire", icon: ScalesIcon },
-  { label: "Clé & fragments", icon: KeyIcon },
-  { label: "Transmission", icon: PaperPlaneTiltIcon },
+  { id: "overview", label: "Tableau de bord", icon: SquaresFourIcon },
+  { id: "documents", label: "Documents", icon: FileTextIcon },
+  { id: "patrimoine", label: "Patrimoine", icon: BankIcon },
+  { id: "beneficiaires", label: "Bénéficiaires", icon: UsersIcon },
+  { id: "notaire", label: "Notaire", icon: ScalesIcon, soon: true },
+  { id: "fragments", label: "Clé & fragments", icon: KeyIcon },
+  { id: "transmission", label: "Transmission", icon: PaperPlaneTiltIcon, soon: true },
 ] as const;
+
+const SECTION_IDS = ["overview", "documents", "patrimoine", "beneficiaires", "fragments"] as const;
 
 const FRAGMENT_ICON: Record<FragmentHolder, typeof KeyIcon> = {
   device: DeviceMobileIcon,
@@ -45,12 +61,26 @@ const FRAGMENT_TAG: Record<FragmentHolder, string> = {
   server: "Fragment B",
   notaire: "Fragment C",
 };
-
-const DOC_BADGE: Record<DocumentSealStatus, { label: string; bg: string; fg: string }> = {
-  sealed: { label: "Scellé", bg: "rgba(196,160,80,0.18)", fg: GOLD_DEEP },
-  copy: { label: "Copie", bg: "rgba(15,26,10,0.08)", fg: "rgba(15,26,10,0.55)" },
-  todo: { label: "À ajouter", bg: "rgba(180,83,9,0.1)", fg: AMBER },
+const FRAGMENT_NOTE: Record<FragmentHolder, string> = {
+  device: "Fragment A — conservé sur votre appareil. Il ne quitte jamais votre téléphone.",
+  server: "Fragment B — conservé sur les serveurs RestAssured, en Union européenne, chiffré au repos.",
+  notaire: "Fragment C — remis à votre notaire. La reconstitution exige 2 fragments sur 3.",
 };
+
+const DOC_BADGE: Record<DocumentStatus, { label: string; bg: string; fg: string; note: string }> = {
+  sealed: { label: "Scellé", bg: "rgba(196,160,80,0.22)", fg: GOLD_DEEP, note: "Scellé sur Arweave : horodaté et infalsifiable." },
+  secured: { label: "Sécurisé", bg: "rgba(196,160,80,0.12)", fg: GOLD_DEEP, note: "Chiffré et conservé dans votre coffre." },
+  copy: { label: "Copie", bg: "rgba(15,26,10,0.08)", fg: "rgba(15,26,10,0.55)", note: "Copie de référence, non scellée." },
+  todo: { label: "À ajouter", bg: "rgba(180,83,9,0.1)", fg: AMBER, note: "Ce document n'a pas encore été ajouté." },
+};
+
+// What the detail drawer is currently showing.
+type Selected =
+  | { kind: "document"; data: VaultDocumentSummary }
+  | { kind: "asset"; data: VaultAssetSummary }
+  | { kind: "beneficiary"; data: VaultBeneficiarySummary }
+  | { kind: "fragment"; data: VaultFragment }
+  | { kind: "info"; title: string; body: string };
 
 function SectionLabel({ children }: { children: string }) {
   return (
@@ -59,6 +89,101 @@ function SectionLabel({ children }: { children: string }) {
       style={{ color: "rgba(15,26,10,0.42)" }}
     >
       {children}
+    </p>
+  );
+}
+
+function FieldRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start justify-between gap-6 py-2.5" style={{ borderBottom: "0.5px solid rgba(15,26,10,0.08)" }}>
+      <span className="flex-shrink-0 text-[0.62rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.45)" }}>
+        {label}
+      </span>
+      <span className="text-right text-[0.8rem] font-medium" style={{ color: FOREST }}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function categoryLabel(category: string) {
+  return DOCUMENT_CATEGORY_LABELS[category] ?? category;
+}
+
+function drawerHeading(s: Selected): { eyebrow: string; title: string } {
+  switch (s.kind) {
+    case "document":
+      return { eyebrow: "Document", title: s.data.title };
+    case "asset":
+      return { eyebrow: "Patrimoine", title: s.data.label };
+    case "beneficiary":
+      return { eyebrow: "Bénéficiaire", title: s.data.name };
+    case "fragment":
+      return { eyebrow: FRAGMENT_TAG[s.data.holder], title: s.data.label };
+    case "info":
+      return { eyebrow: "Aperçu", title: s.title };
+  }
+}
+
+function DrawerBody({ s }: { s: Selected }) {
+  if (s.kind === "document") {
+    const badge = DOC_BADGE[s.data.status];
+    return (
+      <div>
+        <FieldRow label="Type" value={categoryLabel(s.data.category)} />
+        <FieldRow label="Statut" value={badge.label} />
+        <FieldRow label="Date" value={s.data.date ?? "—"} />
+        <p className="mt-4 text-[0.74rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
+          {badge.note}
+        </p>
+        {s.data.status === "todo" && (
+          <button
+            type="button"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-md py-2.5 text-[0.78rem] font-semibold transition-opacity hover:opacity-90"
+            style={{ background: FOREST, color: "#e8d9b0" }}
+          >
+            <PlusIcon size={14} weight="bold" aria-hidden="true" />
+            Ajouter ce document
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (s.kind === "asset") {
+    return (
+      <div>
+        <FieldRow label="Catégorie" value={categoryLabel(s.data.category)} />
+        <FieldRow label="Détail" value={s.data.detail ?? "—"} />
+        <p className="mt-4 text-[0.74rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
+          Élément de votre patrimoine, dérivé des documents que vous avez ajoutés.
+        </p>
+      </div>
+    );
+  }
+  if (s.kind === "beneficiary") {
+    return (
+      <div>
+        <FieldRow label="Lien" value={s.data.relation ?? "—"} />
+        <p className="mt-4 text-[0.74rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
+          Personne que vous désignez pour recevoir une part de ce que vous transmettez.
+        </p>
+      </div>
+    );
+  }
+  if (s.kind === "fragment") {
+    return (
+      <div>
+        <FieldRow label="Détenteur" value={s.data.label} />
+        <FieldRow label="Statut" value={s.data.held ? "Détenu · custody confirmée" : "En attente"} />
+        <p className="mt-4 text-[0.74rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
+          {FRAGMENT_NOTE[s.data.holder]}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <p className="text-[0.78rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
+      {s.body}
     </p>
   );
 }
@@ -73,22 +198,92 @@ export function VaultDashboard({
   onLogout: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>("overview");
+  const [selected, setSelected] = useState<Selected | null>(null);
+  // The drawer body. Set when opening (in the handler, never in an effect) and left
+  // in place on close, so the content stays rendered while the panel slides out.
+  const [drawerContent, setDrawerContent] = useState<Selected | null>(null);
+  function openDrawer(s: Selected) {
+    setDrawerContent(s);
+    setSelected(s);
+  }
+
+  // Esc closes the drawer.
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
+
+  // Scroll-spy: highlight the nav entry for the section currently in view.
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]) setActiveSection(visible[0].target.id.replace("sec-", ""));
+      },
+      { rootMargin: "-20% 0px -60% 0px", threshold: [0, 0.25, 0.5, 1] },
+    );
+    SECTION_IDS.forEach((id) => {
+      const el = document.getElementById(`sec-${id}`);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  function scrollToSection(id: string) {
+    document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function onNav(item: (typeof NAV)[number]) {
+    if ("soon" in item && item.soon) {
+      if (item.id === "notaire") {
+        openDrawer({
+          kind: "info",
+          title: "Notaire",
+          body: summary.notaire
+            ? `${summary.notaire.name} · ${summary.notaire.city}. Votre notaire conserve le fragment C et validera la transmission le moment venu.`
+            : "Aucun notaire n'est encore désigné pour ce coffre.",
+        });
+      } else {
+        openDrawer({
+          kind: "info",
+          title: "Transmission",
+          body: "La transmission se déclenche après la vérification du décès. Les personnes que vous désignez reçoivent alors l'accès, par reconstitution de 2 fragments sur 3. Cette zone s'activera dans une prochaine étape.",
+        });
+      }
+      return;
+    }
+    setActiveSection(item.id);
+    scrollToSection(item.id);
+  }
+
   const initials = summary.ownerName
     .split(" ")
     .map((w) => w[0])
     .slice(0, 2)
     .join("");
 
+  const completeness = summary.completeness; // backend-owned, dynamic
+
   const metrics = [
-    { label: "Documents", value: String(summary.counts.documents), icon: FileTextIcon },
-    { label: "Patrimoine", value: String(summary.counts.assets), icon: BankIcon },
-    { label: "Bénéficiaires", value: String(summary.counts.beneficiaries), icon: UsersIcon },
+    { label: "Documents", value: String(summary.counts.documents), icon: FileTextIcon, target: "documents" as const },
+    { label: "Patrimoine", value: String(summary.counts.assets), icon: BankIcon, target: "patrimoine" as const },
+    { label: "Bénéficiaires", value: String(summary.counts.beneficiaries), icon: UsersIcon, target: "beneficiaires" as const },
     {
       label: "Notaire",
       value: summary.notaire?.confirmed ? "Confirmé" : "En attente",
       icon: ScalesIcon,
+      target: "notaire" as const,
     },
   ];
+
+  const drawerOpen = selected !== null;
 
   return (
     <div className="flex min-h-screen w-full bg-ra-parchment text-left">
@@ -103,13 +298,16 @@ export function VaultDashboard({
         >
           Rest<span style={{ color: GOLD_DEEP }}>Assured</span>
         </div>
-        {NAV.map(({ label, icon: Icon }, i) => {
-          const active = i === 0;
+        {NAV.map((item) => {
+          const { label, icon: Icon, id } = item;
+          const soon = "soon" in item && item.soon;
+          const active = !soon && id === activeSection;
           return (
             <button
-              key={label}
+              key={id}
               type="button"
-              className="flex items-center gap-3 rounded-md px-3 py-2.5 text-left text-[0.78rem] transition-colors"
+              onClick={() => onNav(item)}
+              className="flex items-center gap-3 rounded-md px-3 py-2.5 text-left text-[0.78rem] transition-colors hover:bg-[rgba(196,160,80,0.1)]"
               style={
                 active
                   ? { background: "rgba(196,160,80,0.18)", color: FOREST, fontWeight: 600 }
@@ -118,6 +316,11 @@ export function VaultDashboard({
             >
               <Icon size={16} weight={active ? "fill" : "regular"} color={active ? GOLD_DEEP : "rgba(15,26,10,0.5)"} aria-hidden="true" />
               <span className="truncate">{label}</span>
+              {soon && (
+                <span className="ml-auto text-[0.5rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.35)" }}>
+                  Aperçu
+                </span>
+              )}
             </button>
           );
         })}
@@ -196,7 +399,7 @@ export function VaultDashboard({
         {/* Scrollable content */}
         <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6">
           {/* Status */}
-          <div className="rounded-xl p-5" style={{ background: PANEL }}>
+          <div id="sec-overview" className="rounded-xl p-5" style={{ background: PANEL, scrollMarginTop: "72px" }}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -223,25 +426,31 @@ export function VaultDashboard({
                 className="flex-shrink-0 rounded-md px-2.5 py-1 text-[0.66rem] font-bold"
                 style={{ background: "rgba(196,160,80,0.18)", color: GOLD_DEEP }}
               >
-                Complet à {summary.completeness} %
+                Complet à {completeness} %
               </span>
             </div>
             <div
               className="mt-3 h-1.5 w-full overflow-hidden rounded-full"
               style={{ background: "rgba(15,26,10,0.08)" }}
               role="progressbar"
-              aria-valuenow={summary.completeness}
+              aria-valuenow={completeness}
               aria-valuemin={0}
               aria-valuemax={100}
             >
-              <div className="h-full rounded-full" style={{ width: `${summary.completeness}%`, background: GOLD }} />
+              <div className="h-full rounded-full" style={{ width: `${completeness}%`, background: GOLD }} />
             </div>
           </div>
 
-          {/* Metric tiles */}
+          {/* Metric tiles — each scrolls to (or opens) its area */}
           <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {metrics.map(({ label, value, icon: Icon }) => (
-              <div key={label} className="rounded-xl p-3.5 text-center" style={{ background: PANEL }}>
+            {metrics.map(({ label, value, icon: Icon, target }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => onNav(NAV.find((n) => n.id === target)!)}
+                className="rounded-xl p-3.5 text-center transition-transform hover:-translate-y-px"
+                style={{ background: PANEL }}
+              >
                 <Icon size={15} color={GOLD_DEEP} aria-hidden="true" className="mx-auto mb-1.5" />
                 <div
                   className="text-lg font-semibold leading-none"
@@ -252,7 +461,7 @@ export function VaultDashboard({
                 <div className="mt-1 text-[0.56rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.45)" }}>
                   {label}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
 
@@ -277,45 +486,19 @@ export function VaultDashboard({
             </a>
           )}
 
-          {/* Fragments cryptographiques */}
-          <div className="mt-7">
-            <SectionLabel>Fragments cryptographiques</SectionLabel>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {summary.fragments.map((f) => {
-                const Icon = FRAGMENT_ICON[f.holder];
-                return (
-                  <div
-                    key={f.holder}
-                    className="flex items-center gap-2.5 rounded-lg px-3.5 py-3"
-                    style={{ background: PANEL }}
-                  >
-                    <Icon size={16} weight="regular" color={GOLD_DEEP} aria-hidden="true" className="flex-shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[0.56rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.45)" }}>
-                        {FRAGMENT_TAG[f.holder]}
-                      </div>
-                      <div className="truncate text-xs font-medium" style={{ color: FOREST }}>
-                        {f.label}
-                      </div>
-                    </div>
-                    {f.held && <SealCheckIcon size={14} weight="fill" color={GOLD_DEEP} aria-hidden="true" className="flex-shrink-0" />}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Documents */}
-          <div className="mt-7">
+          <div id="sec-documents" className="mt-7" style={{ scrollMarginTop: "72px" }}>
             <SectionLabel>Documents</SectionLabel>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {summary.documents.map((d) => {
                 const badge = DOC_BADGE[d.status];
                 const isTodo = d.status === "todo";
                 return (
-                  <div
+                  <button
                     key={d.id}
-                    className="flex flex-col rounded-lg p-3.5"
+                    type="button"
+                    onClick={() => openDrawer({ kind: "document", data: d })}
+                    className="flex flex-col rounded-lg p-3.5 text-left transition-transform hover:-translate-y-px"
                     style={{
                       background: isTodo ? "transparent" : "#fff",
                       border: isTodo ? "1px dashed rgba(180,83,9,0.35)" : "0.5px solid rgba(196,160,80,0.2)",
@@ -336,32 +519,37 @@ export function VaultDashboard({
                     <p className="mt-1 text-[0.62rem]" style={{ fontFamily: "var(--font-geist-mono), monospace", color: "rgba(15,26,10,0.4)" }}>
                       {d.date ?? "—"}
                     </p>
-                  </div>
+                  </button>
                 );
               })}
             </div>
           </div>
 
           {/* Patrimoine */}
-          <div className="mt-7">
+          <div id="sec-patrimoine" className="mt-7" style={{ scrollMarginTop: "72px" }}>
             <SectionLabel>Patrimoine</SectionLabel>
             <div className="space-y-2">
+              {summary.assets.length === 0 && (
+                <p className="rounded-lg px-4 py-3 text-[0.72rem]" style={{ background: PANEL, color: "rgba(15,26,10,0.5)" }}>
+                  Ajoutez vos titres de propriété, relevés et contrats d&apos;assurance-vie pour composer votre patrimoine.
+                </p>
+              )}
               {summary.assets.map((a) => (
-                <div
+                <button
                   key={a.id}
-                  className="flex items-center gap-3 rounded-lg px-4 py-3"
+                  type="button"
+                  onClick={() => openDrawer({ kind: "asset", data: a })}
+                  className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left transition-transform hover:-translate-y-px"
                   style={{ background: "#fff", border: "0.5px solid rgba(196,160,80,0.2)" }}
                 >
                   <BankIcon size={16} color={GOLD_DEEP} aria-hidden="true" className="flex-shrink-0" />
                   <span className="flex-1 truncate text-[0.82rem] font-medium" style={{ color: FOREST }}>
                     {a.label}
                   </span>
-                  {a.detail && (
-                    <span className="flex-shrink-0 text-[0.66rem]" style={{ color: "rgba(15,26,10,0.45)" }}>
-                      {a.detail}
-                    </span>
-                  )}
-                </div>
+                  <span className="flex-shrink-0 text-[0.66rem]" style={{ color: "rgba(15,26,10,0.45)" }}>
+                    {a.detail ?? DOCUMENT_CATEGORY_LABELS[a.category] ?? a.category}
+                  </span>
+                </button>
               ))}
 
               {/* Maintenance du coffre — the add-on, surfaced post-activation */}
@@ -385,13 +573,15 @@ export function VaultDashboard({
           </div>
 
           {/* Bénéficiaires */}
-          <div className="mt-7 pb-6">
+          <div id="sec-beneficiaires" className="mt-7" style={{ scrollMarginTop: "72px" }}>
             <SectionLabel>Bénéficiaires</SectionLabel>
             <div className="space-y-2">
               {summary.beneficiaries.map((b) => (
-                <div
+                <button
                   key={b.id}
-                  className="flex items-center gap-3 rounded-lg px-4 py-3"
+                  type="button"
+                  onClick={() => openDrawer({ kind: "beneficiary", data: b })}
+                  className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left transition-transform hover:-translate-y-px"
                   style={{ background: "#fff", border: "0.5px solid rgba(196,160,80,0.2)" }}
                 >
                   <span
@@ -408,10 +598,17 @@ export function VaultDashboard({
                       {b.relation}
                     </span>
                   )}
-                </div>
+                </button>
               ))}
               <button
                 type="button"
+                onClick={() =>
+                  openDrawer({
+                    kind: "info",
+                    title: "Ajouter un bénéficiaire",
+                    body: "Vous pourrez désigner une nouvelle personne, préciser le lien qui vous unit et la part que vous lui transmettez. Le formulaire arrive dans une prochaine étape.",
+                  })
+                }
                 className="flex w-full items-center gap-2 rounded-lg px-4 py-3 text-[0.78rem] font-medium transition-opacity hover:opacity-80"
                 style={{ border: "1px dashed rgba(196,160,80,0.4)", color: GOLD_DEEP }}
               >
@@ -420,8 +617,93 @@ export function VaultDashboard({
               </button>
             </div>
           </div>
+
+          {/* Fragments cryptographiques */}
+          <div id="sec-fragments" className="mt-7 pb-6" style={{ scrollMarginTop: "72px" }}>
+            <SectionLabel>Fragments cryptographiques</SectionLabel>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {summary.fragments.map((f) => {
+                const Icon = FRAGMENT_ICON[f.holder];
+                return (
+                  <button
+                    key={f.holder}
+                    type="button"
+                    onClick={() => openDrawer({ kind: "fragment", data: f })}
+                    className="flex items-center gap-2.5 rounded-lg px-3.5 py-3 text-left transition-transform hover:-translate-y-px"
+                    style={{ background: PANEL }}
+                  >
+                    <Icon size={16} weight="regular" color={GOLD_DEEP} aria-hidden="true" className="flex-shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[0.56rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.45)" }}>
+                        {FRAGMENT_TAG[f.holder]}
+                      </div>
+                      <div className="truncate text-xs font-medium" style={{ color: FOREST }}>
+                        {f.label}
+                      </div>
+                    </div>
+                    {f.held && <SealCheckIcon size={14} weight="fill" color={GOLD_DEEP} aria-hidden="true" className="flex-shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
+
+      {/* Detail drawer — slides in from the right when an item is clicked */}
+      <div
+        aria-hidden={!drawerOpen}
+        onClick={() => setSelected(null)}
+        className="fixed inset-0 z-40"
+        style={{
+          background: "rgba(15,26,10,0.35)",
+          opacity: drawerOpen ? 1 : 0,
+          pointerEvents: drawerOpen ? "auto" : "none",
+          transition: "opacity 220ms ease",
+        }}
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-hidden={!drawerOpen}
+        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-sm flex-col"
+        style={{
+          background: "#faf8f2",
+          borderLeft: "0.5px solid rgba(196,160,80,0.3)",
+          transform: drawerOpen ? "translateX(0)" : "translateX(100%)",
+          transition: `transform 360ms ${DRAWER_EASE}`,
+          boxShadow: drawerOpen ? "-12px 0 40px rgba(15,26,10,0.18)" : "none",
+        }}
+      >
+        {drawerContent && (
+          <>
+            <div className="flex items-start justify-between gap-3 px-5 py-4" style={{ borderBottom: "0.5px solid rgba(15,26,10,0.08)" }}>
+              <div className="min-w-0">
+                <div className="text-[0.56rem] font-semibold uppercase tracking-[0.18em]" style={{ color: GOLD_DEEP }}>
+                  {drawerHeading(drawerContent).eyebrow}
+                </div>
+                <div
+                  className="mt-1 text-base font-semibold leading-snug"
+                  style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: FOREST }}
+                >
+                  {drawerHeading(drawerContent).title}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                aria-label="Fermer"
+                className="flex-shrink-0 rounded-md p-1 transition-colors hover:bg-[rgba(15,26,10,0.06)]"
+              >
+                <XIcon size={18} color="rgba(15,26,10,0.5)" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              <DrawerBody s={drawerContent} />
+            </div>
+          </>
+        )}
+      </aside>
     </div>
   );
 }
