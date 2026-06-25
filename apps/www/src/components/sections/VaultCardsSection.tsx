@@ -8,6 +8,18 @@ import { VaultCardsMobile } from "./VaultCardsMobile";
 const slugify = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
+// Vault name (identical across locales) → wizard type id, so a card click
+// deep-links into /commencer pre-seeded with that vault.
+const WIZARD_TYPE: Record<string, string> = {
+  Solo: "solo",
+  "À deux": "a_deux",
+  "Proche protégé": "proche",
+};
+const wizardHref = (name: string) =>
+  WIZARD_TYPE[name]
+    ? `https://app.restassured.fr/commencer?type=${WIZARD_TYPE[name]}`
+    : "https://app.restassured.fr/commencer";
+
 interface coffre {
   tier: string;
   name: string;
@@ -107,7 +119,7 @@ export function VaultCardsSection({ vaults, cols = 4, teaser = false }: { vaults
                 ? <div className="space-y-1">{addOns.map((line) => <p key={line} className="text-xs text-ra-ivory/50">{line}</p>)}</div>
                 : extra && <p className="text-xs text-ra-ivory/50">{extra}</p>
               }
-              <a href={isMjpm ? "/partenaires/mjpm" : teaser ? "/coffres" : "https://app.restassured.fr"}
+              <a href={isMjpm ? "/partenaires/mjpm" : teaser ? "/coffres" : wizardHref(name)}
                 className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a2410]"
                 style={
                   isMjpm
