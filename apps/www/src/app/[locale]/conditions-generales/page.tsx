@@ -17,7 +17,7 @@ export default async function ConditionsGeneralesPage({
   setRequestLocale(locale);
 
   return (
-    <main className="bg-ra-parchment py-16">
+    <div className="bg-ra-parchment py-16">
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
 
         {/* Draft disclaimer */}
@@ -234,6 +234,6 @@ export default async function ConditionsGeneralesPage({
           © 2026 SAS RestAssured. Tous droits réservés.
         </p>
       </div>
-    </main>
+    </div>
   );
 }

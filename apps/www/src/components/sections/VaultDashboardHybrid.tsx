@@ -92,7 +92,7 @@ export function VaultDashboardHybrid() {
   const initials = owner.split(" ").map((w) => w[0]).slice(0, 2).join("");
 
   return (
-    <div className="flex w-full items-stretch text-left" style={{ background: "#faf8f2" }}>
+    <div aria-hidden="true" className="flex w-full items-stretch text-left" style={{ background: "#faf8f2" }}>
       {/* Sidebar */}
       <aside className="flex w-[24%] max-w-[190px] flex-col gap-0.5 p-3.5" style={{ background: PANEL, borderRight: "1px solid rgba(15,26,10,0.07)" }}>
         <div className="mb-4 px-1 text-[0.8rem] font-semibold" style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: FOREST, letterSpacing: "0.03em" }}>

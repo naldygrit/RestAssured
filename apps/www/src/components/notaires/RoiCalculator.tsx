@@ -33,10 +33,11 @@ export function RoiCalculator() {
       <div className="mt-8 space-y-6">
         <div>
           <div className="flex justify-between text-sm">
-            <label className="font-medium text-ra-navy">{t("dossiersLabel")}</label>
+            <label htmlFor="roi-dossiers" className="font-medium text-ra-navy">{t("dossiersLabel")}</label>
             <span className="font-semibold text-ra-navy">{dossiers}</span>
           </div>
           <input
+            id="roi-dossiers"
             type="range" min={1} max={30} step={1}
             value={dossiers}
             onChange={(e) => setDossiers(Number(e.target.value))}
@@ -49,10 +50,11 @@ export function RoiCalculator() {
 
         <div>
           <div className="flex justify-between text-sm">
-            <label className="font-medium text-ra-navy">{t("hoursLabel")}</label>
+            <label htmlFor="roi-hours" className="font-medium text-ra-navy">{t("hoursLabel")}</label>
             <span className="font-semibold text-ra-navy">{hoursBefore} h</span>
           </div>
           <input
+            id="roi-hours"
             type="range" min={1} max={8} step={0.5}
             value={hoursBefore}
             onChange={(e) => setHours(Number(e.target.value))}
@@ -65,10 +67,11 @@ export function RoiCalculator() {
 
         <div>
           <div className="flex justify-between text-sm">
-            <label className="font-medium text-ra-navy">{t("rateLabel")}</label>
+            <label htmlFor="roi-rate" className="font-medium text-ra-navy">{t("rateLabel")}</label>
             <span className="font-semibold text-ra-navy">{rate} €/h</span>
           </div>
           <input
+            id="roi-rate"
             type="range" min={100} max={400} step={10}
             value={rate}
             onChange={(e) => setRate(Number(e.target.value))}
