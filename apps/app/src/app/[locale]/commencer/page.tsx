@@ -12,9 +12,9 @@
  * No payment is taken here — this only recommends and prefills.
  */
 
-import { Suspense, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 
 type VaultId = "solo" | "a_deux" | "proche";
@@ -134,17 +134,10 @@ function ChoiceCard({
   );
 }
 
-function CommencerWizard() {
+export default function CommencerPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const preset = searchParams.get("type");
-  const presetVault: VaultId | null =
-    preset === "solo" || preset === "a_deux" || preset === "proche" ? preset : null;
-
-  // Deep-link from a /coffres vault card: pre-seed the chosen vault and skip
-  // straight to the relevant step (Plénitude for solo/à deux, result for proche).
-  const [step, setStep] = useState(presetVault ? (presetVault === "proche" ? 2 : 1) : 0); // 0 situation · 1 plénitude · 2 result
-  const [vault, setVault] = useState<VaultId | null>(presetVault);
+  const [step, setStep] = useState(0); // 0 situation · 1 plénitude · 2 result
+  const [vault, setVault] = useState<VaultId | null>(null);
   const [plenitude, setPlenitude] = useState(false);
 
   const v = vault ? VAULTS[vault] : null;
@@ -352,13 +345,5 @@ function CommencerWizard() {
         </div>
       </div>
     </main>
-  );
-}
-
-export default function CommencerPage() {
-  return (
-    <Suspense fallback={null}>
-      <CommencerWizard />
-    </Suspense>
   );
 }
