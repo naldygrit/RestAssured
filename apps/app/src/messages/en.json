@@ -1,0 +1,65 @@
+{
+  "common": {
+    "alreadyHaveVault": "Already have a vault?",
+    "signIn": "Sign in",
+    "back": "Back"
+  },
+  "vaults": {
+    "solo": {
+      "name": "Solo",
+      "blurb": "Your wishes, your rules. A partner notaire anchors the transfer from day one.",
+      "why": "You're preparing for yourself. The Solo vault keeps you in control of your wishes and beneficiaries, without depending on anyone, with a notaire who anchors the transfer from the start.",
+      "features": [
+        "Zero-access encryption",
+        "Will and legal documents secured",
+        "Multiple beneficiaries, separate files",
+        "Dedicated notaire included"
+      ]
+    },
+    "a_deux": {
+      "name": "À deux",
+      "blurb": "Two separate vaults, one shared notaire. Your partner does not inherit automatically.",
+      "why": "You're preparing as a couple. In France, your partner does not automatically inherit, whatever your union. Two vaults linked by the same notaire protect the one who remains.",
+      "features": [
+        "Two separate vaults, one shared notaire",
+        "Surviving-partner protection",
+        "Cross-access per your wishes",
+        "Pre-filled succession declaration"
+      ]
+    },
+    "proche": {
+      "name": "Proche protégé",
+      "blurb": "Your notaire assesses your loved one's situation and recommends the right legal framework.",
+      "why": "You're protecting a loved one. Their situation calls for a precise legal framework, which your notaire assesses with you. That's why the support appointment is included.",
+      "features": [
+        "Right framework: habilitation, protection mandate, tutelle or curatelle",
+        "Delegated access per your legal authority",
+        "Notaire appointment included (mandatory)",
+        "Complete access history"
+      ]
+    }
+  },
+  "commencer": {
+    "title": "Let's prepare your transmission",
+    "subtitle": "A few questions, and we'll recommend the vault that fits your situation.",
+    "stepSituation": "Your situation",
+    "stepVault": "Your vault",
+    "situationQuestion": "Who are you preparing this transmission for?",
+    "situationSolo": "For myself",
+    "situationSoloBody": "My wishes, my beneficiaries. An online journey, anchored with a notaire.",
+    "situationDeux": "For the two of us",
+    "situationDeuxBody": "As a couple: two separate vaults, linked by the same notaire.",
+    "situationProche": "For a loved one I protect",
+    "situationProcheBody": "Guardianship, curatorship, habilitation or future protection mandate.",
+    "recommendedEyebrow": "Your recommended vault",
+    "vaultHeading": "{name} vault",
+    "whyLabel": "Why this vault",
+    "priceLine": "€{price} · for life",
+    "nextStepLabel": "Next step",
+    "nextStepProche": "The appointment with your notaire is included: they assess your loved one's situation and set up the right legal framework.",
+    "nextStepStandard": "You gather your documents and generate your included templates (handwritten will, beneficiary clause). Then your notaire completes your file: estate review and notarial acts, with the Plénitude option.",
+    "createCta": "Create my {name} vault →",
+    "noCommitNote": "This step commits you to nothing. You configure your vault, then pay the one-time fee at its creation.",
+    "editAnswers": "← Change my answers"
+  }
+}

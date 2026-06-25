@@ -9,59 +9,20 @@
  * step (bilan patrimonial + notaire-only acts), surfaced after the client has
  * organised their documents — not sold in this recommendation flow.
  *
- * Public route: no auth gate. Figures mirror /coffres (Solo €179, À deux €299,
- * Proche €349 tout compris). No payment is taken here — this only recommends.
+ * Public route: no auth gate. Bilingual (FR/EN) via next-intl; copy lives in
+ * messages/{locale}.json under the `commencer` / `vaults` / `common` namespaces.
  */
 
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { AnimatePresence, motion } from "motion/react";
+import { LangToggle } from "@/components/LangToggle";
 
 type VaultId = "solo" | "a_deux" | "proche";
 
-const VAULTS: Record<
-  VaultId,
-  { name: string; price: number; plenitudeIncluded?: boolean; blurb: string; why: string; features: string[] }
-> = {
-  solo: {
-    name: "Solo",
-    price: 179,
-    blurb: "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.",
-    why: "Vous préparez pour vous-même. Le coffre Solo vous laisse la main sur vos volontés et vos bénéficiaires, sans dépendre de personne, avec un notaire qui ancre la transmission dès le départ.",
-    features: [
-      "Chiffrement zéro accès",
-      "Testament et documents légaux sécurisés",
-      "Bénéficiaires multiples, dossiers séparés",
-      "Notaire référent inclus",
-    ],
-  },
-  a_deux: {
-    name: "À deux",
-    price: 299,
-    blurb: "Deux coffres distincts, un notaire commun. Votre partenaire n'hérite pas automatiquement.",
-    why: "Vous préparez à deux. En France, votre partenaire n'hérite pas automatiquement, quelle que soit votre union. Deux coffres liés par un même notaire protègent celui qui reste.",
-    features: [
-      "Deux coffres distincts, un notaire commun",
-      "Protection du conjoint survivant",
-      "Accès croisé selon vos volontés",
-      "Déclaration de succession pré-remplie",
-    ],
-  },
-  proche: {
-    name: "Proche protégé",
-    price: 349,
-    plenitudeIncluded: true,
-    blurb: "Votre notaire évalue la situation de votre proche et recommande le cadre juridique adapté.",
-    why: "Vous protégez un proche. Sa situation appelle un cadre juridique précis, que votre notaire évalue avec vous. C'est pourquoi le rendez-vous d'accompagnement est inclus.",
-    features: [
-      "Cadre adapté : habilitation, mandat de protection, tutelle ou curatelle",
-      "Accès délégué selon votre autorité légale",
-      "Rendez-vous notaire inclus (obligatoire)",
-      "Historique complet des accès",
-    ],
-  },
-};
+const PRICES: Record<VaultId, number> = { solo: 179, a_deux: 299, proche: 349 };
 
 const FOREST = "#0f1a0a";
 const GOLD = "#c4a050";
@@ -74,8 +35,7 @@ const FADE = {
   transition: { duration: 0.32, ease: [0.23, 1, 0.32, 1] as const },
 };
 
-function Stepper({ step }: { step: number }) {
-  const labels = ["Votre situation", "Votre coffre"];
+function Stepper({ step, labels }: { step: number; labels: string[] }) {
   return (
     <div className="mb-8 flex items-center justify-center gap-2">
       {labels.map((label, i) => {
@@ -136,10 +96,21 @@ function ChoiceCard({
 
 export default function CommencerPage() {
   const router = useRouter();
+  const t = useTranslations("commencer");
+  const tv = useTranslations("vaults");
+  const tc = useTranslations("common");
   const [step, setStep] = useState(0); // 0 situation · 1 result
   const [vault, setVault] = useState<VaultId | null>(null);
 
-  const v = vault ? VAULTS[vault] : null;
+  const v = vault
+    ? {
+        name: tv(`${vault}.name`),
+        price: PRICES[vault],
+        blurb: tv(`${vault}.blurb`),
+        why: tv(`${vault}.why`),
+        features: tv.raw(`${vault}.features`) as string[],
+      }
+    : null;
   const isProche = vault === "proche";
 
   function chooseSituation(id: VaultId) {
@@ -155,7 +126,7 @@ export default function CommencerPage() {
   return (
     <main className="flex min-h-screen flex-col" style={{ background: FOREST }}>
       <header
-        className="w-full px-6 py-4"
+        className="flex w-full items-center justify-between px-6 py-4"
         style={{ borderBottom: "0.5px solid rgba(196,160,80,0.2)" }}
       >
         <a
@@ -167,11 +138,12 @@ export default function CommencerPage() {
         >
           Rest<span style={{ color: GOLD }}>Assured</span>
         </a>
+        <LangToggle tone="dark" />
       </header>
 
       <div className="flex flex-1 items-center justify-center px-4 py-12">
         <div className="w-full max-w-xl">
-          <Stepper step={step} />
+          <Stepper step={step} labels={[t("stepSituation"), t("stepVault")]} />
 
           <AnimatePresence mode="wait">
             {/* Step 0 — situation */}
@@ -181,28 +153,28 @@ export default function CommencerPage() {
                   className="text-center text-2xl font-medium sm:text-3xl"
                   style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: IVORY }}
                 >
-                  Préparons votre transmission
+                  {t("title")}
                 </h1>
                 <p className="mb-8 mt-2 text-center text-sm" style={{ color: "rgba(232,217,176,0.55)" }}>
-                  Quelques questions, et nous vous recommandons le coffre adapté à votre situation.
+                  {t("subtitle")}
                 </p>
                 <p className="mb-4 text-sm font-medium" style={{ color: GOLD }}>
-                  Pour qui préparez-vous cette transmission ?
+                  {t("situationQuestion")}
                 </p>
                 <div className="space-y-3">
                   <ChoiceCard
-                    title="Pour moi"
-                    body="Mes volontés, mes bénéficiaires. Un parcours en ligne, ancré chez un notaire."
+                    title={t("situationSolo")}
+                    body={t("situationSoloBody")}
                     onClick={() => chooseSituation("solo")}
                   />
                   <ChoiceCard
-                    title="Pour nous deux"
-                    body="En couple : deux coffres distincts, liés par un même notaire."
+                    title={t("situationDeux")}
+                    body={t("situationDeuxBody")}
                     onClick={() => chooseSituation("a_deux")}
                   />
                   <ChoiceCard
-                    title="Pour un proche que je protège"
-                    body="Tutelle, curatelle, habilitation ou mandat de protection future."
+                    title={t("situationProche")}
+                    body={t("situationProcheBody")}
                     onClick={() => chooseSituation("proche")}
                   />
                 </div>
@@ -213,7 +185,7 @@ export default function CommencerPage() {
             {step === 1 && v && vault && (
               <motion.div key="result" {...FADE}>
                 <p className="mb-2 text-center text-[0.62rem] font-semibold uppercase tracking-[0.18em]" style={{ color: GOLD }}>
-                  Votre coffre recommandé
+                  {t("recommendedEyebrow")}
                 </p>
                 <div
                   className="rounded-xl p-6"
@@ -223,7 +195,7 @@ export default function CommencerPage() {
                     className="text-2xl font-medium"
                     style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: IVORY }}
                   >
-                    Coffre {v.name}
+                    {t("vaultHeading", { name: v.name })}
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.6)" }}>
                     {v.blurb}
@@ -235,7 +207,7 @@ export default function CommencerPage() {
                       className="mb-1 text-[0.58rem] font-semibold uppercase tracking-[0.18em]"
                       style={{ color: "rgba(196,160,80,0.75)" }}
                     >
-                      Pourquoi ce coffre
+                      {t("whyLabel")}
                     </p>
                     <p
                       className="text-[0.84rem] italic leading-relaxed"
@@ -258,19 +230,17 @@ export default function CommencerPage() {
 
                   {/* Vault price — the acts and Plénitude are settled later, with the notaire */}
                   <div className="mt-6 flex items-center justify-between border-t pt-4 text-base font-semibold" style={{ borderColor: "rgba(196,160,80,0.2)", color: IVORY }}>
-                    <span>Coffre {v.name}</span>
-                    <span>{v.price} € · à vie</span>
+                    <span>{t("vaultHeading", { name: v.name })}</span>
+                    <span>{t("priceLine", { price: v.price })}</span>
                   </div>
 
                   {/* Next step — the notaire completes the dossier */}
                   <div className="mt-4 rounded-md px-4 py-3" style={{ background: "rgba(196,160,80,0.06)" }}>
                     <p className="mb-1 text-[0.58rem] font-semibold uppercase tracking-[0.18em]" style={{ color: "rgba(196,160,80,0.75)" }}>
-                      Prochaine étape
+                      {t("nextStepLabel")}
                     </p>
                     <p className="text-[0.82rem] leading-relaxed" style={{ color: "rgba(232,217,176,0.7)" }}>
-                      {isProche
-                        ? "Le rendez-vous avec votre notaire est inclus : il évalue la situation de votre proche et met en place le cadre juridique adapté."
-                        : "Vous réunissez vos documents et générez vos modèles inclus (testament olographe, clause bénéficiaire). Ensuite, votre notaire complète votre dossier : bilan patrimonial et actes notariés, avec l’option Plénitude."}
+                      {isProche ? t("nextStepProche") : t("nextStepStandard")}
                     </p>
                   </div>
                 </div>
@@ -281,10 +251,10 @@ export default function CommencerPage() {
                   className="mt-5 w-full rounded py-3.5 text-sm font-bold tracking-wide transition-[transform,opacity] hover:opacity-90 active:scale-[0.98]"
                   style={{ background: GOLD, color: FOREST }}
                 >
-                  Créer mon coffre {v.name} →
+                  {t("createCta", { name: v.name })}
                 </button>
                 <p className="mt-3 text-center text-[0.7rem]" style={{ color: "rgba(232,217,176,0.4)" }}>
-                  Cette étape ne vous engage à rien. Vous configurez votre coffre, puis réglez l&apos;achat unique à sa création.
+                  {t("noCommitNote")}
                 </p>
                 <button
                   type="button"
@@ -292,16 +262,16 @@ export default function CommencerPage() {
                   className="mt-3 w-full text-center text-xs transition-opacity hover:opacity-80"
                   style={{ color: "rgba(232,217,176,0.4)" }}
                 >
-                  ← Modifier mes réponses
+                  {t("editAnswers")}
                 </button>
               </motion.div>
             )}
           </AnimatePresence>
 
           <p className="mt-10 text-center text-xs" style={{ color: "rgba(232,217,176,0.35)" }}>
-            Vous avez déjà un coffre ?{" "}
+            {tc("alreadyHaveVault")}{" "}
             <Link href="/connexion" className="underline transition-opacity hover:opacity-80" style={{ color: "rgba(232,217,176,0.6)" }}>
-              Se connecter
+              {tc("signIn")}
             </Link>
           </p>
         </div>

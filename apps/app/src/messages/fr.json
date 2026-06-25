@@ -1,1 +1,65 @@
-{}
+{
+  "common": {
+    "alreadyHaveVault": "Vous avez déjà un coffre ?",
+    "signIn": "Se connecter",
+    "back": "Revenir"
+  },
+  "vaults": {
+    "solo": {
+      "name": "Solo",
+      "blurb": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.",
+      "why": "Vous préparez pour vous-même. Le coffre Solo vous laisse la main sur vos volontés et vos bénéficiaires, sans dépendre de personne, avec un notaire qui ancre la transmission dès le départ.",
+      "features": [
+        "Chiffrement zéro accès",
+        "Testament et documents légaux sécurisés",
+        "Bénéficiaires multiples, dossiers séparés",
+        "Notaire référent inclus"
+      ]
+    },
+    "a_deux": {
+      "name": "À deux",
+      "blurb": "Deux coffres distincts, un notaire commun. Votre partenaire n'hérite pas automatiquement.",
+      "why": "Vous préparez à deux. En France, votre partenaire n'hérite pas automatiquement, quelle que soit votre union. Deux coffres liés par un même notaire protègent celui qui reste.",
+      "features": [
+        "Deux coffres distincts, un notaire commun",
+        "Protection du conjoint survivant",
+        "Accès croisé selon vos volontés",
+        "Déclaration de succession pré-remplie"
+      ]
+    },
+    "proche": {
+      "name": "Proche protégé",
+      "blurb": "Votre notaire évalue la situation de votre proche et recommande le cadre juridique adapté.",
+      "why": "Vous protégez un proche. Sa situation appelle un cadre juridique précis, que votre notaire évalue avec vous. C'est pourquoi le rendez-vous d'accompagnement est inclus.",
+      "features": [
+        "Cadre adapté : habilitation, mandat de protection, tutelle ou curatelle",
+        "Accès délégué selon votre autorité légale",
+        "Rendez-vous notaire inclus (obligatoire)",
+        "Historique complet des accès"
+      ]
+    }
+  },
+  "commencer": {
+    "title": "Préparons votre transmission",
+    "subtitle": "Quelques questions, et nous vous recommandons le coffre adapté à votre situation.",
+    "stepSituation": "Votre situation",
+    "stepVault": "Votre coffre",
+    "situationQuestion": "Pour qui préparez-vous cette transmission ?",
+    "situationSolo": "Pour moi",
+    "situationSoloBody": "Mes volontés, mes bénéficiaires. Un parcours en ligne, ancré chez un notaire.",
+    "situationDeux": "Pour nous deux",
+    "situationDeuxBody": "En couple : deux coffres distincts, liés par un même notaire.",
+    "situationProche": "Pour un proche que je protège",
+    "situationProcheBody": "Tutelle, curatelle, habilitation ou mandat de protection future.",
+    "recommendedEyebrow": "Votre coffre recommandé",
+    "vaultHeading": "Coffre {name}",
+    "whyLabel": "Pourquoi ce coffre",
+    "priceLine": "{price} € · à vie",
+    "nextStepLabel": "Prochaine étape",
+    "nextStepProche": "Le rendez-vous avec votre notaire est inclus : il évalue la situation de votre proche et met en place le cadre juridique adapté.",
+    "nextStepStandard": "Vous réunissez vos documents et générez vos modèles inclus (testament olographe, clause bénéficiaire). Ensuite, votre notaire complète votre dossier : bilan patrimonial et actes notariés, avec l'option Plénitude.",
+    "createCta": "Créer mon coffre {name} →",
+    "noCommitNote": "Cette étape ne vous engage à rien. Vous configurez votre coffre, puis réglez l'achat unique à sa création.",
+    "editAnswers": "← Modifier mes réponses"
+  }
+}
