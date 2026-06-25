@@ -455,7 +455,7 @@ function Step3({
           rec={
             isProche
               ? "Accompagnement notarial requis pour ce coffre"
-              : "Recommandé sans testament rédigé, en famille recomposée ou si vous êtes propriétaire"
+              : "La validation en personne, en étude, et votre preuve certifiée"
           }
         />
         <AddOnToggle
