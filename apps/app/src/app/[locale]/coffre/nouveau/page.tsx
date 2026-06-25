@@ -859,8 +859,9 @@ function VaultWizard() {
   const [ceremonyPassword, setCeremonyPassword] = useState("");
   const [ceremonyConfirm, setCeremonyConfirm] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
-  // Contextual add-on intent (captured in Step 3, settled later — not charged in-wizard)
-  const [plenitude, setPlenitude] = useState(false);
+  // Contextual add-on intent (captured in Step 3, settled later — not charged in-wizard).
+  // Prefilled from the /commencer recommendation wizard via ?plenitude=1.
+  const [plenitude, setPlenitude] = useState(searchParams.get("plenitude") === "1");
   const [concierge, setConcierge] = useState(false);
 
   const presetType = searchParams.get("type") as ConsumerVaultType | null;

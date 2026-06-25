@@ -7,6 +7,7 @@ const intlMiddleware = createIntlMiddleware(routing);
 const PUBLIC_PATHS = [
   /^\/$/,
   /^\/connexion$/,
+  /^\/commencer$/, // public recommendation wizard (pre-auth funnel entry)
   /^\/api\//,
 ];
 
