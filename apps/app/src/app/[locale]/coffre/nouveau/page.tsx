@@ -44,10 +44,11 @@ const STEP_FIELDS: Record<number, (keyof WizardValues)[]> = {
   1: ["vault_type"],
   2: ["co_owner_email", "mandate_type"],
   3: ["preferred_department"],
-  4: ["beneficiaries"],
+  4: [],
+  5: ["beneficiaries"],
 };
 
-const STEP_LABELS = ["Type de coffre", "Informations", "Notaire", "Bénéficiaires", "Sécurité"];
+const STEP_LABELS = ["Type de coffre", "Informations", "Notaire", "Actes", "Bénéficiaires", "Sécurité"];
 
 // Vault is paid once at creation; Plénitude is settled with the notaire, Concierge
 // at creation or alongside Plénitude. These selections are captured as intent here —
@@ -686,6 +687,201 @@ function Step4() {
   );
 }
 
+// ─── Step (Actes) — legal-acts audit ──────────────────────────────────────────
+// Two acts are generated free as templates (legal without a notaire); the rest
+// require a notaire and are surfaced with their tariff, routed to Plénitude.
+// Money note: acts are captured as intent only. The bundled Stripe Connect
+// charge to the notaire is flag-gated and built post-CSN-déontologie clearance.
+
+type LegalAct = {
+  id: string;
+  name: string;
+  kind: "template" | "notaire";
+  tarif: string;
+  tarifNote?: string;
+  desc: string;
+};
+
+const LEGAL_ACTS: LegalAct[] = [
+  {
+    id: "testament_olographe",
+    name: "Testament olographe",
+    kind: "template",
+    tarif: "Gratuit · inclus",
+    desc: "Nous générons votre modèle personnalisé selon votre situation familiale. Vous le recopiez à la main et le déposez dans votre coffre.",
+  },
+  {
+    id: "clause_av",
+    name: "Clause bénéficiaire assurance-vie",
+    kind: "template",
+    tarif: "Gratuit · inclus",
+    desc: "Nous générons votre clause personnalisée. Vous l'envoyez à votre assureur par recommandé et déposez la confirmation.",
+  },
+  {
+    id: "testament_authentique",
+    name: "Testament authentique",
+    kind: "notaire",
+    tarif: "135 €",
+    tarifNote: "tarif réglementé",
+    desc: "Rédigé par votre notaire, valeur probante maximale, enregistré au FCDDV.",
+  },
+  {
+    id: "donation_epoux",
+    name: "Donation entre époux",
+    kind: "notaire",
+    tarif: "200 – 400 €",
+    tarifNote: "tarif libre selon l'étude",
+    desc: "Protège votre conjoint au-delà de la réserve légale. Acte notarié obligatoire.",
+  },
+  {
+    id: "donation_partage",
+    name: "Donation-partage",
+    kind: "notaire",
+    tarif: "Sur devis",
+    tarifNote: "proportionnel aux biens transmis",
+    desc: "Transmission de votre vivant avec gel de la valeur fiscale. Acte notarié.",
+  },
+  {
+    id: "mpf_notarie",
+    name: "Mandat de protection future (notarié)",
+    kind: "notaire",
+    tarif: "150 – 300 €",
+    tarifNote: "tarif libre",
+    desc: "Désigne qui gère vos affaires si vous devenez incapable. Pouvoirs étendus.",
+  },
+  {
+    id: "sci",
+    name: "SCI familiale",
+    kind: "notaire",
+    tarif: "Sur devis",
+    tarifNote: "selon votre patrimoine",
+    desc: "Structure juridique pour une transmission immobilière optimisée. Acte notarié et frais d'immatriculation.",
+  },
+];
+
+function ActCard({
+  act,
+  selected,
+  onToggle,
+}: {
+  act: LegalAct;
+  selected: boolean;
+  onToggle?: () => void;
+}) {
+  const isTemplate = act.kind === "template";
+  const active = isTemplate || selected;
+  return (
+    <div
+      className="rounded-sm p-4"
+      style={{
+        background: active ? "#131f0d" : "#f9f6f0",
+        border: active ? "1px solid #c4a050" : "0.5px solid rgba(196,160,80,0.25)",
+      }}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <p className="text-sm font-semibold" style={{ color: active ? "#e8d9b0" : "#0f1a0a" }}>
+              {act.name}
+            </p>
+            <span className="text-xs font-bold" style={{ color: active ? "#c4a050" : "#0f1a0a" }}>
+              {act.tarif}
+            </span>
+            {act.tarifNote && (
+              <span className="text-xs" style={{ color: active ? "rgba(232,217,176,0.5)" : "#94a3b8" }}>
+                {act.tarifNote}
+              </span>
+            )}
+          </div>
+          <p
+            className="mt-1 text-xs leading-relaxed"
+            style={{ color: active ? "rgba(232,217,176,0.62)" : "#64748b" }}
+          >
+            {act.desc}
+          </p>
+        </div>
+        {isTemplate ? (
+          <span
+            className="flex-shrink-0 rounded px-2 py-1 text-xs font-semibold"
+            style={{ background: "rgba(196,160,80,0.25)", color: "#e8d9b0" }}
+          >
+            Inclus
+          </span>
+        ) : (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={selected}
+            aria-label={act.name}
+            onClick={onToggle}
+            className="relative mt-0.5 h-6 w-11 flex-shrink-0 rounded-full transition-[background-color] duration-200 active:scale-95"
+            style={{ background: selected ? "#c4a050" : "rgba(196,160,80,0.3)" }}
+          >
+            <span
+              className="absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200"
+              style={{ transform: selected ? "translateX(22px)" : "translateX(4px)" }}
+            />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ActsStep({
+  selectedActs,
+  onToggleAct,
+}: {
+  selectedActs: Set<string>;
+  onToggleAct: (id: string) => void;
+}) {
+  const templates = LEGAL_ACTS.filter((a) => a.kind === "template");
+  const notaireActs = LEGAL_ACTS.filter((a) => a.kind === "notaire");
+  return (
+    <div>
+      <h2
+        className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
+        style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+      >
+        Vos actes juridiques
+      </h2>
+      <p className="mb-6 text-sm leading-relaxed text-slate-500">
+        Deux modèles sont générés gratuitement selon votre situation. Les actes qui
+        nécessitent un notaire sont rédigés en étude, au tarif indiqué, avec l&apos;option
+        Plénitude.
+      </p>
+
+      <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
+        Inclus dans votre coffre
+      </p>
+      <div className="mb-6 space-y-3">
+        {templates.map((act) => (
+          <ActCard key={act.id} act={act} selected />
+        ))}
+      </div>
+
+      <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
+        Avec l&apos;option Plénitude — rédigés par votre notaire
+      </p>
+      <div className="space-y-3">
+        {notaireActs.map((act) => (
+          <ActCard
+            key={act.id}
+            act={act}
+            selected={selectedActs.has(act.id)}
+            onToggle={() => onToggleAct(act.id)}
+          />
+        ))}
+      </div>
+
+      <p className="mt-4 text-xs leading-relaxed text-slate-500">
+        Ces actes sont facturés séparément par votre notaire, au tarif indiqué.
+        RestAssured ne perçoit rien sur les actes.
+      </p>
+    </div>
+  );
+}
+
 // ─── Password strength meter ───────────────────────────────────────────────────
 
 function _passwordLevel(pw: string): 0 | 1 | 2 | 3 {
@@ -863,6 +1059,20 @@ function VaultWizard() {
   // Prefilled from the /commencer recommendation wizard via ?plenitude=1.
   const [plenitude, setPlenitude] = useState(searchParams.get("plenitude") === "1");
   const [concierge, setConcierge] = useState(false);
+  // Selected notaire acts (intent only). Choosing one implies Plénitude. The
+  // bundled Stripe Connect charge to the notaire is flag-gated, post-clearance.
+  const [selectedActs, setSelectedActs] = useState<Set<string>>(new Set());
+  function toggleAct(id: string) {
+    setSelectedActs((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else {
+        next.add(id);
+        setPlenitude(true);
+      }
+      return next;
+    });
+  }
 
   const presetType = searchParams.get("type") as ConsumerVaultType | null;
   const validPreset =
@@ -882,7 +1092,7 @@ function VaultWizard() {
   const { trigger, getValues, setError } = methods;
 
   async function goNext() {
-    if (step === 5) {
+    if (step === 6) {
       setPasswordError(null);
       if (ceremonyPassword.length < 12) {
         setPasswordError("Le mot de passe doit contenir au moins 12 caractères.");
@@ -896,7 +1106,7 @@ function VaultWizard() {
       return;
     }
 
-    if (step === 4) {
+    if (step === 5) {
       const beneficiaries = getValues("beneficiaries");
       if (!beneficiaries || beneficiaries.length === 0) {
         setError("beneficiaries", {
@@ -919,7 +1129,7 @@ function VaultWizard() {
   }
 
   function goBack() {
-    if (step === 5) return; // cannot go back after vault is created
+    if (step === 6) return; // cannot go back after vault is created
     setDirection(-1);
     setStep((s) => s - 1);
   }
@@ -954,7 +1164,7 @@ function VaultWizard() {
       const data = (await res.json()) as { id: string };
       setVaultId(data.id);
       setDirection(1);
-      setStep(5);
+      setStep(6);
     } catch (err: unknown) {
       setSubmitError(
         err instanceof Error ? err.message : "Une erreur est survenue."
@@ -1032,7 +1242,7 @@ function VaultWizard() {
           className="text-xs"
           style={{ color: "rgba(232,217,176,0.4)" }}
         >
-          Étape {step} / 5
+          Étape {step} / 6
         </span>
       </header>
 
@@ -1043,7 +1253,7 @@ function VaultWizard() {
       >
         <div
           className="h-full transition-[width] duration-500"
-          style={{ width: `${(step / 5) * 100}%`, background: "#c4a050" }}
+          style={{ width: `${(step / 6) * 100}%`, background: "#c4a050" }}
         />
       </div>
 
@@ -1131,8 +1341,9 @@ function VaultWizard() {
                     onConciergeChange={setConcierge}
                   />
                 )}
-                {step === 4 && <Step4 />}
-                {step === 5 && (
+                {step === 4 && <ActsStep selectedActs={selectedActs} onToggleAct={toggleAct} />}
+                {step === 5 && <Step4 />}
+                {step === 6 && (
                   <Step5
                     ceremonyState={ceremonyState}
                     password={ceremonyPassword}
@@ -1179,10 +1390,10 @@ function VaultWizard() {
                 className="inline-flex items-center gap-2 rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] disabled:opacity-50"
               >
                 {submitting
-                  ? (step === 5 ? "Génération des clés…" : "Création en cours…")
-                  : step === 5
+                  ? (step === 6 ? "Génération des clés…" : "Création en cours…")
+                  : step === 6
                   ? "Sécuriser mon coffre →"
-                  : step === 4
+                  : step === 5
                   ? "Créer mon coffre →"
                   : "Continuer →"}
               </button>
