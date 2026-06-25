@@ -328,11 +328,23 @@ export function NotaireDashboard() {
                   Aucun coffre assigné pour le moment.
                 </p>
               ) : (
-                <div className="flex flex-col gap-3">
-                  {data.vaults.map((v) => (
-                    <VaultRow key={v.id} vault={v} />
-                  ))}
-                </div>
+                <>
+                  {/* Desktop — scannable table */}
+                  <div className="hidden sm:block">
+                    <DossierTableHeader />
+                    <div className="flex flex-col gap-2">
+                      {data.vaults.map((v) => (
+                        <DossierTableRow key={v.id} vault={v} />
+                      ))}
+                    </div>
+                  </div>
+                  {/* Mobile — stacked cards */}
+                  <div className="flex flex-col gap-3 sm:hidden">
+                    {data.vaults.map((v) => (
+                      <VaultRow key={v.id} vault={v} />
+                    ))}
+                  </div>
+                </>
               )}
             </section>
 
@@ -359,6 +371,97 @@ export function NotaireDashboard() {
         )}
       </div>
     </main>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Desktop dossiers table
+// ---------------------------------------------------------------------------
+
+const DOSSIER_COLS = "grid-cols-[2fr_1fr_1fr_1.3fr_1.2fr]";
+const MONO = "var(--font-jetbrains-mono), ui-monospace, monospace";
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" });
+}
+
+function DossierTableHeader() {
+  return (
+    <div className={`grid ${DOSSIER_COLS} gap-3 px-4 pb-2`}>
+      {["Titulaire", "Coffre", "Complexité", "Documents", "Fragment C"].map((h) => (
+        <span
+          key={h}
+          className="text-[10px] font-semibold uppercase tracking-widest text-ra-amber/50"
+          style={{ fontFamily: MONO }}
+        >
+          {h}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function DossierTableRow({ vault }: { vault: DossierVault }) {
+  const complete = vault.document_summary.completeness_flag;
+  const docCount = vault.document_summary.total_documents;
+  return (
+    <div
+      className={`grid ${DOSSIER_COLS} items-center gap-3 rounded-sm px-4 py-3`}
+      style={{ background: "rgba(196,160,80,0.05)", border: "0.5px solid rgba(196,160,80,0.2)" }}
+    >
+      {/* Titulaire */}
+      <div className="min-w-0">
+        <p
+          className="truncate text-sm font-semibold text-ra-forest"
+          style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}
+        >
+          {vault.owner_name}
+        </p>
+        <p className="text-[10px] text-ra-forest/40" style={{ fontFamily: MONO }}>
+          Créé le {formatDate(vault.created_at)}
+        </p>
+      </div>
+
+      {/* Coffre */}
+      <span className="text-xs text-ra-forest/70" style={{ fontFamily: MONO }}>
+        {VAULT_TYPE_LABEL[vault.vault_type] ?? vault.vault_type}
+      </span>
+
+      {/* Complexité */}
+      <div>
+        <ComplexityBadge level={vault.family_complexity} />
+      </div>
+
+      {/* Documents */}
+      <div className="flex items-center gap-1.5 text-xs">
+        <span
+          className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
+          style={{ background: complete ? "#1a5c1a" : "#8b1a1a" }}
+        />
+        <span className="text-ra-forest/70">
+          {docCount} doc{docCount !== 1 ? "s" : ""}
+        </span>
+        <span className="text-[10px]" style={{ color: complete ? "#1a5c1a" : "#8b1a1a", fontFamily: MONO }}>
+          {complete ? "complet" : "incomplet"}
+        </span>
+      </div>
+
+      {/* Fragment C */}
+      <span
+        className="inline-flex w-fit items-center gap-1.5 rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest"
+        style={{
+          background: vault.shard_c_pending ? "rgba(196,160,80,0.18)" : "rgba(34,97,34,0.12)",
+          color: vault.shard_c_pending ? "#7a6020" : "#1a5c1a",
+          fontFamily: MONO,
+        }}
+      >
+        <span
+          className="h-1.5 w-1.5 rounded-full"
+          style={{ background: vault.shard_c_pending ? "#c4a050" : "#1a5c1a" }}
+        />
+        {vault.shard_c_pending ? "En attente" : "Remis"}
+      </span>
+    </div>
   );
 }
 
