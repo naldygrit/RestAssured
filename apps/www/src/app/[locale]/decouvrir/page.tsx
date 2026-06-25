@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { APP_URL } from "@/lib/appUrl";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -33,7 +34,7 @@ export default async function DecouvrirPage({ params }: { params: Promise<{ loca
             {t("sub")}
           </p>
           <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-            <a href="https://app.restassured.fr/commencer"
+            <a href={`${APP_URL}/commencer`}
               className="rounded bg-ra-amber px-8 py-3.5 text-sm font-semibold text-ra-forest transition-opacity hover:opacity-90">
               {t("cta1")}
             </a>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { APP_URL } from "@/lib/appUrl";
 import Link from "next/link";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { RoiCalculator } from "@/components/notaires/RoiCalculator";
@@ -100,7 +101,7 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
                 </p>
                 <p className="text-sm leading-relaxed text-slate-600">{motion.body}</p>
                 {i === 1 && (
-                  <a href="https://app.restassured.fr/dossiers"
+                  <a href={`${APP_URL}/dossiers`}
                     className="mt-6 inline-block rounded bg-ra-forest px-5 py-2.5 text-xs font-semibold text-ra-ivory transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2">
                     {t("inviteClientCta")}
                   </a>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { APP_URL } from "@/lib/appUrl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { FadeUp } from "@/components/motion/FadeUp";
 import { VaultCardsSection } from "@/components/sections/VaultCardsSection";
@@ -167,7 +168,7 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
             {t("ctaText")}{" "}
             <span style={{ color: "#c4a050" }}>{t("ctaAccent")}</span>
           </p>
-          <a href="https://app.restassured.fr/commencer"
+          <a href={`${APP_URL}/commencer`}
             className="mt-6 inline-block rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97]">
             {t("ctaButton")}
           </a>

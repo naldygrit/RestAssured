@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { APP_URL } from "@/lib/appUrl";
 import useEmblaCarousel from "embla-carousel-react";
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
@@ -108,7 +109,7 @@ export function VaultCardsMobile({ vaults, teaser = false }: { vaults: readonly 
                 : extra && <p className="text-xs text-ra-ivory/50">{extra}</p>
               }
               <a
-                href={isMjpm ? "/partenaires/mjpm" : teaser ? "/coffres" : "https://app.restassured.fr/commencer"}
+                href={isMjpm ? "/partenaires/mjpm" : teaser ? "/coffres" : `${APP_URL}/commencer`}
                 className="mt-4 block rounded text-center py-2.5 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a2410]"
                 style={
                   isMjpm

@@ -6,6 +6,7 @@ import { useLocale } from "next-intl";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { LocaleSwitcher } from "./LocaleSwitcher";
+import { APP_URL } from "@/lib/appUrl";
 
 const NAV_LINKS = [
   { href: "/coffres",          labelFr: "Coffres",   labelEn: "Vaults"    },
@@ -78,14 +79,14 @@ export function Nav() {
       <div className="ml-auto pointer-events-auto hidden lg:flex items-center gap-2 shrink-0">
         <LocaleSwitcher />
         <a
-          href="https://app.restassured.fr/connexion"
+          href={`${APP_URL}/connexion`}
           className="whitespace-nowrap rounded-sm px-3 py-2.5 text-sm font-medium tracking-wide transition-colors hover:text-ra-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
           style={{ color: "rgba(232,217,176,0.6)" }}
         >
           {signInLabel}
         </a>
         <a
-          href="https://app.restassured.fr/commencer"
+          href={`${APP_URL}/commencer`}
           className="rounded-full bg-ra-sky px-4 py-2.5 text-sm font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
           style={{ letterSpacing: "0.04em" }}
         >
@@ -135,7 +136,7 @@ export function Nav() {
                 </Link>
               ))}
               <a
-                href="https://app.restassured.fr/connexion"
+                href={`${APP_URL}/connexion`}
                 onClick={() => setOpen(false)}
                 className="rounded-xl px-4 py-2.5 text-sm transition-colors hover:bg-ra-dark-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
                 style={{ color: "rgba(232,217,176,0.75)" }}
@@ -143,7 +144,7 @@ export function Nav() {
                 {signInLabel}
               </a>
               <a
-                href="https://app.restassured.fr/commencer"
+                href={`${APP_URL}/commencer`}
                 onClick={() => setOpen(false)}
                 className="mt-1 rounded-xl bg-ra-sky px-4 py-2.5 text-center text-sm font-semibold text-white transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
               >
