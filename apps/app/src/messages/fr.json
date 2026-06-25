@@ -52,6 +52,13 @@
         "optAlone": "Seul(e)",
         "optPartner": "À deux"
       },
+      "marital": {
+        "title": "Êtes-vous marié(e), pacsé(e) ou en union libre ?",
+        "sub": "Votre régime change ce que votre partenaire reçoit — et les actes que votre notaire peut préparer.",
+        "optMarried": "Marié(e)",
+        "optPacs": "Pacsé(e)",
+        "optUnion": "En union libre"
+      },
       "dependent": {
         "title": "Gérez-vous les affaires d'un proche qui ne peut plus le faire seul ?",
         "sub": "Si oui, un cadre juridique adapté et l'accompagnement de votre notaire sont nécessaires dès le départ."
@@ -71,6 +78,8 @@
     "whyLabel": "Pourquoi ce coffre",
     "whyProperty": "Vous êtes propriétaire : votre bien immobilier mérite une attention particulière dans votre transmission.",
     "whyBlended": "En famille recomposée, votre succession demande plus d'anticipation.",
+    "whyUnion": "En union libre, votre partenaire n'hérite de rien sans disposition : c'est précisément ce que votre coffre et votre notaire organisent.",
+    "whyPacs": "Le PACS ne donne aucun droit successoral automatique : un testament reste nécessaire pour protéger votre partenaire.",
     "priceLine": "{price} € · à vie",
     "totalLabel": "Total",
     "nextStepLabel": "Prochaine étape",

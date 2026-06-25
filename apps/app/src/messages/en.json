@@ -52,6 +52,13 @@
         "optAlone": "Alone",
         "optPartner": "À deux"
       },
+      "marital": {
+        "title": "Are you married, in a PACS, or living together?",
+        "sub": "Your regime changes what your partner receives — and which acts your notaire can prepare.",
+        "optMarried": "Married",
+        "optPacs": "In a PACS",
+        "optUnion": "Living together"
+      },
       "dependent": {
         "title": "Are you managing the affairs of a loved one who can no longer do so alone?",
         "sub": "If so, the right legal framework and your notaire's support are needed from the start."
@@ -71,6 +78,8 @@
     "whyLabel": "Why this vault",
     "whyProperty": "You're a homeowner: your real estate deserves particular attention in your transmission.",
     "whyBlended": "In a blended family, your succession calls for more anticipation.",
+    "whyUnion": "Living together, your partner inherits nothing without provisions — that's exactly what your vault and notaire set up.",
+    "whyPacs": "A PACS grants no automatic inheritance rights: a will is still needed to protect your partner.",
     "priceLine": "€{price} · for life",
     "totalLabel": "Total",
     "nextStepLabel": "Next step",

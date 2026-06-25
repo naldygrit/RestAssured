@@ -21,9 +21,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { LangToggle } from "@/components/LangToggle";
 
 type VaultId = "solo" | "a_deux" | "proche";
-type QId = "partner" | "dependent" | "property" | "blended";
+type QId = "partner" | "marital" | "dependent" | "property" | "blended";
 
-const QUESTION_IDS: QId[] = ["partner", "dependent", "property", "blended"];
+// Marital regime is asked only when "à deux": it gates the gift-between-spouses
+// suggestion (married only) and sharpens the couple recommendation.
+function buildSequence(a: Partial<Record<QId, string>>): QId[] {
+  return ["partner", ...(a.partner === "partner" ? (["marital"] as QId[]) : []), "dependent", "property", "blended"];
+}
 const VAULT_IDS: VaultId[] = ["solo", "a_deux", "proche"];
 const PRICES: Record<VaultId, number> = { solo: 179, a_deux: 299, proche: 349 };
 
@@ -84,12 +88,16 @@ export default function CommencerPage() {
   const recommended = deriveVault(answers);
   const vault = chosenVault ?? recommended;
   const isProche = vault === "proche";
-  const qId = QUESTION_IDS[qIndex];
+  const sequence = buildSequence(answers);
+  const qId = sequence[qIndex];
 
   function answer(value: string) {
     const next = { ...answers, [qId]: value };
+    // Leaving "à deux" drops a stale marital answer so it can't leak downstream.
+    if (qId === "partner" && value !== "partner") delete next.marital;
     setAnswers(next);
-    if (qIndex < QUESTION_IDS.length - 1) {
+    const nextSeq = buildSequence(next);
+    if (qIndex < nextSeq.length - 1) {
       setQIndex(qIndex + 1);
     } else {
       setChosenVault(null);
@@ -101,20 +109,28 @@ export default function CommencerPage() {
     const q = new URLSearchParams({ type: vault });
     if (answers.property === "yes") q.set("property", "1");
     if (answers.blended === "yes") q.set("blended", "1");
+    if (answers.partner === "partner" && answers.marital === "married") q.set("married", "1");
     router.push(`/coffre/nouveau?${q.toString()}`);
   }
 
-  // Options for the current question: partner is alone/à deux, the rest yes/no.
+  // Options vary by question: partner is alone/à deux, marital has three regimes,
+  // the rest are yes/no.
   const options =
     qId === "partner"
       ? [
           { value: "alone", label: t("q.partner.optAlone") },
           { value: "partner", label: t("q.partner.optPartner") },
         ]
-      : [
-          { value: "yes", label: t("q.yes") },
-          { value: "no", label: t("q.no") },
-        ];
+      : qId === "marital"
+        ? [
+            { value: "married", label: t("q.marital.optMarried") },
+            { value: "pacs", label: t("q.marital.optPacs") },
+            { value: "union_libre", label: t("q.marital.optUnion") },
+          ]
+        : [
+            { value: "yes", label: t("q.yes") },
+            { value: "no", label: t("q.no") },
+          ];
 
   return (
     <main className="flex min-h-screen flex-col" style={{ background: FOREST }}>
@@ -144,10 +160,10 @@ export default function CommencerPage() {
               <motion.div key={`q-${qIndex}`} {...FADE}>
                 <div className="mb-6 flex items-center justify-between">
                   <span className="text-[0.62rem] tracking-widest" style={{ color: "rgba(232,217,176,0.4)" }}>
-                    {qIndex + 1} / {QUESTION_IDS.length}
+                    {qIndex + 1} / {sequence.length}
                   </span>
                   <div className="flex gap-1.5" aria-hidden="true">
-                    {QUESTION_IDS.map((id, i) => (
+                    {sequence.map((id, i) => (
                       <button
                         key={id}
                         type="button"
@@ -261,6 +277,16 @@ export default function CommencerPage() {
                   {answers.blended === "yes" && (
                     <p className="mt-1.5 text-[0.78rem] leading-relaxed" style={{ color: "rgba(232,217,176,0.55)" }}>
                       {t("whyBlended")}
+                    </p>
+                  )}
+                  {vault === "a_deux" && answers.marital === "union_libre" && (
+                    <p className="mt-1.5 text-[0.78rem] leading-relaxed" style={{ color: "rgba(232,217,176,0.55)" }}>
+                      {t("whyUnion")}
+                    </p>
+                  )}
+                  {vault === "a_deux" && answers.marital === "pacs" && (
+                    <p className="mt-1.5 text-[0.78rem] leading-relaxed" style={{ color: "rgba(232,217,176,0.55)" }}>
+                      {t("whyPacs")}
                     </p>
                   )}
                 </div>

@@ -1054,7 +1054,9 @@ function VaultWizard() {
   const suggestedActs = (() => {
     const s = new Set<string>();
     if (searchParams.get("property") === "1") { s.add("sci"); s.add("donation_partage"); }
-    if (searchParams.get("blended") === "1") { s.add("donation_epoux"); s.add("donation_partage"); }
+    if (searchParams.get("blended") === "1") { s.add("donation_partage"); }
+    // Donation entre époux is spouses-only — suggest it only when married.
+    if (searchParams.get("married") === "1") { s.add("donation_epoux"); }
     return s;
   })();
   // Selected notaire acts (intent only). Choosing one implies Plénitude. The
