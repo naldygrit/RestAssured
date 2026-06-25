@@ -4,12 +4,13 @@
  * Public recommendation wizard — the funnel entry point for www CTAs
  * (restassured.fr "Préparer ma transmission" → app.restassured.fr/commencer).
  *
- * Two questions → recommended vault → accurate price → hand off to the existing
- * authed creation form at /coffre/nouveau?type=…[&plenitude=1].
+ * One question → recommended vault → hand off to the existing authed creation
+ * form at /coffre/nouveau?type=… (Standard). Plénitude is the notaire-led next
+ * step (bilan patrimonial + notaire-only acts), surfaced after the client has
+ * organised their documents — not sold in this recommendation flow.
  *
  * Public route: no auth gate. Figures mirror /coffres (Solo €179, À deux €299,
- * Proche €349; Plénitude +€100 reversed to the notaire, included on Proche).
- * No payment is taken here — this only recommends and prefills.
+ * Proche €349 tout compris). No payment is taken here — this only recommends.
  */
 
 import { useState } from "react";
@@ -18,8 +19,6 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 
 type VaultId = "solo" | "a_deux" | "proche";
-
-const PLENITUDE_PRICE = 100;
 
 const VAULTS: Record<
   VaultId,
@@ -75,10 +74,8 @@ const FADE = {
   transition: { duration: 0.32, ease: [0.23, 1, 0.32, 1] as const },
 };
 
-function Stepper({ step, hasPlenitude }: { step: number; hasPlenitude: boolean }) {
-  const labels = hasPlenitude
-    ? ["Votre situation", "Accompagnement", "Votre coffre"]
-    : ["Votre situation", "Votre coffre"];
+function Stepper({ step }: { step: number }) {
+  const labels = ["Votre situation", "Votre coffre"];
   return (
     <div className="mb-8 flex items-center justify-center gap-2">
       {labels.map((label, i) => {
@@ -139,36 +136,21 @@ function ChoiceCard({
 
 export default function CommencerPage() {
   const router = useRouter();
-  const [step, setStep] = useState(0); // 0 situation · 1 plénitude · 2 result
+  const [step, setStep] = useState(0); // 0 situation · 1 result
   const [vault, setVault] = useState<VaultId | null>(null);
-  const [plenitude, setPlenitude] = useState(false);
 
   const v = vault ? VAULTS[vault] : null;
   const isProche = vault === "proche";
-  const effectivePlenitude = isProche || plenitude;
-  const total = v ? v.price + (plenitude && !isProche ? PLENITUDE_PRICE : 0) : 0;
-  const hasPlenitudeStep = vault !== null && !isProche;
 
   function chooseSituation(id: VaultId) {
     setVault(id);
-    setPlenitude(false);
-    setStep(id === "proche" ? 2 : 1);
-  }
-
-  function choosePlenitude(value: boolean) {
-    setPlenitude(value);
-    setStep(2);
+    setStep(1);
   }
 
   function startCreation() {
     if (!vault) return;
-    const q = new URLSearchParams({ type: vault });
-    if (effectivePlenitude) q.set("plenitude", "1");
-    router.push(`/coffre/nouveau?${q.toString()}`);
+    router.push(`/coffre/nouveau?type=${vault}`);
   }
-
-  // Result-screen step index is 2; collapse to the right Stepper slot.
-  const stepperIndex = step === 2 ? (hasPlenitudeStep ? 2 : 1) : step;
 
   return (
     <main className="flex min-h-screen flex-col" style={{ background: FOREST }}>
@@ -189,7 +171,7 @@ export default function CommencerPage() {
 
       <div className="flex flex-1 items-center justify-center px-4 py-12">
         <div className="w-full max-w-xl">
-          <Stepper step={stepperIndex} hasPlenitude={hasPlenitudeStep} />
+          <Stepper step={step} />
 
           <AnimatePresence mode="wait">
             {/* Step 0 — situation */}
@@ -227,43 +209,8 @@ export default function CommencerPage() {
               </motion.div>
             )}
 
-            {/* Step 1 — Plénitude (solo / à deux only) */}
-            {step === 1 && (
-              <motion.div key="plenitude" {...FADE}>
-                <h2
-                  className="text-center text-2xl font-medium"
-                  style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: IVORY }}
-                >
-                  Comment votre notaire valide votre transmission
-                </h2>
-                <p className="mb-8 mt-2 text-center text-sm" style={{ color: "rgba(232,217,176,0.55)" }}>
-                  Vous organisez vos documents ; votre notaire valide votre transmission. À vous de choisir comment.
-                </p>
-                <div className="space-y-3">
-                  <ChoiceCard
-                    title="En personne, avec Plénitude (+100 €)"
-                    body="Rendez-vous en étude : revue de votre testament et de vos clauses, votre clé générée en présence, classeur certifié remis en main propre. La totalité est reversée à votre notaire."
-                    onClick={() => choosePlenitude(true)}
-                  />
-                  <ChoiceCard
-                    title="À distance (parcours standard)"
-                    body="Votre notaire reçoit sa clé par voie sécurisée et classe votre dossier. Vous pourrez passer à Plénitude à tout moment depuis votre coffre."
-                    onClick={() => choosePlenitude(false)}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setStep(0)}
-                  className="mt-6 w-full text-center text-xs transition-opacity hover:opacity-80"
-                  style={{ color: "rgba(232,217,176,0.4)" }}
-                >
-                  ← Revenir
-                </button>
-              </motion.div>
-            )}
-
-            {/* Step 2 — recommendation */}
-            {step === 2 && v && vault && (
+            {/* Step 1 — recommendation */}
+            {step === 1 && v && vault && (
               <motion.div key="result" {...FADE}>
                 <p className="mb-2 text-center text-[0.62rem] font-semibold uppercase tracking-[0.18em]" style={{ color: GOLD }}>
                   Votre coffre recommandé
@@ -309,28 +256,22 @@ export default function CommencerPage() {
                     ))}
                   </ul>
 
-                  {/* Price breakdown */}
-                  <div className="mt-6 space-y-1.5 border-t pt-4" style={{ borderColor: "rgba(196,160,80,0.2)" }}>
-                    <div className="flex items-center justify-between text-sm" style={{ color: "rgba(232,217,176,0.6)" }}>
-                      <span>Coffre {v.name}</span>
-                      <span>{v.price} €</span>
-                    </div>
-                    {!isProche && plenitude && (
-                      <div className="flex items-center justify-between text-sm" style={{ color: "rgba(232,217,176,0.6)" }}>
-                        <span>Accompagnement Plénitude</span>
-                        <span>+{PLENITUDE_PRICE} €</span>
-                      </div>
-                    )}
-                    {isProche && (
-                      <div className="flex items-center justify-between text-sm" style={{ color: "rgba(232,217,176,0.6)" }}>
-                        <span>Accompagnement Plénitude</span>
-                        <span style={{ color: GOLD }}>inclus</span>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between pt-1.5 text-base font-semibold" style={{ color: IVORY }}>
-                      <span>Total</span>
-                      <span>{total} € · à vie</span>
-                    </div>
+                  {/* Vault price — the acts and Plénitude are settled later, with the notaire */}
+                  <div className="mt-6 flex items-center justify-between border-t pt-4 text-base font-semibold" style={{ borderColor: "rgba(196,160,80,0.2)", color: IVORY }}>
+                    <span>Coffre {v.name}</span>
+                    <span>{v.price} € · à vie</span>
+                  </div>
+
+                  {/* Next step — the notaire completes the dossier */}
+                  <div className="mt-4 rounded-md px-4 py-3" style={{ background: "rgba(196,160,80,0.06)" }}>
+                    <p className="mb-1 text-[0.58rem] font-semibold uppercase tracking-[0.18em]" style={{ color: "rgba(196,160,80,0.75)" }}>
+                      Prochaine étape
+                    </p>
+                    <p className="text-[0.82rem] leading-relaxed" style={{ color: "rgba(232,217,176,0.7)" }}>
+                      {isProche
+                        ? "Le rendez-vous avec votre notaire est inclus : il évalue la situation de votre proche et met en place le cadre juridique adapté."
+                        : "Vous réunissez vos documents et générez vos modèles inclus (testament olographe, clause bénéficiaire). Ensuite, votre notaire complète votre dossier : bilan patrimonial et actes notariés, avec l’option Plénitude."}
+                    </p>
                   </div>
                 </div>
 
@@ -347,7 +288,7 @@ export default function CommencerPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setStep(hasPlenitudeStep ? 1 : 0)}
+                  onClick={() => setStep(0)}
                   className="mt-3 w-full text-center text-xs transition-opacity hover:opacity-80"
                   style={{ color: "rgba(232,217,176,0.4)" }}
                 >
