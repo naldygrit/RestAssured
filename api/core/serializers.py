@@ -11,7 +11,7 @@ from django.db import transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from core.models import AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
+from core.models import AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -365,6 +365,142 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
             shard_holder=ShareEscrow.ShardHolder.NOTAIRE,
             delivered_at__isnull=True,
         ).exists()
+
+
+# The asset-bearing subset of Document.Category — what Patrimoine is derived from
+# in v1 (no separate Asset model). Mirror: packages/types PATRIMOINE_CATEGORIES.
+_PATRIMOINE_CATEGORIES = {
+    Document.Category.PROPERTY,
+    Document.Category.FINANCIAL,
+    Document.Category.ASSURANCE_VIE,
+    Document.Category.INSURANCE,
+}
+_FR_MONTHS = ["", "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+
+
+def _fr_date(dt) -> str:
+    return f"{dt.day} {_FR_MONTHS[dt.month]} {dt.year}"
+
+
+class VaultSummarySerializer(serializers.Serializer):
+    """
+    Read-model for GET /api/v1/vaults/ — the consumer dashboard contract
+    (packages/types VaultSummary). Hybrid per the 2026-06 engineering review:
+    rich, backend-owned, dynamic fields that never invent data. Patrimoine
+    (assets) is DERIVED from the asset-bearing Document.Category subset, so no
+    separate Asset model is needed yet, and the contract stays stable if one is
+    added later. Never returns shard material — fragment custody is booleans only.
+
+    Each vault must be prefetched with documents / beneficiaries / share_escrows
+    and select_related notaire + maintenance_subscription (see VaultCreateView.get).
+    """
+
+    DOC_PREVIEW = 8
+    BEN_PREVIEW = 8
+    ASSET_PREVIEW = 12
+
+    def _owner_name(self, vault: Vault) -> str:
+        u = vault.owner
+        full = f"{getattr(u, 'first_name', '')} {getattr(u, 'last_name', '')}".strip()
+        return full or vault.ward_name or u.email
+
+    def _doc_status(self, doc: Document) -> str:
+        # "sealed" only when Arweave-anchored — otherwise encrypted + stored.
+        return "sealed" if doc.arweave_tx_id else "secured"
+
+    def to_representation(self, vault: Vault) -> dict:
+        docs = [d for d in vault.documents.all() if d.deleted_at is None]
+        docs.sort(key=lambda d: d.created_at, reverse=True)
+        bens = list(vault.beneficiaries.all())
+        escrows = {e.shard_holder: e for e in vault.share_escrows.all()}
+        notaire = vault.notaire
+
+        shard_a = escrows.get(ShareEscrow.ShardHolder.OWNER)
+        shard_b = escrows.get(ShareEscrow.ShardHolder.RESTASSURED)
+        shard_c = escrows.get(ShareEscrow.ShardHolder.NOTAIRE)
+        fragment_c_received = bool(shard_c and shard_c.delivered_at)
+
+        milestones = {
+            "vaultCreated": True,
+            "notaireConfirmed": vault.notaire_confirmed,
+            "fragmentCReceived": fragment_c_received,
+            "beneficiariesDesignated": len(bens) > 0,
+            "plenitudeBooked": vault.plenitude_chosen or vault.plenitude_purchased,
+        }
+        completeness = round(sum(1 for v in milestones.values() if v) / len(milestones) * 100)
+
+        maint = getattr(vault, "maintenance_subscription", None)
+        maintenance = None
+        if maint is not None:
+            active = maint.status == MaintenanceSubscription.Status.ACTIVE
+            maintenance = {"active": active, "checkedThisMonth": active}
+
+        notaire_label = f"{notaire.display_name}, notaire" if notaire else "Votre notaire"
+        fragments = [
+            {"holder": "device", "label": "Votre appareil", "held": shard_a is not None},
+            {"holder": "server", "label": "Serveur RestAssured", "held": shard_b is not None},
+            {"holder": "notaire", "label": notaire_label, "held": fragment_c_received},
+        ]
+
+        patrimoine = [d for d in docs if d.category in _PATRIMOINE_CATEGORIES]
+
+        next_step = None
+        if (vault.plenitude_chosen or vault.plenitude_purchased) and not vault.notaire_confirmed:
+            next_step = {"label": "Planifiez votre rendez-vous Plénitude", "href": None}
+        elif not bens:
+            next_step = {"label": "Désignez vos bénéficiaires", "href": None}
+        elif not fragment_c_received:
+            next_step = {"label": "Finalisez la remise du fragment C", "href": None}
+
+        return {
+            "id": str(vault.id),
+            "createdAt": vault.created_at.isoformat(),
+            "ownerName": self._owner_name(vault),
+            "vaultType": vault.vault_type,
+            "notaire": (
+                {"name": notaire.display_name, "city": notaire.city, "confirmed": vault.notaire_confirmed}
+                if notaire
+                else None
+            ),
+            "maintenance": maintenance,
+            "plenitudeChosen": vault.plenitude_chosen,
+            "completeness": completeness,
+            "milestones": milestones,
+            "counts": {
+                "documents": len(docs),
+                "assets": len(patrimoine),
+                "beneficiaries": len(bens),
+            },
+            "fragments": fragments,
+            "nextStep": next_step,
+            "documents": [
+                {
+                    "id": str(d.id),
+                    "title": d.name,
+                    "category": d.category,
+                    "status": self._doc_status(d),
+                    "date": _fr_date(d.created_at),
+                }
+                for d in docs[: self.DOC_PREVIEW]
+            ],
+            "assets": [
+                {
+                    "id": str(d.id),
+                    "label": d.name,
+                    "category": d.category,
+                    "detail": d.get_category_display(),
+                }
+                for d in patrimoine[: self.ASSET_PREVIEW]
+            ],
+            "beneficiaries": [
+                {
+                    "id": str(ben.id),
+                    "name": ben.name,
+                    "relation": ben.get_beneficiary_type_display(),
+                }
+                for ben in bens[: self.BEN_PREVIEW]
+            ],
+        }
 
 
 # ─── Auth / identity ──────────────────────────────────────────────────────────

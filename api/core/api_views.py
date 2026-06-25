@@ -53,6 +53,7 @@ from core.serializers import (
     ShardCustodySerializer,
     VaultCheckoutSerializer,
     VaultCreateSerializer,
+    VaultSummarySerializer,
 )
 
 
@@ -231,20 +232,49 @@ class CurrentUserView(APIView):
         return Response(MeSerializer(request.user).data)
 
 
+class VaultReadThrottle(UserRateThrottle):
+    scope = "vault_read"
+
+
 class VaultCreateView(APIView):
     """
-    POST /api/v1/vaults/
-    Creates a new consumer vault (solo, a_deux, gardien_family) owned by the
-    authenticated family user. Also creates the primary VaultOwnership and AuditLog.
+    POST /api/v1/vaults/  — create a consumer vault (solo, a_deux, proche).
+    GET  /api/v1/vaults/  — list the authenticated user's vault summaries
+                            (consumer dashboard read-model, VaultSummary[]).
 
     Security:
     - IsAuthenticated: JWT required.
-    - IsFamilyUser: only family_user role may create vaults through this endpoint.
-    - owner is always set from request.user; the serializer never reads it from the body.
-    Future list/detail views must add get_queryset() filtering AND check_object_permissions().
+    - IsFamilyUser: only family_user role may use this endpoint.
+    - POST: owner is always set from request.user; never read from the body.
+    - GET: queryset is the ownership boundary — scoped to vaults the user owns or
+      co-owns (ownerships__user=request.user). This is a LIST, so the queryset
+      filter IS the enforcement (no per-object lookup → no check_object_permissions);
+      a detail view would additionally need check_object_permissions + 404. Read is
+      non-state-changing, so no AuditLog row is written. Throttled via vault_read.
     """
 
     permission_classes = [IsAuthenticated, IsFamilyUser]
+
+    def get_throttles(self):
+        if self.request.method == "GET":
+            return [VaultReadThrottle()]
+        return super().get_throttles()
+
+    def get(self, request: Request) -> Response:
+        profile = getattr(request.user, "profile", None)
+        if profile is None or not profile.email_verified:
+            return Response(
+                {"detail": "Vérifiez votre adresse e-mail avant d'accéder à votre coffre."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        vaults = (
+            Vault.objects.filter(ownerships__user=request.user, is_active=True)
+            .select_related("notaire", "maintenance_subscription")
+            .prefetch_related("documents", "beneficiaries", "share_escrows")
+            .order_by("-created_at")
+            .distinct()
+        )
+        return Response(VaultSummarySerializer(vaults, many=True).data)
 
     def post(self, request: Request) -> Response:
         profile = getattr(request.user, "profile", None)

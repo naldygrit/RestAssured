@@ -5737,3 +5737,87 @@ class SolanaEventTest(TestCase):
                 metadata={},
             )
         self.assertEqual(SolanaEvent.objects.count(), before + 3)
+
+
+class VaultListTest(TestCase):
+    """
+    GET /api/v1/vaults/ — consumer dashboard read-model (VaultSummary[]).
+
+    Covers: success shape, auth required, ownership scoping (no cross-user leak),
+    email-verification gate, and backend-derived milestones/assets/completeness.
+    """
+
+    URL = "/api/v1/vaults/"
+
+    def _make_family_user(self, email: str, verified: bool = True):
+        user = User.objects.create_user(username=email, email=email, password="pass1234!")
+        UserProfile.objects.create(
+            user=user, role=UserProfile.Role.FAMILY_USER, email_verified=verified
+        )
+        return user
+
+    def _auth_client(self, user) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    def _make_vault(self, user, vault_type: str = "solo") -> Vault:
+        vault = Vault.objects.create(owner=user, vault_type=vault_type)
+        VaultOwnership.objects.create(
+            vault=vault, user=user, role=VaultOwnership.Role.PRIMARY_OWNER
+        )
+        return vault
+
+    def test_requires_authentication(self):
+        resp = APIClient().get(self.URL)
+        self.assertEqual(resp.status_code, 401)
+
+    def test_returns_own_vault_summary(self):
+        user = self._make_family_user("dash-owner@restassured.fr")
+        self._make_vault(user, "a_deux")
+        resp = self._auth_client(user).get(self.URL)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.data), 1)
+        row = resp.data[0]
+        for key in ("id", "createdAt", "vaultType", "completeness", "milestones", "counts", "fragments"):
+            self.assertIn(key, row)
+        self.assertEqual(row["vaultType"], "a_deux")
+        self.assertEqual(len(row["fragments"]), 3)
+        self.assertIsInstance(row["completeness"], int)
+
+    def test_excludes_other_users_vaults(self):
+        owner = self._make_family_user("dash-a@restassured.fr")
+        self._make_vault(owner, "solo")
+        stranger = self._make_family_user("dash-b@restassured.fr")
+        resp = self._auth_client(stranger).get(self.URL)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data, [])
+
+    def test_email_unverified_forbidden(self):
+        user = self._make_family_user("dash-unverified@restassured.fr", verified=False)
+        self._make_vault(user, "solo")
+        resp = self._auth_client(user).get(self.URL)
+        self.assertEqual(resp.status_code, 403)
+
+    def test_milestones_and_assets_derived(self):
+        user = self._make_family_user("dash-derive@restassured.fr")
+        vault = self._make_vault(user, "solo")
+        Document.objects.create(
+            vault=vault,
+            name="Titre de propriété",
+            mime_type="application/pdf",
+            size_bytes=2048,
+            category=Document.Category.PROPERTY,
+            encryption_key_id="key-ref",
+            encrypted_storage_ref="storage-ref",
+        )
+        Beneficiary.objects.create(
+            vault=vault, name="Marie Dupont", beneficiary_type=Beneficiary.BeneficiaryType.HEIR
+        )
+        row = self._auth_client(user).get(self.URL).data[0]
+        self.assertEqual(row["counts"]["documents"], 1)
+        self.assertEqual(row["counts"]["assets"], 1)
+        self.assertEqual(row["counts"]["beneficiaries"], 1)
+        self.assertTrue(row["milestones"]["beneficiariesDesignated"])
+        self.assertEqual(row["assets"][0]["category"], "property")
+        self.assertEqual(row["documents"][0]["status"], "secured")

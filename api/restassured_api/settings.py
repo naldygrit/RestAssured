@@ -148,6 +148,8 @@ REST_FRAMEWORK = {
         "kyc_session": "10/hour",
         # Session 13: death declaration — most sensitive action in the system
         "death_declaration": "3/hour",
+        # Consumer dashboard read — generous; a read, but bounded against scraping
+        "vault_read": "120/minute",
     },
 }
 
