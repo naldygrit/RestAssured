@@ -55,6 +55,22 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
       <section className="bg-white py-16 sm:py-24" style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <VaultCardsSection vaults={vaults} cols={3} />
+
+          {/* Inclus dans tous les coffres — the two free, notaire-free templates (Standard) */}
+          <div className="mx-auto mt-10 max-w-3xl text-center sm:mt-14">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-ra-amber">
+              {t("includedLabel")}
+            </p>
+            <ul className="flex flex-col items-center gap-2 sm:flex-row sm:justify-center sm:gap-8">
+              {(t.raw("includedItems") as string[]).map((item) => (
+                <li key={item} className="flex items-center gap-2 text-sm text-ra-forest">
+                  <span style={{ color: "#c4a050" }} aria-hidden="true">✦</span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-slate-500">{t("includedNote")}</p>
+          </div>
         </div>
       </section>
 
@@ -103,6 +119,9 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
                 </div>
                 <p className="mt-3 max-w-xs text-xs leading-relaxed" style={{ color: "rgba(232,217,176,0.55)" }}>
                   {t("plenitudeReversed")}
+                </p>
+                <p className="mt-2 max-w-xs text-xs leading-relaxed" style={{ color: "rgba(232,217,176,0.45)" }}>
+                  {t("plenitudeActsNote")}
                 </p>
               </div>
               {/* Right: what's included */}

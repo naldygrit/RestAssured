@@ -101,7 +101,8 @@
       { "q": "Mon testament numérique a-t-il une valeur légale ?", "a": "RestAssured outille votre notaire, il ne le remplace pas. Votre testament est enregistré au FCDDV par votre notaire partenaire, ce qui lui confère sa pleine valeur juridique." },
       { "q": "Est-ce que quelqu'un peut lire mes documents ?", "a": "Non. Vos documents sont chiffrés dans votre navigateur avant toute transmission. La reconstruction nécessite la clé conservée par votre notaire dans l'étude. RestAssured ne peut pas lire votre contenu." },
       { "q": "Mes données quittent-elles la France ?", "a": "Non. Hébergement en France, soumis au droit français et au RGPD. Vos données ne quittent jamais le territoire européen." },
-      { "q": "Ai-je besoin d'un rendez-vous notaire ?", "a": "Pour les coffres Solo et À deux, le parcours standard est entièrement en ligne. L'option Plénitude (+€100) ajoute un rendez-vous en étude et un binder physique certifié. Pour le coffre Proche protégé, le rendez-vous notaire est inclus — votre situation l'exige." },
+      { "q": "Ai-je besoin d'un rendez-vous notaire ?", "a": "Pour les coffres Solo et À deux, le parcours standard est entièrement en ligne et inclut vos modèles de testament olographe et de clause bénéficiaire. L'option Plénitude ajoute le rendez-vous en étude où votre notaire rédige les actes qui le nécessitent — donation entre époux, testament authentique, mandat de protection future. Pour le coffre Proche protégé, le rendez-vous notaire est inclus." },
+      { "q": "À quel moment mon notaire intervient-il ?", "a": "Dès la création de votre coffre, votre notaire reçoit un fragment cryptographique — sans lui, personne ne peut accéder à votre coffre. Avec l'option Plénitude, il vous reçoit également en étude pour examiner votre situation et vous indiquer exactement quels documents réunir. C'est ce rendez-vous qui transforme un coffre en dossier successoral complet." },
       { "q": "Puis-je modifier mon coffre après création ?", "a": "Oui, à tout moment. Ajout de documents, mise à jour des bénéficiaires, changement de notaire — tout reste modifiable tant que vous êtes en vie." },
       { "q": "Qu'est-ce que mes proches reçoivent exactement ?", "a": "Chaque personne désignée reçoit uniquement le dossier qui lui est destiné. Votre notaire reçoit séparément le dossier complet avec le 2705-SD pré-rempli." },
       { "q": "Comment mes héritiers accèdent-ils au coffre ?", "a": "Votre notaire déclare le décès sur la plateforme. Les héritiers reçoivent un lien sécurisé, vérifient leur identité via FranceConnect ou équivalent, et accèdent aux documents selon les permissions que vous avez configurées." },
@@ -168,16 +169,23 @@
       { "tier": "Co-titulaires", "name": "À deux", "tagline": "Votre patrimoine, transmis ensemble.", "price": "€299", "priceSub": "pour les deux · à vie", "plenitudePrice": "ou €399 avec Plénitude", "extra": "", "desc": "Votre partenaire n'hérite pas automatiquement, quelle que soit la forme de votre union. Deux coffres distincts, enregistrés au FCDDV, liés par le même notaire.", "features": ["Chiffrement zéro accès", "Deux coffres distincts, un notaire commun", "Protection du conjoint survivant", "Accès croisé selon vos volontés", "Déclaration de succession pré-remplie"], "urgent": false, "isMjpm": false },
       { "tier": "Pour votre proche", "name": "Proche protégé", "price": "€349", "priceSub": "tout compris · à vie", "plenitudePrice": "Plénitude inclus", "extra": "", "desc": "Votre notaire évalue avec vous la situation de votre proche et recommande le cadre juridique adapté — arrangement familial, habilitation, ou mandat de protection future.", "features": ["Chiffrement zéro accès", "Cadre adapté : habilitation, mandat de protection, tutelle/curatelle", "Accès délégué selon votre autorité légale", "Rendez-vous notaire inclus (obligatoire)", "Historique complet des accès"], "urgent": false, "isMjpm": false }
     ],
-    "plenitudeDesc": "Votre notaire vous reçoit en étude pour un bilan patrimonial : revue de votre testament et de vos clauses bénéficiaires, contrôle de vos pièces, et génération de votre clé de sécurité en présence. Vous repartez avec un classeur certifié — la preuve physique que votre transmission est en ordre. La totalité du supplément est reversée au notaire. RA ne perçoit rien.",
+    "plenitudeDesc": "Lors de ce rendez-vous, votre notaire examine votre situation patrimoniale, vous indique exactement quels documents réunir, génère votre fragment C en présence, et vous remet un classeur certifié. La totalité du supplément est reversée au notaire. RA ne perçoit rien.",
     "plenitudeNote": "supplément unique",
     "plenitudeBridge": "Vous organisez vos documents. Votre notaire valide votre transmission.",
-    "plenitudeLabel": "L'accompagnement notarial",
+    "plenitudeLabel": "Pour les actes qui nécessitent un notaire",
     "plenitudeChecklist": [
-      "Rendez-vous en étude pour un bilan patrimonial",
-      "Revue de votre testament et de vos clauses bénéficiaires",
-      "Génération de votre clé de sécurité en présence",
+      "Bilan patrimonial : votre notaire évalue votre situation",
+      "Donation entre époux, testament authentique, mandat de protection future — rédigés par votre notaire",
+      "Fragment C généré en présence",
       "Classeur certifié remis en main propre"
     ],
+    "plenitudeActsNote": "Tarifs réglementés facturés séparément. RA ne perçoit rien sur les actes.",
+    "includedLabel": "Inclus dans tous les coffres",
+    "includedItems": [
+      "Modèle de testament olographe personnalisé",
+      "Modèle de clause bénéficiaire assurance-vie"
+    ],
+    "includedNote": "Générés selon votre situation familiale, légaux sans notaire.",
     "plenitudeReversed": "La totalité du supplément est reversée à votre notaire. RestAssured ne perçoit rien.",
     "addonsTitle": "Renforcez votre protection",
     "addonsReassure": "Votre coffre se règle une seule fois. Ces services s'ajoutent quand vous le souhaitez — rien ne vous est prélevé avant votre confirmation.",

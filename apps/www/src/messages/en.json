@@ -101,7 +101,8 @@
       { "q": "Does my digital will have legal standing?", "a": "RestAssured equips your notaire, it does not replace them. Your will is registered with the FCDDV by your partner notaire, which gives it its full legal standing." },
       { "q": "Can anyone read my documents?", "a": "No. Your documents are encrypted in your browser before any transmission. Reconstruction requires the key kept by your notaire in the office. RestAssured cannot read your content." },
       { "q": "Does my data leave France?", "a": "No. Hosted in France, subject to French law and GDPR. Your data never leaves European territory." },
-      { "q": "Do I need an appointment with a notaire?", "a": "For Solo and À deux vaults, the standard journey is fully online. The Plénitude option (+€100) adds an in-office appointment and a certified physical binder. For the Proche protégé vault, the notaire appointment is included — your situation requires it." },
+      { "q": "Do I need an appointment with a notaire?", "a": "For Solo and À deux vaults, the standard journey is fully online and includes your handwritten-will and beneficiary-clause templates. The Plénitude option adds the in-office appointment where your notaire drafts the acts that require one — gift between spouses, authenticated will, future protection mandate. For the Proche protégé vault, the notaire appointment is included." },
+      { "q": "When does my notaire step in?", "a": "From the moment your vault is created, your notaire holds a cryptographic fragment — without them, no one can access your vault. With the Plénitude option, they also receive you in office to review your situation and tell you exactly which documents to gather. That appointment is what turns a vault into a complete succession file." },
       { "q": "Can I update my vault after creation?", "a": "Yes, at any time. Add documents, update beneficiaries, change notaire — everything remains editable while you're alive." },
       { "q": "What exactly do my loved ones receive?", "a": "Each designated person receives only the file intended for them. Your notaire separately receives the complete file with the pre-filled 2705-SD." },
       { "q": "How do my heirs access the vault?", "a": "Your notaire declares the death on the platform. Heirs receive a secure link, verify their identity via FranceConnect or equivalent, and access documents according to the permissions you configured." },
@@ -168,16 +169,23 @@
       { "tier": "Co-holders", "name": "À deux", "tagline": "Your estate, transferred together.", "price": "€299", "priceSub": "for both · for life", "plenitudePrice": "or €399 with Plénitude", "extra": "", "desc": "Your partner does not automatically inherit, regardless of your union. Two separate vaults, registered with the FCDDV, linked to the same notaire.", "features": ["Zero-access encryption", "Two separate vaults, one shared notaire", "Surviving-partner protection", "Cross-access per your wishes", "Pre-filled succession declaration"], "urgent": false, "isMjpm": false },
       { "tier": "For your loved one", "name": "Proche protégé", "price": "€349", "priceSub": "all in · for life", "plenitudePrice": "Plénitude included", "extra": "", "desc": "Your notaire assesses your loved one's situation with you and recommends the right legal framework — family arrangement, enablement, or future protection mandate.", "features": ["Zero-access encryption", "Right framework: habilitation, protection mandate, tutelle/curatelle", "Delegated access per your legal authority", "Notaire appointment included (mandatory)", "Complete access history"], "urgent": false, "isMjpm": false }
     ],
-    "plenitudeDesc": "Your notaire receives you in office for a full estate review: your will and beneficiary clauses checked, your documents verified, and your security key generated in person. You leave with a certified binder — physical proof that your transfer is in order. The full supplement is paid to your notaire. RestAssured takes nothing.",
+    "plenitudeDesc": "During this appointment, your notaire reviews your estate situation, tells you exactly which documents to gather, generates your fragment C in person, and hands you a certified binder. The full supplement is paid to the notaire. RA takes nothing.",
     "plenitudeNote": "one-time",
     "plenitudeBridge": "You organise your documents. Your notaire validates your transmission.",
-    "plenitudeLabel": "Notarial support",
+    "plenitudeLabel": "For the acts that require a notaire",
     "plenitudeChecklist": [
-      "In-office appointment for a full estate review",
-      "Your will and beneficiary clauses reviewed",
-      "Your security key generated in person",
+      "Estate review (bilan patrimonial): your notaire assesses your situation",
+      "Gift between spouses, authenticated will, future protection mandate — drafted by your notaire",
+      "Fragment C generated in person",
       "A certified binder handed to you in person"
     ],
+    "plenitudeActsNote": "Regulated fees billed separately. RA takes nothing on the acts.",
+    "includedLabel": "Included in every vault",
+    "includedItems": [
+      "Personalised handwritten-will template",
+      "Personalised life-insurance beneficiary clause"
+    ],
+    "includedNote": "Generated from your family situation, legally valid without a notaire.",
     "plenitudeReversed": "The full supplement is paid to your notaire. RestAssured takes nothing.",
     "addonsTitle": "Strengthen your protection",
     "addonsReassure": "Your vault is paid once. These services are added whenever you wish — nothing is charged before you confirm.",
