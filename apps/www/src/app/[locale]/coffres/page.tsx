@@ -58,10 +58,23 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
         </div>
       </section>
 
-      {/* Le rôle du notaire — Plénitude as a dark forest card (notaire upgrade, RA earns nothing), then security model */}
+      {/* Le rôle du notaire — sealing model frames why the notaire holds a key, then Plénitude (meeting them in person) */}
       <section className="bg-ra-parchment py-12 sm:py-16" style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-          {/* Plénitude dark card */}
+          {/* Sealing model — section intro: establishes the notaire's role */}
+          <div className="mb-8 max-w-2xl">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-ra-amber">
+              Le rôle du notaire
+            </p>
+            <h2
+              className="text-2xl font-medium tracking-tight text-ra-forest sm:text-3xl"
+              style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
+            >
+              {t("keysLabel")}
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-slate-600">{t("keysNote")}</p>
+          </div>
+          {/* Plénitude dark card — meeting that notaire in person */}
           <div
             className="overflow-hidden rounded-2xl"
             style={{ background: "#0f1a0a", border: "0.5px solid rgba(196,160,80,0.25)" }}
@@ -103,14 +116,6 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
               </ul>
             </div>
           </div>
-          {/* Comment votre coffre reste scellé — security model, quiet beneath the card */}
-          <div className="mt-8 flex items-start gap-3">
-            <span className="mt-0.5 text-ra-amber" aria-hidden="true">✦</span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-ra-forest">{t("keysLabel")}</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{t("keysNote")}</p>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -143,7 +148,7 @@ export default async function CoffresPage({ params }: { params: Promise<{ locale
             {t("ctaText")}{" "}
             <span style={{ color: "#c4a050" }}>{t("ctaAccent")}</span>
           </p>
-          <a href="https://app.restassured.fr"
+          <a href="https://app.restassured.fr/commencer"
             className="mt-6 inline-block rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97]">
             {t("ctaButton")}
           </a>

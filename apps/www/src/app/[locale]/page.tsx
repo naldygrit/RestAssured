@@ -73,7 +73,7 @@ export default async function HomePage({
                   {t("heroSub")}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                  <a href="https://app.restassured.fr"
+                  <a href="https://app.restassured.fr/commencer"
                     className="rounded bg-ra-amber px-5 py-2.5 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
                   >
                     {t("cta1")}
@@ -151,7 +151,7 @@ export default async function HomePage({
           <p className="mt-4 max-w-sm text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.5)" }}>
             {t("coupleBody")}
           </p>
-          <a href="https://app.restassured.fr"
+          <a href="https://app.restassured.fr/commencer"
             className="mt-8 rounded bg-ra-ivory px-5 py-3 text-sm font-bold text-ra-forest tracking-tight transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
             style={{ width: "fit-content" }}
           >
@@ -266,7 +266,7 @@ export default async function HomePage({
             {t("closeText")}{" "}
             <span style={{ color: "#c4a050" }}>{t("closeAccent")}</span>
           </p>
-          <a href="https://app.restassured.fr"
+          <a href="https://app.restassured.fr/commencer"
             className="mt-6 inline-block rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
           >
             {t("closeCta")}

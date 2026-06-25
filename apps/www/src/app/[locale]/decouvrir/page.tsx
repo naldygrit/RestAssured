@@ -33,7 +33,7 @@ export default async function DecouvrirPage({ params }: { params: Promise<{ loca
             {t("sub")}
           </p>
           <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-            <a href="https://app.restassured.fr"
+            <a href="https://app.restassured.fr/commencer"
               className="rounded bg-ra-amber px-8 py-3.5 text-sm font-semibold text-ra-forest transition-opacity hover:opacity-90">
               {t("cta1")}
             </a>

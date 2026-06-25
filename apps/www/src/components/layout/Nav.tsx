@@ -77,7 +77,7 @@ export function Nav() {
       <div className="ml-auto pointer-events-auto hidden lg:flex items-center gap-2 shrink-0">
         <LocaleSwitcher />
         <a
-          href="https://app.restassured.fr"
+          href="https://app.restassured.fr/commencer"
           className="rounded-full bg-ra-sky px-4 py-2.5 text-sm font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
           style={{ letterSpacing: "0.04em" }}
         >
@@ -127,7 +127,7 @@ export function Nav() {
                 </Link>
               ))}
               <a
-                href="https://app.restassured.fr"
+                href="https://app.restassured.fr/commencer"
                 onClick={() => setOpen(false)}
                 className="mt-1 rounded-xl bg-ra-sky px-4 py-2.5 text-center text-sm font-semibold text-white transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
               >
