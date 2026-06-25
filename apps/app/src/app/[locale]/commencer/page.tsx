@@ -23,12 +23,13 @@ const PLENITUDE_PRICE = 100;
 
 const VAULTS: Record<
   VaultId,
-  { name: string; price: number; plenitudeIncluded?: boolean; blurb: string; features: string[] }
+  { name: string; price: number; plenitudeIncluded?: boolean; blurb: string; why: string; features: string[] }
 > = {
   solo: {
     name: "Solo",
     price: 179,
     blurb: "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.",
+    why: "Vous préparez pour vous-même. Le coffre Solo vous laisse la main sur vos volontés et vos bénéficiaires, sans dépendre de personne, avec un notaire qui ancre la transmission dès le départ.",
     features: [
       "Chiffrement zéro accès",
       "Testament et documents légaux sécurisés",
@@ -40,6 +41,7 @@ const VAULTS: Record<
     name: "À deux",
     price: 299,
     blurb: "Deux coffres distincts, un notaire commun. Votre partenaire n'hérite pas automatiquement.",
+    why: "Vous préparez à deux. En France, votre partenaire n'hérite pas automatiquement, quelle que soit votre union. Deux coffres liés par un même notaire protègent celui qui reste.",
     features: [
       "Deux coffres distincts, un notaire commun",
       "Protection du conjoint survivant",
@@ -52,6 +54,7 @@ const VAULTS: Record<
     price: 349,
     plenitudeIncluded: true,
     blurb: "Votre notaire évalue la situation de votre proche et recommande le cadre juridique adapté.",
+    why: "Vous protégez un proche. Sa situation appelle un cadre juridique précis, que votre notaire évalue avec vous. C'est pourquoi le rendez-vous d'accompagnement est inclus.",
     features: [
       "Cadre adapté : habilitation, mandat de protection, tutelle ou curatelle",
       "Accès délégué selon votre autorité légale",
@@ -276,6 +279,22 @@ export default function CommencerPage() {
                   <p className="mt-2 text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.6)" }}>
                     {v.blurb}
                   </p>
+
+                  {/* Why this vault — ties the recommendation back to the situation they chose */}
+                  <div className="mt-4 rounded-md px-4 py-3" style={{ background: "rgba(196,160,80,0.06)" }}>
+                    <p
+                      className="mb-1 text-[0.58rem] font-semibold uppercase tracking-[0.18em]"
+                      style={{ color: "rgba(196,160,80,0.75)" }}
+                    >
+                      Pourquoi ce coffre
+                    </p>
+                    <p
+                      className="text-[0.84rem] italic leading-relaxed"
+                      style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "rgba(232,217,176,0.72)" }}
+                    >
+                      {v.why}
+                    </p>
+                  </div>
 
                   <ul className="mt-5 space-y-2">
                     {v.features.map((f) => (

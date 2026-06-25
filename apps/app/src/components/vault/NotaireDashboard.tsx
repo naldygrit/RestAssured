@@ -213,6 +213,11 @@ export function NotaireDashboard() {
     return () => { cancelled = true; };
   }, [refreshKey]);
 
+  // At-a-glance counts, derived from the assigned coffres (no extra request).
+  const vaults = data?.vaults ?? [];
+  const pendingFragments = vaults.filter((v) => v.shard_c_pending).length;
+  const incompleteCount = vaults.filter((v) => !v.document_summary.completeness_flag).length;
+
   return (
     <main className="flex min-h-screen flex-col bg-ra-parchment">
       {/* Header */}
@@ -286,6 +291,13 @@ export function NotaireDashboard() {
 
         {data && (
           <>
+            {/* At-a-glance dossier metrics — amber-accented when an item needs the notaire's attention */}
+            <div className="mb-8 grid grid-cols-3 gap-3">
+              <Metric label="Coffres actifs" value={vaults.length} />
+              <Metric label="Fragments en attente" value={pendingFragments} accent={pendingFragments > 0} />
+              <Metric label="Dossiers incomplets" value={incompleteCount} accent={incompleteCount > 0} />
+            </div>
+
             {/* Vault list */}
             <section className="mb-10">
               <div className="flex items-baseline justify-between mb-5">
@@ -347,6 +359,34 @@ export function NotaireDashboard() {
         )}
       </div>
     </main>
+  );
+}
+
+function Metric({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
+  return (
+    <div
+      className="rounded-sm px-4 py-3.5"
+      style={{
+        background: accent ? "rgba(196,160,80,0.13)" : "rgba(196,160,80,0.05)",
+        border: "0.5px solid rgba(196,160,80,0.2)",
+      }}
+    >
+      <p
+        className="text-2xl font-semibold tabular-nums text-ra-forest"
+        style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}
+      >
+        {value}
+      </p>
+      <p
+        className="mt-0.5 text-[10px] font-semibold uppercase tracking-widest"
+        style={{
+          color: accent ? "#7a6020" : "rgba(196,160,80,0.6)",
+          fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace",
+        }}
+      >
+        {label}
+      </p>
+    </div>
   );
 }
 
