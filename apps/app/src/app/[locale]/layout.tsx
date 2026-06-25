@@ -1,7 +1,7 @@
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { routing } from "@/i18n/routing";
+import { routing, type AppLocale } from "@/i18n/routing";
 import { AuthProvider } from "@/providers/AuthContext";
 
 export function generateStaticParams() {
@@ -16,7 +16,7 @@ export default async function LocaleLayout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  if (!routing.locales.includes(locale as "fr")) notFound();
+  if (!routing.locales.includes(locale as AppLocale)) notFound();
   setRequestLocale(locale);
   const messages = await getMessages();
   return (

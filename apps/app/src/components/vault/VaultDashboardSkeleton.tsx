@@ -8,6 +8,8 @@
 // shimmer block is decorative (aria-hidden via the parent's aria-busy).
 // The shimmer itself is disabled under prefers-reduced-motion (see globals.css).
 
+import { useTranslations } from "next-intl";
+
 const PANEL = "#f1ece1";
 
 function Bar({ className = "", style }: { className?: string; style?: React.CSSProperties }) {
@@ -15,10 +17,11 @@ function Bar({ className = "", style }: { className?: string; style?: React.CSSP
 }
 
 export function VaultDashboardSkeleton() {
+  const t = useTranslations("dashboard");
   return (
     <div className="flex min-h-screen w-full bg-ra-parchment" aria-busy="true">
       <span role="status" className="sr-only">
-        Chargement de votre coffre…
+        {t("loading")}
       </span>
 
       {/* Sidebar — desktop only */}

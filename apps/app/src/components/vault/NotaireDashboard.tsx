@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   ConnectAccountOnboarding,
   ConnectComponentsProvider,
 } from "@stripe/react-connect-js";
 import { loadConnectAndInitialize } from "@stripe/connect-js";
 import { getAccessToken } from "@/providers/AuthContext";
+import { LangToggle } from "@/components/LangToggle";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -63,13 +65,14 @@ function createStripeInstance() {
 // Complexity badge
 // ---------------------------------------------------------------------------
 
-const COMPLEXITY_STYLE: Record<string, { bg: string; label: string }> = {
-  simple: { bg: "rgba(34,97,34,0.12)", label: "Simple" },
-  "modérée": { bg: "rgba(196,160,80,0.18)", label: "Modérée" },
-  "élevée": { bg: "rgba(160,40,40,0.14)", label: "Élevée" },
+const COMPLEXITY_STYLE: Record<string, { bg: string; labelKey: string }> = {
+  simple: { bg: "rgba(34,97,34,0.12)", labelKey: "complexitySimple" },
+  "modérée": { bg: "rgba(196,160,80,0.18)", labelKey: "complexityModerate" },
+  "élevée": { bg: "rgba(160,40,40,0.14)", labelKey: "complexityHigh" },
 };
 
 function ComplexityBadge({ level }: { level: string }) {
+  const t = useTranslations("notaire");
   const style = COMPLEXITY_STYLE[level] ?? COMPLEXITY_STYLE["simple"];
   return (
     <span
@@ -80,7 +83,7 @@ function ComplexityBadge({ level }: { level: string }) {
         fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace",
       }}
     >
-      {style.label}
+      {t(style.labelKey)}
     </span>
   );
 }
@@ -98,6 +101,7 @@ const VAULT_TYPE_LABEL: Record<string, string> = {
 };
 
 function VaultRow({ vault }: { vault: DossierVault }) {
+  const t = useTranslations("notaire");
   const dateStr = new Date(vault.created_at).toLocaleDateString("fr-FR", {
     day: "2-digit",
     month: "long",
@@ -130,7 +134,7 @@ function VaultRow({ vault }: { vault: DossierVault }) {
           className="text-[10px] text-ra-forest/40 tracking-wide"
           style={{ fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace" }}
         >
-          Créé le {dateStr}
+          {t("createdOn", { date: dateStr })}
         </span>
       </div>
 
@@ -153,7 +157,7 @@ function VaultRow({ vault }: { vault: DossierVault }) {
               background: vault.document_summary.completeness_flag ? "#1a5c1a" : "#8b1a1a",
             }}
           />
-          {vault.document_summary.completeness_flag ? "Dossier complet" : "Dossier incomplet"}
+          {vault.document_summary.completeness_flag ? t("dossierComplete") : t("dossierIncomplete")}
         </span>
 
         {/* Shard C pending badge */}
@@ -167,7 +171,7 @@ function VaultRow({ vault }: { vault: DossierVault }) {
             }}
           >
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#c4a050" }} />
-            En attente de remise
+            {t("awaitingHandover")}
           </span>
         )}
 
@@ -176,8 +180,7 @@ function VaultRow({ vault }: { vault: DossierVault }) {
           className="text-[10px] text-ra-forest/40"
           style={{ fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace" }}
         >
-          {vault.document_summary.total_documents} doc
-          {vault.document_summary.total_documents !== 1 ? "s" : ""}
+          {t("docCount", { count: vault.document_summary.total_documents })}
         </span>
       </div>
     </div>
@@ -189,8 +192,9 @@ function VaultRow({ vault }: { vault: DossierVault }) {
 // ---------------------------------------------------------------------------
 
 export function NotaireDashboard() {
+  const t = useTranslations("notaire");
   const [data, setData] = useState<DashboardData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [stripeInstance] = useState(() => createStripeInstance());
 
@@ -208,7 +212,7 @@ export function NotaireDashboard() {
         if (!cancelled) setData(json);
       })
       .catch(() => {
-        if (!cancelled) setError("Impossible de charger les données du tableau de bord.");
+        if (!cancelled) setError(true);
       });
     return () => { cancelled = true; };
   }, [refreshKey]);
@@ -234,9 +238,10 @@ export function NotaireDashboard() {
             className="ml-3 text-[10px] font-normal tracking-widest opacity-50"
             style={{ fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace" }}
           >
-            Espace notaire
+            {t("notaireSpace")}
           </span>
         </span>
+        <LangToggle tone="dark" />
       </header>
 
       <div className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
@@ -248,13 +253,13 @@ export function NotaireDashboard() {
               className="mb-1 text-xs font-semibold uppercase tracking-widest text-ra-amber/60"
               style={{ fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace" }}
             >
-              Finaliser votre compte partenaire
+              {t("finalizePartnerAccount")}
             </p>
             <h2
               className="mb-5 text-xl font-semibold text-ra-forest"
               style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}
             >
-              Onboarding Stripe Connect
+              {t("stripeConnectOnboarding")}
             </h2>
             <div
               className="rounded-sm overflow-hidden"
@@ -275,7 +280,7 @@ export function NotaireDashboard() {
             className="text-sm text-red-700/70 mb-6"
             style={{ fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace" }}
           >
-            {error}
+            {t("loadError")}
           </p>
         )}
 
@@ -285,7 +290,7 @@ export function NotaireDashboard() {
             className="text-xs tracking-widest text-ra-amber/40"
             style={{ fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace" }}
           >
-            Chargement…
+            {t("loading")}
           </p>
         )}
 
@@ -293,9 +298,9 @@ export function NotaireDashboard() {
           <>
             {/* At-a-glance dossier metrics — amber-accented when an item needs the notaire's attention */}
             <div className="mb-8 grid grid-cols-3 gap-3">
-              <Metric label="Coffres actifs" value={vaults.length} />
-              <Metric label="Fragments en attente" value={pendingFragments} accent={pendingFragments > 0} />
-              <Metric label="Dossiers incomplets" value={incompleteCount} accent={incompleteCount > 0} />
+              <Metric label={t("metricActiveVaults")} value={vaults.length} />
+              <Metric label={t("metricPendingFragments")} value={pendingFragments} accent={pendingFragments > 0} />
+              <Metric label={t("metricIncompleteDossiers")} value={incompleteCount} accent={incompleteCount > 0} />
             </div>
 
             {/* Vault list */}
@@ -306,26 +311,26 @@ export function NotaireDashboard() {
                     className="mb-0.5 text-xs font-semibold uppercase tracking-widest text-ra-amber/60"
                     style={{ fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace" }}
                   >
-                    Coffres assignés
+                    {t("assignedVaults")}
                   </p>
                   <h2
                     className="text-xl font-semibold text-ra-forest"
                     style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}
                   >
-                    Dossiers en cours
+                    {t("dossiersInProgress")}
                   </h2>
                 </div>
                 <span
                   className="text-xs text-ra-forest/40 tabular-nums"
                   style={{ fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace" }}
                 >
-                  {data.vaults.length} coffre{data.vaults.length !== 1 ? "s" : ""}
+                  {t("vaultCount", { count: data.vaults.length })}
                 </span>
               </div>
 
               {data.vaults.length === 0 ? (
                 <p className="text-sm text-ra-forest/50 italic">
-                  Aucun coffre assigné pour le moment.
+                  {t("noVaultsAssigned")}
                 </p>
               ) : (
                 <>
@@ -351,19 +356,19 @@ export function NotaireDashboard() {
             {/* Stubs — Sessions 13+ */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <StubCard
-                label="Déclaration de décès"
-                detail="Transmission — Session 13"
+                label={t("stubDeathDeclarationLabel")}
+                detail={t("stubDeathDeclarationDetail")}
               />
               <StubCard
-                label="Rendez-vous Plénitude"
-                detail="Planification — Session ultérieure"
+                label={t("stubPlenitudeLabel")}
+                detail={t("stubPlenitudeDetail")}
               />
               <StubCard
-                label="Honoraires"
+                label={t("stubFeesLabel")}
                 detail={
                   data.is_active_partner
-                    ? "Compte Stripe Connect actif"
-                    : "En attente d'activation Stripe"
+                    ? t("stubFeesActive")
+                    : t("stubFeesPending")
                 }
               />
             </div>
@@ -386,9 +391,10 @@ function formatDate(iso: string) {
 }
 
 function DossierTableHeader() {
+  const t = useTranslations("notaire");
   return (
     <div className={`grid ${DOSSIER_COLS} gap-3 px-4 pb-2`}>
-      {["Titulaire", "Coffre", "Complexité", "Documents", "Fragment C"].map((h) => (
+      {(t.raw("columns") as string[]).map((h) => (
         <span
           key={h}
           className="text-[10px] font-semibold uppercase tracking-widest text-ra-amber/50"
@@ -402,6 +408,7 @@ function DossierTableHeader() {
 }
 
 function DossierTableRow({ vault }: { vault: DossierVault }) {
+  const t = useTranslations("notaire");
   const complete = vault.document_summary.completeness_flag;
   const docCount = vault.document_summary.total_documents;
   return (
@@ -418,7 +425,7 @@ function DossierTableRow({ vault }: { vault: DossierVault }) {
           {vault.owner_name}
         </p>
         <p className="text-[10px] text-ra-forest/40" style={{ fontFamily: MONO }}>
-          Créé le {formatDate(vault.created_at)}
+          {t("createdOn", { date: formatDate(vault.created_at) })}
         </p>
       </div>
 
@@ -439,10 +446,10 @@ function DossierTableRow({ vault }: { vault: DossierVault }) {
           style={{ background: complete ? "#1a5c1a" : "#8b1a1a" }}
         />
         <span className="text-ra-forest/70">
-          {docCount} doc{docCount !== 1 ? "s" : ""}
+          {t("docCount", { count: docCount })}
         </span>
         <span className="text-[10px]" style={{ color: complete ? "#1a5c1a" : "#8b1a1a", fontFamily: MONO }}>
-          {complete ? "complet" : "incomplet"}
+          {complete ? t("complete") : t("incomplete")}
         </span>
       </div>
 
@@ -459,7 +466,7 @@ function DossierTableRow({ vault }: { vault: DossierVault }) {
           className="h-1.5 w-1.5 rounded-full"
           style={{ background: vault.shard_c_pending ? "#c4a050" : "#1a5c1a" }}
         />
-        {vault.shard_c_pending ? "En attente" : "Remis"}
+        {vault.shard_c_pending ? t("pending") : t("handedOver")}
       </span>
     </div>
   );

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { setRequestLocale } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 
 export default async function HomePage({
   params,
@@ -8,6 +8,8 @@ export default async function HomePage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const t = await getTranslations("landing");
+  const tc = await getTranslations("common");
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 bg-ra-parchment">
@@ -17,14 +19,12 @@ export default async function HomePage({
       >
         RestAssured
       </h1>
-      <p className="text-lg text-slate-600">
-        Espace coffre-fort — interface construite à partir de la Session 5.
-      </p>
+      <p className="text-lg text-slate-600">{t("tagline")}</p>
       <Link
         href="/connexion"
         className="mt-4 rounded bg-ra-forest px-6 py-3 text-sm font-medium text-ra-ivory transition-opacity hover:opacity-80"
       >
-        Se connecter
+        {tc("signIn")}
       </Link>
     </main>
   );

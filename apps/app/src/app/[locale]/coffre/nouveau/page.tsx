@@ -5,11 +5,13 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useForm, FormProvider, useFormContext, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "motion/react";
+import { useTranslations } from "next-intl";
 import { z } from "zod";
 import { apiFetch } from "@/lib/api";
 import { CONDITION_DEFAULTS } from "@restassured/types";
 import { randomBytes } from "@restassured/crypto";
 import { runKeyCeremony } from "@/lib/ceremony";
+import { LangToggle } from "@/components/LangToggle";
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -17,10 +19,10 @@ const CONSUMER_VAULT_TYPES = ["solo", "a_deux", "proche"] as const;
 type ConsumerVaultType = (typeof CONSUMER_VAULT_TYPES)[number];
 
 const CONDITION_TYPES = [
-  { value: "immediate", label: "Accès immédiat au décès" },
-  { value: "after_second_death", label: "Après le second décès (À deux)" },
-  { value: "after_delay_days", label: "Après délai (jours)" },
-  { value: "on_incapacity", label: "Sur incapacité confirmée" },
+  { value: "immediate", labelKey: "immediate" },
+  { value: "after_second_death", labelKey: "afterSecondDeath" },
+  { value: "after_delay_days", labelKey: "afterDelayDays" },
+  { value: "on_incapacity", labelKey: "onIncapacity" },
 ] as const;
 
 const beneficiarySchema = z.object({
@@ -48,8 +50,6 @@ const STEP_FIELDS: Record<number, (keyof WizardValues)[]> = {
   5: ["beneficiaries"],
 };
 
-const STEP_LABELS = ["Type de coffre", "Informations", "Notaire", "Actes", "Bénéficiaires", "Sécurité"];
-
 // Vault is paid once at creation; Plénitude is settled with the notaire, Concierge
 // at creation or alongside Plénitude. These selections are captured as intent here —
 // nothing is charged inside the wizard (see Stripe checkout endpoints).
@@ -64,31 +64,23 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const TYPE_OPTIONS = [
   {
     value: "solo" as const,
-    tier: "Pour vous seul(e)",
-    name: "Solo",
     price: "179 €",
-    desc: "Vous désignez librement qui reçoit quoi. Votre notaire détient une clé.",
     urgent: false,
   },
   {
     value: "a_deux" as const,
-    tier: "Pour vous deux",
-    name: "À deux",
     price: "299 €",
-    desc: "En union libre, votre partenaire n'hérite pas automatiquement. Ce coffre change ça.",
     urgent: true,
   },
   {
     value: "proche" as const,
-    tier: "Pour votre proche",
-    name: "Proche protégé",
     price: "349 €",
-    desc: "Votre notaire évalue la situation de votre proche et recommande le cadre adapté — arrangement familial ou habilitation.",
     urgent: false,
   },
 ];
 
 function Step1() {
+  const t = useTranslations("wizard");
   const {
     watch,
     setValue,
@@ -102,10 +94,10 @@ function Step1() {
         className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
         style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
       >
-        Quel type de coffre souhaitez-vous créer ?
+        {t("step1.title")}
       </h2>
       <p className="mb-6 text-sm text-slate-500">
-        Vous ne pouvez choisir qu&apos;un seul type.
+        {t("step1.subtitle")}
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
         {TYPE_OPTIONS.map((opt) => {
@@ -133,7 +125,7 @@ function Step1() {
                     border: "0.5px solid rgba(239,68,68,0.3)",
                   }}
                 >
-                  Urgent
+                  {t("step1.urgentBadge")}
                 </span>
               )}
               <p
@@ -144,7 +136,7 @@ function Step1() {
                     : "rgba(100,116,139,0.7)",
                 }}
               >
-                {opt.tier}
+                {t(`vaultTypes.${opt.value}.tier`)}
               </p>
               <p
                 className="mb-1 text-base font-medium"
@@ -153,7 +145,7 @@ function Step1() {
                   color: isSelected ? "#e8d9b0" : "#0f1a0a",
                 }}
               >
-                {opt.name}
+                {t(`vaultTypes.${opt.value}.name`)}
               </p>
               <p
                 className="mb-3 text-xs leading-relaxed"
@@ -161,7 +153,7 @@ function Step1() {
                   color: isSelected ? "rgba(232,217,176,0.6)" : "#64748b",
                 }}
               >
-                {opt.desc}
+                {t(`vaultTypes.${opt.value}.desc`)}
               </p>
               <p
                 className="text-sm font-semibold"
@@ -174,7 +166,7 @@ function Step1() {
                     color: isSelected ? "rgba(196,160,80,0.5)" : "#94a3b8",
                   }}
                 >
-                  achat unique
+                  {t("step1.oneTime")}
                 </span>
               </p>
             </button>
@@ -191,14 +183,15 @@ function Step1() {
 // ─── Step 2: Context ──────────────────────────────────────────────────────────
 
 const MANDATE_TYPES = [
-  { value: "habilitation_familiale", label: "Habilitation familiale" },
-  { value: "tutelle", label: "Tutelle" },
-  { value: "curatelle", label: "Curatelle" },
-  { value: "mpf", label: "Mandat de protection future" },
-  { value: "sauvegarde", label: "Sauvegarde de justice" },
+  { value: "habilitation_familiale", labelKey: "habilitationFamiliale" },
+  { value: "tutelle", labelKey: "tutelle" },
+  { value: "curatelle", labelKey: "curatelle" },
+  { value: "mpf", labelKey: "mpf" },
+  { value: "sauvegarde", labelKey: "sauvegarde" },
 ];
 
 function Step2() {
+  const t = useTranslations("wizard");
   const {
     register,
     watch,
@@ -213,20 +206,19 @@ function Step2() {
           className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
           style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
         >
-          Qui est votre co-titulaire ?
+          {t("step2.deux.title")}
         </h2>
         <p className="mb-6 text-sm text-slate-500">
-          Votre partenaire recevra une invitation à rejoindre le coffre. Les deux
-          signatures sont requises pour toute modification.
+          {t("step2.deux.subtitle")}
         </p>
         <label className="block">
           <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
-            Adresse email du co-titulaire
+            {t("step2.deux.coOwnerEmailLabel")}
           </span>
           <input
             type="email"
             {...register("co_owner_email")}
-            placeholder="partenaire@exemple.fr"
+            placeholder={t("step2.deux.coOwnerEmailPlaceholder")}
             className="w-full rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
             style={{
               border: "0.5px solid rgba(196,160,80,0.3)",
@@ -250,15 +242,14 @@ function Step2() {
           className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
           style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
         >
-          Votre régime de protection
+          {t("step2.proche.title")}
         </h2>
         <p className="mb-6 text-sm text-slate-500">
-          Le type de mandat détermine les droits d&apos;accès délégués dans votre
-          coffre.
+          {t("step2.proche.subtitle")}
         </p>
         <label className="block">
           <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
-            Régime de protection
+            {t("step2.proche.mandateLabel")}
           </span>
           <select
             {...register("mandate_type")}
@@ -270,11 +261,11 @@ function Step2() {
             }}
           >
             <option value="" disabled>
-              Choisissez votre régime
+              {t("step2.proche.mandatePlaceholder")}
             </option>
             {MANDATE_TYPES.map((m) => (
               <option key={m.value} value={m.value}>
-                {m.label}
+                {t(`mandateTypes.${m.labelKey}`)}
               </option>
             ))}
           </select>
@@ -289,11 +280,10 @@ function Step2() {
         className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
         style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
       >
-        Votre coffre Solo
+        {t("step2.solo.title")}
       </h2>
       <p className="mb-4 text-sm leading-relaxed text-slate-500">
-        Votre coffre sera enregistré à votre nom. Vous désignez librement vos
-        bénéficiaires à l&apos;étape suivante.
+        {t("step2.solo.subtitle")}
       </p>
       <div
         className="rounded-sm p-4 text-sm"
@@ -303,8 +293,7 @@ function Step2() {
           color: "#0f1a0a",
         }}
       >
-        Aucune information supplémentaire n&apos;est requise pour cette étape.
-        Cliquez sur Continuer.
+        {t("step2.solo.note")}
       </div>
     </div>
   );
@@ -329,6 +318,7 @@ function AddOnToggle({
   desc: string;
   rec?: string;
 }) {
+  const t = useTranslations("wizard");
   return (
     <div
       className="rounded-sm p-4 transition-colors"
@@ -367,7 +357,7 @@ function AddOnToggle({
             className="flex-shrink-0 rounded px-2 py-1 text-xs font-semibold"
             style={{ background: "rgba(196,160,80,0.25)", color: active ? "#e8d9b0" : "#0f1a0a" }}
           >
-            Inclus
+            {t("common.included")}
           </span>
         ) : (
           <button
@@ -403,6 +393,7 @@ function Step3({
   concierge: boolean;
   onConciergeChange: (v: boolean) => void;
 }) {
+  const t = useTranslations("wizard");
   const { register, watch } = useFormContext<WizardValues>();
   const vaultType = watch("vault_type");
   const isProche = vaultType === "proche";
@@ -417,12 +408,10 @@ function Step3({
         className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
         style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
       >
-        Votre notaire partenaire
+        {t("step3.title")}
       </h2>
       <p className="mb-6 text-sm leading-relaxed text-slate-500">
-        Votre notaire reçoit une clé cryptographique (Shard C) de votre coffre.
-        Sans lui, personne ne peut ouvrir votre coffre après votre décès. Il
-        orchestre aussi la transmission à vos bénéficiaires.
+        {t("step3.intro")}
       </p>
       <div
         className="mb-6 rounded-sm p-4 text-sm leading-relaxed"
@@ -432,17 +421,15 @@ function Step3({
           color: "#64480a",
         }}
       >
-        Nous vous assignons un notaire partenaire dans votre département sous 24
-        heures après la création du coffre. Vous pouvez indiquer votre département
-        ci-dessous pour accélérer la correspondance.
+        {t("step3.assignNote")}
       </div>
       {/* Renforcez votre accompagnement — contextual add-ons, captured as intent */}
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <p className="text-sm font-semibold text-ra-forest">
-          Renforcez votre accompagnement
+          {t("step3.addOnsHeading")}
         </p>
         <span className="text-xs text-slate-400">
-          Optionnel · rien n&apos;est prélevé maintenant
+          {t("step3.addOnsNote")}
         </span>
       </div>
       <div className="mb-4 space-y-3">
@@ -450,21 +437,21 @@ function Step3({
           active={effectivePlenitude}
           onToggle={() => onPlenitudeChange(!plenitude)}
           locked={isProche}
-          title="Plénitude"
+          title={t("step3.plenitude.title")}
           price={`+${PLENITUDE_PRICE} €`}
-          desc="Votre notaire vous reçoit en étude, conduit un bilan patrimonial, génère votre clé en personne et valide votre transmission. La totalité est reversée à votre notaire."
+          desc={t("step3.plenitude.desc")}
           rec={
             isProche
-              ? "Accompagnement notarial requis pour ce coffre"
-              : "La validation en personne, en étude, et votre preuve certifiée"
+              ? t("step3.plenitude.recProche")
+              : t("step3.plenitude.rec")
           }
         />
         <AddOnToggle
           active={concierge}
           onToggle={() => onConciergeChange(!concierge)}
-          title="Concierge"
+          title={t("step3.concierge.title")}
           price={`+${CONCIERGE_PRICE} €`}
-          desc="Vos lettres de clôture rédigées à l'avance et envoyées par La Poste au moment venu, sans rien demander à vos proches."
+          desc={t("step3.concierge.desc")}
         />
       </div>
 
@@ -478,7 +465,7 @@ function Step3({
             className="text-xs font-semibold uppercase tracking-widest"
             style={{ color: "rgba(232,217,176,0.5)" }}
           >
-            Total estimé
+            {t("step3.totalLabel")}
           </p>
           <p
             className="text-2xl font-bold"
@@ -488,15 +475,15 @@ function Step3({
           </p>
         </div>
         <div className="text-right text-xs leading-relaxed" style={{ color: "rgba(232,217,176,0.6)" }}>
-          <p>Coffre {base} € · réglé à la création</p>
-          {effectivePlenitude && <p>+ Plénitude {PLENITUDE_PRICE} € · avec votre notaire</p>}
-          {concierge && <p>+ Concierge {CONCIERGE_PRICE} €</p>}
+          <p>{t("step3.totalVault", { price: base })}</p>
+          {effectivePlenitude && <p>{t("step3.totalPlenitude", { price: PLENITUDE_PRICE })}</p>}
+          {concierge && <p>{t("step3.totalConcierge", { price: CONCIERGE_PRICE })}</p>}
         </div>
       </div>
 
       <label className="block">
         <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
-          Département (optionnel)
+          {t("step3.departmentLabel")}
         </span>
         <input
           type="text"
@@ -517,13 +504,14 @@ function Step3({
 // ─── Step 4: Bénéficiaires ────────────────────────────────────────────────────
 
 const BENEFICIARY_TYPES = [
-  { value: "heir", label: "Héritier réservataire" },
-  { value: "universal_legatee", label: "Légataire universel" },
-  { value: "specific_legatee", label: "Légataire particulier" },
-  { value: "residual_legatee", label: "Légataire résiduel" },
+  { value: "heir", labelKey: "heir" },
+  { value: "universal_legatee", labelKey: "universalLegatee" },
+  { value: "specific_legatee", labelKey: "specificLegatee" },
+  { value: "residual_legatee", labelKey: "residualLegatee" },
 ];
 
 function Step4() {
+  const t = useTranslations("wizard");
   const {
     control,
     register,
@@ -547,11 +535,10 @@ function Step4() {
         className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
         style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
       >
-        Désignez vos bénéficiaires
+        {t("step4.title")}
       </h2>
       <p className="mb-6 text-sm text-slate-500">
-        Ajoutez au moins un bénéficiaire. Vous pourrez en ajouter d&apos;autres
-        depuis votre tableau de bord.
+        {t("step4.subtitle")}
       </p>
 
       <div className="space-y-3">
@@ -570,7 +557,7 @@ function Step4() {
             >
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-widest text-slate-400">
-                  Bénéficiaire {i + 1}
+                  {t("step4.beneficiaryN", { n: i + 1 })}
                 </span>
                 {fields.length > 1 && (
                   <button
@@ -578,19 +565,19 @@ function Step4() {
                     onClick={() => remove(i)}
                     className="text-xs text-slate-400 transition-colors hover:text-red-500"
                   >
-                    Supprimer
+                    {t("step4.remove")}
                   </button>
                 )}
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="block">
                   <span className="mb-1 block text-xs text-slate-400">
-                    Nom complet *
+                    {t("step4.fullNameLabel")}
                   </span>
                   <input
                     type="text"
                     {...register(`beneficiaries.${i}.name`)}
-                    placeholder="Marie Dupont"
+                    placeholder={t("step4.fullNamePlaceholder")}
                     className="w-full rounded-sm border px-3 py-2 text-sm outline-none focus:border-ra-amber"
                     style={{
                       border: "0.5px solid rgba(196,160,80,0.3)",
@@ -605,12 +592,12 @@ function Step4() {
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-xs text-slate-400">
-                    Email (optionnel)
+                    {t("step4.emailLabel")}
                   </span>
                   <input
                     type="email"
                     {...register(`beneficiaries.${i}.email`)}
-                    placeholder="marie@exemple.fr"
+                    placeholder={t("step4.emailPlaceholder")}
                     className="w-full rounded-sm border px-3 py-2 text-sm outline-none focus:border-ra-amber"
                     style={{
                       border: "0.5px solid rgba(196,160,80,0.3)",
@@ -622,7 +609,7 @@ function Step4() {
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 <label className="block">
                   <span className="mb-1 block text-xs text-slate-400">
-                    Qualité *
+                    {t("step4.qualityLabel")}
                   </span>
                   <select
                     {...register(`beneficiaries.${i}.beneficiary_type`)}
@@ -635,14 +622,14 @@ function Step4() {
                   >
                     {BENEFICIARY_TYPES.map((b) => (
                       <option key={b.value} value={b.value}>
-                        {b.label}
+                        {t(`beneficiaryTypes.${b.labelKey}`)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-xs text-slate-400">
-                    Condition d&apos;accès
+                    {t("step4.conditionLabel")}
                   </span>
                   <select
                     {...register(`beneficiaries.${i}.condition_type`)}
@@ -654,7 +641,7 @@ function Step4() {
                   >
                     {CONDITION_TYPES.map((c) => (
                       <option key={c.value} value={c.value}>
-                        {c.label}
+                        {t(`conditionTypes.${c.labelKey}`)}
                       </option>
                     ))}
                   </select>
@@ -677,7 +664,7 @@ function Step4() {
         }
         className="mt-3 flex items-center gap-1.5 text-sm font-medium text-ra-amber transition-opacity hover:opacity-80"
       >
-        <span>+</span> Ajouter un bénéficiaire
+        <span>+</span> {t("step4.addBeneficiary")}
       </button>
 
       {arrayError && (
@@ -695,67 +682,53 @@ function Step4() {
 
 type LegalAct = {
   id: string;
-  name: string;
   kind: "template" | "notaire";
-  tarif: string;
-  tarifNote?: string;
-  desc: string;
+  // Numeric tariff string (kept verbatim) OR null when the tariff is a
+  // translatable phrase resolved via t(`acts.${id}.tarif`).
+  tarif: string | null;
+  hasTarifNote?: boolean;
 };
 
 const LEGAL_ACTS: LegalAct[] = [
   {
     id: "testament_olographe",
-    name: "Testament olographe",
     kind: "template",
-    tarif: "Gratuit · inclus",
-    desc: "Nous générons votre modèle personnalisé selon votre situation familiale. Vous le recopiez à la main et le déposez dans votre coffre.",
+    tarif: null,
   },
   {
     id: "clause_av",
-    name: "Clause bénéficiaire assurance-vie",
     kind: "template",
-    tarif: "Gratuit · inclus",
-    desc: "Nous générons votre clause personnalisée. Vous l'envoyez à votre assureur par recommandé et déposez la confirmation.",
+    tarif: null,
   },
   {
     id: "testament_authentique",
-    name: "Testament authentique",
     kind: "notaire",
     tarif: "135 €",
-    tarifNote: "tarif réglementé",
-    desc: "Rédigé par votre notaire, valeur probante maximale, enregistré au FCDDV.",
+    hasTarifNote: true,
   },
   {
     id: "donation_epoux",
-    name: "Donation entre époux",
     kind: "notaire",
     tarif: "200 – 400 €",
-    tarifNote: "tarif libre selon l'étude",
-    desc: "Protège votre conjoint au-delà de la réserve légale. Acte notarié obligatoire.",
+    hasTarifNote: true,
   },
   {
     id: "donation_partage",
-    name: "Donation-partage",
     kind: "notaire",
-    tarif: "Sur devis",
-    tarifNote: "proportionnel aux biens transmis",
-    desc: "Transmission de votre vivant avec gel de la valeur fiscale. Acte notarié.",
+    tarif: null,
+    hasTarifNote: true,
   },
   {
     id: "mpf_notarie",
-    name: "Mandat de protection future (notarié)",
     kind: "notaire",
     tarif: "150 – 300 €",
-    tarifNote: "tarif libre",
-    desc: "Désigne qui gère vos affaires si vous devenez incapable. Pouvoirs étendus.",
+    hasTarifNote: true,
   },
   {
     id: "sci",
-    name: "SCI familiale",
     kind: "notaire",
-    tarif: "Sur devis",
-    tarifNote: "selon votre patrimoine",
-    desc: "Structure juridique pour une transmission immobilière optimisée. Acte notarié et frais d'immatriculation.",
+    tarif: null,
+    hasTarifNote: true,
   },
 ];
 
@@ -768,8 +741,11 @@ function ActCard({
   selected: boolean;
   onToggle?: () => void;
 }) {
+  const t = useTranslations("wizard");
   const isTemplate = act.kind === "template";
   const active = isTemplate || selected;
+  const actName = t(`acts.${act.id}.name`);
+  const tarifText = act.tarif ?? t(`acts.${act.id}.tarif`);
   return (
     <div
       className="rounded-sm p-4"
@@ -782,14 +758,14 @@ function ActCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <p className="text-sm font-semibold" style={{ color: active ? "#e8d9b0" : "#0f1a0a" }}>
-              {act.name}
+              {actName}
             </p>
             <span className="text-xs font-bold" style={{ color: active ? "#c4a050" : "#0f1a0a" }}>
-              {act.tarif}
+              {tarifText}
             </span>
-            {act.tarifNote && (
+            {act.hasTarifNote && (
               <span className="text-xs" style={{ color: active ? "rgba(232,217,176,0.5)" : "#94a3b8" }}>
-                {act.tarifNote}
+                {t(`acts.${act.id}.tarifNote`)}
               </span>
             )}
           </div>
@@ -797,7 +773,7 @@ function ActCard({
             className="mt-1 text-xs leading-relaxed"
             style={{ color: active ? "rgba(232,217,176,0.62)" : "#64748b" }}
           >
-            {act.desc}
+            {t(`acts.${act.id}.desc`)}
           </p>
         </div>
         {isTemplate ? (
@@ -805,14 +781,14 @@ function ActCard({
             className="flex-shrink-0 rounded px-2 py-1 text-xs font-semibold"
             style={{ background: "rgba(196,160,80,0.25)", color: "#e8d9b0" }}
           >
-            Inclus
+            {t("common.included")}
           </span>
         ) : (
           <button
             type="button"
             role="switch"
             aria-checked={selected}
-            aria-label={act.name}
+            aria-label={actName}
             onClick={onToggle}
             className="relative mt-0.5 h-6 w-11 flex-shrink-0 rounded-full transition-[background-color] duration-200 active:scale-95"
             style={{ background: selected ? "#c4a050" : "rgba(196,160,80,0.3)" }}
@@ -835,6 +811,7 @@ function ActsStep({
   selectedActs: Set<string>;
   onToggleAct: (id: string) => void;
 }) {
+  const t = useTranslations("wizard");
   const templates = LEGAL_ACTS.filter((a) => a.kind === "template");
   const notaireActs = LEGAL_ACTS.filter((a) => a.kind === "notaire");
   return (
@@ -843,16 +820,14 @@ function ActsStep({
         className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
         style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
       >
-        Vos actes juridiques
+        {t("acts.title")}
       </h2>
       <p className="mb-6 text-sm leading-relaxed text-slate-500">
-        Deux modèles sont générés gratuitement selon votre situation. Les actes qui
-        nécessitent un notaire sont rédigés en étude, au tarif indiqué, avec l&apos;option
-        Plénitude.
+        {t("acts.intro")}
       </p>
 
       <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
-        Inclus dans votre coffre
+        {t("acts.includedHeading")}
       </p>
       <div className="mb-6 space-y-3">
         {templates.map((act) => (
@@ -861,7 +836,7 @@ function ActsStep({
       </div>
 
       <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
-        Avec l&apos;option Plénitude — rédigés par votre notaire
+        {t("acts.plenitudeHeading")}
       </p>
       <div className="space-y-3">
         {notaireActs.map((act) => (
@@ -875,8 +850,7 @@ function ActsStep({
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-slate-500">
-        Ces actes sont facturés séparément par votre notaire, au tarif indiqué.
-        RestAssured ne perçoit rien sur les actes.
+        {t("acts.footnote")}
       </p>
     </div>
   );
@@ -899,19 +873,21 @@ function _passwordLevel(pw: string): 0 | 1 | 2 | 3 {
   return 0;
 }
 
-const _STRENGTH_META: Array<{ label: string; color: string }> = [
-  { label: "Faible", color: "#ef4444" },
-  { label: "Moyen", color: "#f59e0b" },
-  { label: "Bon", color: "#22c55e" },
-  { label: "Fort", color: "#16a34a" },
+const _STRENGTH_META: Array<{ labelKey: string; color: string }> = [
+  { labelKey: "weak", color: "#ef4444" },
+  { labelKey: "fair", color: "#f59e0b" },
+  { labelKey: "good", color: "#22c55e" },
+  { labelKey: "strong", color: "#16a34a" },
 ];
 
 function PasswordStrengthBar({ password }: { password: string }) {
+  const t = useTranslations("wizard");
   if (!password) return null;
   const level = _passwordLevel(password);
-  const { label, color } = _STRENGTH_META[level];
+  const { labelKey, color } = _STRENGTH_META[level];
+  const label = t(`passwordStrength.${labelKey}`);
   return (
-    <div className="mt-2" aria-label={`Force du mot de passe : ${label}`}>
+    <div className="mt-2" aria-label={t("step5.strengthAria", { label })}>
       <div className="flex gap-1">
         {([0, 1, 2, 3] as const).map((i) => (
           <div
@@ -945,6 +921,7 @@ function Step5({
   onConfirmChange: (v: string) => void;
   passwordError: string | null;
 }) {
+  const t = useTranslations("wizard");
   const inputStyle = {
     border: "0.5px solid rgba(196,160,80,0.3)",
     background: "#fff",
@@ -956,12 +933,12 @@ function Step5({
         className="mb-2 text-xl font-medium text-ra-forest sm:text-2xl"
         style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
       >
-        Sécurisez votre coffre
+        {t("step5.title")}
       </h2>
       <p className="mb-2 text-sm leading-relaxed text-slate-500">
-        Choisissez un mot de passe fort pour chiffrer votre clé maîtresse.
-        Ce mot de passe n&apos;est <strong>jamais</strong> transmis à nos serveurs —
-        seul vous pouvez ouvrir votre coffre. Notez-le dans un endroit sûr.
+        {t.rich("step5.intro", {
+          strong: (chunks) => <strong>{chunks}</strong>,
+        })}
       </p>
       <div
         className="mb-5 rounded-sm p-3 text-xs leading-relaxed"
@@ -971,21 +948,20 @@ function Step5({
           color: "#64480a",
         }}
       >
-        ⚠ Si vous perdez ce mot de passe, vous aurez besoin de votre notaire
-        et de votre héritier désigné pour reconstituer votre clé (protocole 2/3).
+        {t("step5.recoveryWarning")}
       </div>
 
       {(ceremonyState === "idle" || ceremonyState === "error") && (
         <div className="space-y-4">
           <label className="block">
             <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
-              Mot de passe du coffre
+              {t("step5.passwordLabel")}
             </span>
             <input
               type="password"
               value={password}
               onChange={(e) => onPasswordChange(e.target.value)}
-              placeholder="Minimum 12 caractères"
+              placeholder={t("step5.passwordPlaceholder")}
               autoComplete="new-password"
               className="w-full rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
               style={inputStyle}
@@ -994,13 +970,13 @@ function Step5({
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
-              Confirmer le mot de passe
+              {t("step5.confirmLabel")}
             </span>
             <input
               type="password"
               value={confirm}
               onChange={(e) => onConfirmChange(e.target.value)}
-              placeholder="Répétez le mot de passe"
+              placeholder={t("step5.confirmPlaceholder")}
               autoComplete="new-password"
               className="w-full rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
               style={inputStyle}
@@ -1022,7 +998,7 @@ function Step5({
           }}
         >
           <span className="animate-spin inline-block">⚙</span>
-          Génération des clés cryptographiques…
+          {t("step5.generating")}
         </div>
       )}
       {ceremonyState === "done" && (
@@ -1034,7 +1010,7 @@ function Step5({
             color: "#0f1a0a",
           }}
         >
-          ✓ Cérémonie terminée — redirection…
+          {t("step5.done")}
         </div>
       )}
     </div>
@@ -1044,6 +1020,7 @@ function Step5({
 // ─── Wizard shell ─────────────────────────────────────────────────────────────
 
 function VaultWizard() {
+  const t = useTranslations("wizard");
   const searchParams = useSearchParams();
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -1095,11 +1072,11 @@ function VaultWizard() {
     if (step === 6) {
       setPasswordError(null);
       if (ceremonyPassword.length < 12) {
-        setPasswordError("Le mot de passe doit contenir au moins 12 caractères.");
+        setPasswordError(t("errors.passwordTooShort"));
         return;
       }
       if (ceremonyPassword !== ceremonyConfirm) {
-        setPasswordError("Les mots de passe ne correspondent pas.");
+        setPasswordError(t("errors.passwordMismatch"));
         return;
       }
       await handleCeremony();
@@ -1111,7 +1088,7 @@ function VaultWizard() {
       if (!beneficiaries || beneficiaries.length === 0) {
         setError("beneficiaries", {
           type: "manual",
-          message: "Ajoutez au moins un bénéficiaire",
+          message: t("errors.atLeastOneBeneficiary"),
         });
         return;
       }
@@ -1158,7 +1135,7 @@ function VaultWizard() {
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(
-          (body as { detail?: string }).detail ?? `Erreur ${res.status}`
+          (body as { detail?: string }).detail ?? t("errors.httpStatus", { status: res.status })
         );
       }
       const data = (await res.json()) as { id: string };
@@ -1167,7 +1144,7 @@ function VaultWizard() {
       setStep(6);
     } catch (err: unknown) {
       setSubmitError(
-        err instanceof Error ? err.message : "Une erreur est survenue."
+        err instanceof Error ? err.message : t("errors.generic")
       );
     } finally {
       setSubmitting(false);
@@ -1197,7 +1174,7 @@ function VaultWizard() {
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(
-          (body as { detail?: string }).detail ?? `Erreur ${res.status}`
+          (body as { detail?: string }).detail ?? t("errors.httpStatus", { status: res.status })
         );
       }
       setCeremonyState("done");
@@ -1205,7 +1182,7 @@ function VaultWizard() {
     } catch (err: unknown) {
       setCeremonyState("error");
       setSubmitError(
-        err instanceof Error ? err.message : "Une erreur est survenue."
+        err instanceof Error ? err.message : t("errors.generic")
       );
     } finally {
       setSubmitting(false);
@@ -1238,12 +1215,15 @@ function VaultWizard() {
         >
           Rest<span style={{ color: "#c4a050" }}>Assured</span>
         </span>
-        <span
-          className="text-xs"
-          style={{ color: "rgba(232,217,176,0.4)" }}
-        >
-          Étape {step} / 6
-        </span>
+        <div className="flex items-center gap-4">
+          <span
+            className="text-xs"
+            style={{ color: "rgba(232,217,176,0.4)" }}
+          >
+            {t("nav.stepCounter", { step })}
+          </span>
+          <LangToggle tone="dark" />
+        </div>
       </header>
 
       {/* Progress bar */}
@@ -1260,7 +1240,7 @@ function VaultWizard() {
       {/* Step pills */}
       <div className="mx-auto w-full max-w-2xl px-4 pt-6 sm:px-6">
         <div className="flex items-center gap-2">
-          {STEP_LABELS.map((label, i) => {
+          {(t.raw("stepLabels") as string[]).map((label, i) => {
             const n = i + 1;
             const active = n === step;
             const done = n < step;
@@ -1378,7 +1358,7 @@ function VaultWizard() {
                   className="text-sm font-medium transition-opacity hover:opacity-70 disabled:opacity-40"
                   style={{ color: "#64748b" }}
                 >
-                  ← Retour
+                  {t("nav.back")}
                 </button>
               ) : (
                 <div />
@@ -1390,12 +1370,12 @@ function VaultWizard() {
                 className="inline-flex items-center gap-2 rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] disabled:opacity-50"
               >
                 {submitting
-                  ? (step === 6 ? "Génération des clés…" : "Création en cours…")
+                  ? (step === 6 ? t("nav.generatingKeys") : t("nav.creating"))
                   : step === 6
-                  ? "Sécuriser mon coffre →"
+                  ? t("nav.secureVault")
                   : step === 5
-                  ? "Créer mon coffre →"
-                  : "Continuer →"}
+                  ? t("nav.createVault")
+                  : t("nav.continue")}
               </button>
             </div>
           </div>
@@ -1408,11 +1388,12 @@ function VaultWizard() {
 // ─── Page export ──────────────────────────────────────────────────────────────
 
 export default function Page() {
+  const t = useTranslations("wizard");
   return (
     <Suspense
       fallback={
         <main className="flex min-h-screen items-center justify-center bg-ra-parchment">
-          <div className="text-sm text-slate-400">Chargement…</div>
+          <div className="text-sm text-slate-400">{t("common.loading")}</div>
         </main>
       }
     >

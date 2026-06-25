@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import type { VaultSummary } from "@restassured/types";
 import { useAuth } from "@/providers/AuthContext";
 import { postLogout } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
+import { LangToggle } from "@/components/LangToggle";
 import { VaultDashboard } from "@/components/vault/VaultDashboard";
 import { VaultDashboardSkeleton } from "@/components/vault/VaultDashboardSkeleton";
 
@@ -17,6 +19,7 @@ import { VaultDashboardSkeleton } from "@/components/vault/VaultDashboardSkeleto
 type LoadState = "loading" | "empty" | "ready";
 
 export default function DashboardPage() {
+  const t = useTranslations("dashboard");
   const { user } = useAuth();
   const router = useRouter();
   const [state, setState] = useState<LoadState>("loading");
@@ -88,13 +91,14 @@ export default function DashboardPage() {
               {user.email}
             </span>
           )}
+          <LangToggle tone="dark" />
           <button
             type="button"
             onClick={handleLogout}
             className="text-xs font-medium transition-opacity hover:opacity-70"
             style={{ color: "rgba(232,217,176,0.6)" }}
           >
-            Déconnexion
+            {t("logout")}
           </button>
         </div>
       </header>
@@ -102,13 +106,15 @@ export default function DashboardPage() {
       {/* Body */}
       <div className="mx-auto w-full max-w-2xl px-4 py-14 sm:px-6">
         <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-ra-amber/60">
-          Votre espace
+          {t("yourSpace")}
         </p>
         <h1
           className="mb-8 text-2xl font-medium text-ra-forest sm:text-3xl"
           style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}
         >
-          Bienvenue{user?.email ? `, ${user.email.split("@")[0]}` : ""}.
+          {user?.email
+            ? t("welcomeNamed", { name: user.email.split("@")[0] })
+            : t("welcome")}
         </h1>
 
         <div
@@ -116,9 +122,9 @@ export default function DashboardPage() {
           style={{ background: "#ffffff", border: "0.5px solid rgba(196,160,80,0.15)" }}
         >
           <div>
-            <p className="text-sm font-medium text-ra-forest mb-1">Vous n&apos;avez pas encore de coffre.</p>
+            <p className="text-sm font-medium text-ra-forest mb-1">{t("emptyTitle")}</p>
             <p className="text-xs text-slate-400 leading-relaxed">
-              La création complète prend environ 15 minutes. Vous choisirez le type de coffre, désignerez votre notaire et ajouterez vos bénéficiaires.
+              {t("emptyBody")}
             </p>
           </div>
           <button
@@ -127,7 +133,7 @@ export default function DashboardPage() {
             className="self-start rounded px-6 py-3 text-sm font-semibold transition-opacity hover:opacity-80"
             style={{ background: "#0f1a0a", color: "#e8d9b0" }}
           >
-            Créer mon coffre →
+            {t("createVault")}
           </button>
         </div>
       </div>

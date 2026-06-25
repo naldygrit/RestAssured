@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import type {
   VaultSummary,
   DocumentStatus,
@@ -11,6 +12,7 @@ import type {
   VaultFragment,
 } from "@restassured/types";
 import { DOCUMENT_CATEGORY_LABELS } from "@restassured/types";
+import { LangToggle } from "@/components/LangToggle";
 import {
   SquaresFourIcon,
   FileTextIcon,
@@ -38,15 +40,16 @@ const PANEL = "#f1ece1";
 const DRAWER_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 // Section ids are the scroll-spy anchors. `soon` nav items have no section yet —
-// clicking them opens an explanatory drawer instead of scrolling.
+// clicking them opens an explanatory drawer instead of scrolling. `labelKey` is a
+// `dashboard` namespace key resolved with useTranslations at render time.
 const NAV = [
-  { id: "overview", label: "Tableau de bord", icon: SquaresFourIcon },
-  { id: "documents", label: "Documents", icon: FileTextIcon },
-  { id: "patrimoine", label: "Patrimoine", icon: BankIcon },
-  { id: "beneficiaires", label: "Bénéficiaires", icon: UsersIcon },
-  { id: "notaire", label: "Notaire", icon: ScalesIcon, soon: true },
-  { id: "fragments", label: "Clé & fragments", icon: KeyIcon },
-  { id: "transmission", label: "Transmission", icon: PaperPlaneTiltIcon, soon: true },
+  { id: "overview", labelKey: "navOverview", icon: SquaresFourIcon },
+  { id: "documents", labelKey: "navDocuments", icon: FileTextIcon },
+  { id: "patrimoine", labelKey: "navPatrimoine", icon: BankIcon },
+  { id: "beneficiaires", labelKey: "navBeneficiaires", icon: UsersIcon },
+  { id: "notaire", labelKey: "navNotaire", icon: ScalesIcon, soon: true },
+  { id: "fragments", labelKey: "navFragments", icon: KeyIcon },
+  { id: "transmission", labelKey: "navTransmission", icon: PaperPlaneTiltIcon, soon: true },
 ] as const;
 
 const SECTION_IDS = ["overview", "documents", "patrimoine", "beneficiaires", "fragments"] as const;
@@ -56,22 +59,25 @@ const FRAGMENT_ICON: Record<FragmentHolder, typeof KeyIcon> = {
   server: CloudIcon,
   notaire: ScalesIcon,
 };
-const FRAGMENT_TAG: Record<FragmentHolder, string> = {
-  device: "Fragment A",
-  server: "Fragment B",
-  notaire: "Fragment C",
+// `dashboard` namespace keys resolved with useTranslations at render time.
+const FRAGMENT_TAG_KEY: Record<FragmentHolder, string> = {
+  device: "fragmentTagA",
+  server: "fragmentTagB",
+  notaire: "fragmentTagC",
 };
-const FRAGMENT_NOTE: Record<FragmentHolder, string> = {
-  device: "Fragment A — conservé sur votre appareil. Il ne quitte jamais votre téléphone.",
-  server: "Fragment B — conservé sur les serveurs RestAssured, en Union européenne, chiffré au repos.",
-  notaire: "Fragment C — remis à votre notaire. La reconstitution exige 2 fragments sur 3.",
+const FRAGMENT_NOTE_KEY: Record<FragmentHolder, string> = {
+  device: "fragmentNoteA",
+  server: "fragmentNoteB",
+  notaire: "fragmentNoteC",
 };
 
-const DOC_BADGE: Record<DocumentStatus, { label: string; bg: string; fg: string; note: string }> = {
-  sealed: { label: "Scellé", bg: "rgba(196,160,80,0.22)", fg: GOLD_DEEP, note: "Scellé sur Arweave : horodaté et infalsifiable." },
-  secured: { label: "Sécurisé", bg: "rgba(196,160,80,0.12)", fg: GOLD_DEEP, note: "Chiffré et conservé dans votre coffre." },
-  copy: { label: "Copie", bg: "rgba(15,26,10,0.08)", fg: "rgba(15,26,10,0.55)", note: "Copie de référence, non scellée." },
-  todo: { label: "À ajouter", bg: "rgba(180,83,9,0.1)", fg: AMBER, note: "Ce document n'a pas encore été ajouté." },
+// Visual badge styling per status; `labelKey`/`noteKey` are `dashboard` namespace
+// keys resolved with useTranslations at render time.
+const DOC_BADGE: Record<DocumentStatus, { labelKey: string; bg: string; fg: string; noteKey: string }> = {
+  sealed: { labelKey: "docStatusSealed", bg: "rgba(196,160,80,0.22)", fg: GOLD_DEEP, noteKey: "docNoteSealed" },
+  secured: { labelKey: "docStatusSecured", bg: "rgba(196,160,80,0.12)", fg: GOLD_DEEP, noteKey: "docNoteSecured" },
+  copy: { labelKey: "docStatusCopy", bg: "rgba(15,26,10,0.08)", fg: "rgba(15,26,10,0.55)", noteKey: "docNoteCopy" },
+  todo: { labelKey: "docStatusTodo", bg: "rgba(180,83,9,0.1)", fg: AMBER, noteKey: "docNoteTodo" },
 };
 
 // What the detail drawer is currently showing.
@@ -110,31 +116,32 @@ function categoryLabel(category: string) {
   return DOCUMENT_CATEGORY_LABELS[category] ?? category;
 }
 
-function drawerHeading(s: Selected): { eyebrow: string; title: string } {
+function drawerHeading(s: Selected, t: (key: string) => string): { eyebrow: string; title: string } {
   switch (s.kind) {
     case "document":
-      return { eyebrow: "Document", title: s.data.title };
+      return { eyebrow: t("drawerEyebrowDocument"), title: s.data.title };
     case "asset":
-      return { eyebrow: "Patrimoine", title: s.data.label };
+      return { eyebrow: t("drawerEyebrowAsset"), title: s.data.label };
     case "beneficiary":
-      return { eyebrow: "Bénéficiaire", title: s.data.name };
+      return { eyebrow: t("drawerEyebrowBeneficiary"), title: s.data.name };
     case "fragment":
-      return { eyebrow: FRAGMENT_TAG[s.data.holder], title: s.data.label };
+      return { eyebrow: t(FRAGMENT_TAG_KEY[s.data.holder]), title: s.data.label };
     case "info":
-      return { eyebrow: "Aperçu", title: s.title };
+      return { eyebrow: t("drawerEyebrowInfo"), title: s.title };
   }
 }
 
 function DrawerBody({ s }: { s: Selected }) {
+  const t = useTranslations("dashboard");
   if (s.kind === "document") {
     const badge = DOC_BADGE[s.data.status];
     return (
       <div>
-        <FieldRow label="Type" value={categoryLabel(s.data.category)} />
-        <FieldRow label="Statut" value={badge.label} />
-        <FieldRow label="Date" value={s.data.date ?? "—"} />
+        <FieldRow label={t("fieldType")} value={categoryLabel(s.data.category)} />
+        <FieldRow label={t("fieldStatus")} value={t(badge.labelKey)} />
+        <FieldRow label={t("fieldDate")} value={s.data.date ?? "—"} />
         <p className="mt-4 text-[0.74rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
-          {badge.note}
+          {t(badge.noteKey)}
         </p>
         {s.data.status === "todo" && (
           <button
@@ -143,7 +150,7 @@ function DrawerBody({ s }: { s: Selected }) {
             style={{ background: FOREST, color: "#e8d9b0" }}
           >
             <PlusIcon size={14} weight="bold" aria-hidden="true" />
-            Ajouter ce document
+            {t("addThisDocument")}
           </button>
         )}
       </div>
@@ -152,10 +159,10 @@ function DrawerBody({ s }: { s: Selected }) {
   if (s.kind === "asset") {
     return (
       <div>
-        <FieldRow label="Catégorie" value={categoryLabel(s.data.category)} />
-        <FieldRow label="Détail" value={s.data.detail ?? "—"} />
+        <FieldRow label={t("fieldCategory")} value={categoryLabel(s.data.category)} />
+        <FieldRow label={t("fieldDetail")} value={s.data.detail ?? "—"} />
         <p className="mt-4 text-[0.74rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
-          Élément de votre patrimoine, dérivé des documents que vous avez ajoutés.
+          {t("assetDrawerNote")}
         </p>
       </div>
     );
@@ -163,9 +170,9 @@ function DrawerBody({ s }: { s: Selected }) {
   if (s.kind === "beneficiary") {
     return (
       <div>
-        <FieldRow label="Lien" value={s.data.relation ?? "—"} />
+        <FieldRow label={t("fieldRelation")} value={s.data.relation ?? "—"} />
         <p className="mt-4 text-[0.74rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
-          Personne que vous désignez pour recevoir une part de ce que vous transmettez.
+          {t("beneficiaryDrawerNote")}
         </p>
       </div>
     );
@@ -173,10 +180,10 @@ function DrawerBody({ s }: { s: Selected }) {
   if (s.kind === "fragment") {
     return (
       <div>
-        <FieldRow label="Détenteur" value={s.data.label} />
-        <FieldRow label="Statut" value={s.data.held ? "Détenu · custody confirmée" : "En attente"} />
+        <FieldRow label={t("fieldHolder")} value={s.data.label} />
+        <FieldRow label={t("fieldStatus")} value={s.data.held ? t("fragmentHeld") : t("fragmentPending")} />
         <p className="mt-4 text-[0.74rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
-          {FRAGMENT_NOTE[s.data.holder]}
+          {t(FRAGMENT_NOTE_KEY[s.data.holder])}
         </p>
       </div>
     );
@@ -197,6 +204,7 @@ export function VaultDashboard({
   email?: string;
   onLogout: () => void;
 }) {
+  const t = useTranslations("dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("overview");
   const [selected, setSelected] = useState<Selected | null>(null);
@@ -245,16 +253,16 @@ export function VaultDashboard({
       if (item.id === "notaire") {
         openDrawer({
           kind: "info",
-          title: "Notaire",
+          title: t("navNotaire"),
           body: summary.notaire
-            ? `${summary.notaire.name} · ${summary.notaire.city}. Votre notaire conserve le fragment C et validera la transmission le moment venu.`
-            : "Aucun notaire n'est encore désigné pour ce coffre.",
+            ? t("notaireDrawerBody", { name: summary.notaire.name, city: summary.notaire.city })
+            : t("notaireDrawerBodyEmpty"),
         });
       } else {
         openDrawer({
           kind: "info",
-          title: "Transmission",
-          body: "La transmission se déclenche après la vérification du décès. Les personnes que vous désignez reçoivent alors l'accès, par reconstitution de 2 fragments sur 3. Cette zone s'activera dans une prochaine étape.",
+          title: t("navTransmission"),
+          body: t("transmissionDrawerBody"),
         });
       }
       return;
@@ -272,12 +280,12 @@ export function VaultDashboard({
   const completeness = summary.completeness; // backend-owned, dynamic
 
   const metrics = [
-    { label: "Documents", value: String(summary.counts.documents), icon: FileTextIcon, target: "documents" as const },
-    { label: "Patrimoine", value: String(summary.counts.assets), icon: BankIcon, target: "patrimoine" as const },
-    { label: "Bénéficiaires", value: String(summary.counts.beneficiaries), icon: UsersIcon, target: "beneficiaires" as const },
+    { label: t("navDocuments"), value: String(summary.counts.documents), icon: FileTextIcon, target: "documents" as const },
+    { label: t("navPatrimoine"), value: String(summary.counts.assets), icon: BankIcon, target: "patrimoine" as const },
+    { label: t("navBeneficiaires"), value: String(summary.counts.beneficiaries), icon: UsersIcon, target: "beneficiaires" as const },
     {
-      label: "Notaire",
-      value: summary.notaire?.confirmed ? "Confirmé" : "En attente",
+      label: t("navNotaire"),
+      value: summary.notaire?.confirmed ? t("notaireConfirmed") : t("notairePending"),
       icon: ScalesIcon,
       target: "notaire" as const,
     },
@@ -299,7 +307,7 @@ export function VaultDashboard({
           Rest<span style={{ color: GOLD_DEEP }}>Assured</span>
         </div>
         {NAV.map((item) => {
-          const { label, icon: Icon, id } = item;
+          const { labelKey, icon: Icon, id } = item;
           const soon = "soon" in item && item.soon;
           const active = !soon && id === activeSection;
           return (
@@ -315,10 +323,10 @@ export function VaultDashboard({
               }
             >
               <Icon size={16} weight={active ? "fill" : "regular"} color={active ? GOLD_DEEP : "rgba(15,26,10,0.5)"} aria-hidden="true" />
-              <span className="truncate">{label}</span>
+              <span className="truncate">{t(labelKey)}</span>
               {soon && (
                 <span className="ml-auto text-[0.5rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.35)" }}>
-                  Aperçu
+                  {t("soonBadge")}
                 </span>
               )}
             </button>
@@ -343,9 +351,10 @@ export function VaultDashboard({
             className="hidden flex-1 rounded-md px-3 py-2 text-xs sm:block lg:max-w-sm"
             style={{ background: PANEL, color: "rgba(15,26,10,0.4)" }}
           >
-            Rechercher dans votre coffre
+            {t("searchPlaceholder")}
           </div>
           <div className="flex flex-shrink-0 items-center gap-4">
+            <LangToggle tone="light" />
             <div className="relative">
               <BellIcon size={18} color="rgba(15,26,10,0.5)" aria-hidden="true" />
               <span
@@ -388,7 +397,7 @@ export function VaultDashboard({
                     className="w-full rounded px-3 py-2 text-left text-[0.78rem] font-medium transition-colors hover:bg-ra-parchment"
                     style={{ color: FOREST }}
                   >
-                    Déconnexion
+                    {t("logout")}
                   </button>
                 </div>
               )}
@@ -408,7 +417,7 @@ export function VaultDashboard({
                     className="text-lg font-semibold leading-tight"
                     style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: FOREST }}
                   >
-                    Votre coffre est prêt
+                    {t("vaultReady")}
                   </span>
                 </div>
                 <p className="mt-1 text-xs" style={{ color: "rgba(15,26,10,0.5)" }}>
@@ -418,7 +427,7 @@ export function VaultDashboard({
                 {summary.maintenance?.active && (
                   <p className="mt-1.5 flex items-center gap-1.5 text-[0.7rem]" style={{ color: GOLD_DEEP }}>
                     <PulseIcon size={13} weight="bold" aria-hidden="true" />
-                    {summary.maintenance.checkedThisMonth ? "À jour · vérifié ce mois-ci" : "Maintenance active"}
+                    {summary.maintenance.checkedThisMonth ? t("maintenanceUpToDate") : t("maintenanceActive")}
                   </p>
                 )}
               </div>
@@ -426,7 +435,7 @@ export function VaultDashboard({
                 className="flex-shrink-0 rounded-md px-2.5 py-1 text-[0.66rem] font-bold"
                 style={{ background: "rgba(196,160,80,0.18)", color: GOLD_DEEP }}
               >
-                Complet à {completeness} %
+                {t("completeBadge", { percent: completeness })}
               </span>
             </div>
             <div
@@ -474,7 +483,7 @@ export function VaultDashboard({
             >
               <div>
                 <div className="text-[0.56rem] font-semibold uppercase tracking-[0.18em]" style={{ color: AMBER }}>
-                  Votre prochaine étape
+                  {t("nextStepEyebrow")}
                 </div>
                 <div className="mt-0.5 text-sm font-medium" style={{ color: FOREST }}>
                   {summary.nextStep.label}
@@ -488,7 +497,7 @@ export function VaultDashboard({
 
           {/* Documents */}
           <div id="sec-documents" className="mt-7" style={{ scrollMarginTop: "72px" }}>
-            <SectionLabel>Documents</SectionLabel>
+            <SectionLabel>{t("navDocuments")}</SectionLabel>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {summary.documents.map((d) => {
                 const badge = DOC_BADGE[d.status];
@@ -510,7 +519,7 @@ export function VaultDashboard({
                         className="rounded px-1.5 py-0.5 text-[0.52rem] font-bold uppercase tracking-wider"
                         style={{ background: badge.bg, color: badge.fg }}
                       >
-                        {badge.label}
+                        {t(badge.labelKey)}
                       </span>
                     </div>
                     <p className="text-[0.82rem] font-medium" style={{ color: isTodo ? "rgba(15,26,10,0.55)" : FOREST }}>
@@ -527,11 +536,11 @@ export function VaultDashboard({
 
           {/* Patrimoine */}
           <div id="sec-patrimoine" className="mt-7" style={{ scrollMarginTop: "72px" }}>
-            <SectionLabel>Patrimoine</SectionLabel>
+            <SectionLabel>{t("navPatrimoine")}</SectionLabel>
             <div className="space-y-2">
               {summary.assets.length === 0 && (
                 <p className="rounded-lg px-4 py-3 text-[0.72rem]" style={{ background: PANEL, color: "rgba(15,26,10,0.5)" }}>
-                  Ajoutez vos titres de propriété, relevés et contrats d&apos;assurance-vie pour composer votre patrimoine.
+                  {t("patrimoineEmpty")}
                 </p>
               )}
               {summary.assets.map((a) => (
@@ -561,11 +570,11 @@ export function VaultDashboard({
                   <div className="flex items-center gap-2.5">
                     <PulseIcon size={16} weight="bold" color={GOLD_DEEP} aria-hidden="true" />
                     <span className="text-[0.82rem] font-medium" style={{ color: FOREST }}>
-                      Maintenance du coffre
+                      {t("maintenanceTitle")}
                     </span>
                   </div>
                   <p className="mt-1.5 pl-[26px] text-[0.66rem]" style={{ color: "rgba(15,26,10,0.55)" }}>
-                    Vérification mensuelle · 30 s &nbsp;·&nbsp; Bénéficiaires joignables &nbsp;·&nbsp; Notaire prévenu si besoin
+                    {t("maintenanceDetail")}
                   </p>
                 </div>
               )}
@@ -574,7 +583,7 @@ export function VaultDashboard({
 
           {/* Bénéficiaires */}
           <div id="sec-beneficiaires" className="mt-7" style={{ scrollMarginTop: "72px" }}>
-            <SectionLabel>Bénéficiaires</SectionLabel>
+            <SectionLabel>{t("navBeneficiaires")}</SectionLabel>
             <div className="space-y-2">
               {summary.beneficiaries.map((b) => (
                 <button
@@ -605,22 +614,22 @@ export function VaultDashboard({
                 onClick={() =>
                   openDrawer({
                     kind: "info",
-                    title: "Ajouter un bénéficiaire",
-                    body: "Vous pourrez désigner une nouvelle personne, préciser le lien qui vous unit et la part que vous lui transmettez. Le formulaire arrive dans une prochaine étape.",
+                    title: t("addBeneficiary"),
+                    body: t("addBeneficiaryDrawerBody"),
                   })
                 }
                 className="flex w-full items-center gap-2 rounded-lg px-4 py-3 text-[0.78rem] font-medium transition-opacity hover:opacity-80"
                 style={{ border: "1px dashed rgba(196,160,80,0.4)", color: GOLD_DEEP }}
               >
                 <PlusIcon size={14} weight="bold" aria-hidden="true" />
-                Ajouter un bénéficiaire
+                {t("addBeneficiary")}
               </button>
             </div>
           </div>
 
           {/* Fragments cryptographiques */}
           <div id="sec-fragments" className="mt-7 pb-6" style={{ scrollMarginTop: "72px" }}>
-            <SectionLabel>Fragments cryptographiques</SectionLabel>
+            <SectionLabel>{t("fragmentsHeading")}</SectionLabel>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {summary.fragments.map((f) => {
                 const Icon = FRAGMENT_ICON[f.holder];
@@ -635,7 +644,7 @@ export function VaultDashboard({
                     <Icon size={16} weight="regular" color={GOLD_DEEP} aria-hidden="true" className="flex-shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div className="text-[0.56rem] uppercase tracking-wider" style={{ color: "rgba(15,26,10,0.45)" }}>
-                        {FRAGMENT_TAG[f.holder]}
+                        {t(FRAGMENT_TAG_KEY[f.holder])}
                       </div>
                       <div className="truncate text-xs font-medium" style={{ color: FOREST }}>
                         {f.label}
@@ -680,19 +689,19 @@ export function VaultDashboard({
             <div className="flex items-start justify-between gap-3 px-5 py-4" style={{ borderBottom: "0.5px solid rgba(15,26,10,0.08)" }}>
               <div className="min-w-0">
                 <div className="text-[0.56rem] font-semibold uppercase tracking-[0.18em]" style={{ color: GOLD_DEEP }}>
-                  {drawerHeading(drawerContent).eyebrow}
+                  {drawerHeading(drawerContent, t).eyebrow}
                 </div>
                 <div
                   className="mt-1 text-base font-semibold leading-snug"
                   style={{ fontFamily: "var(--font-playfair), Georgia, serif", color: FOREST }}
                 >
-                  {drawerHeading(drawerContent).title}
+                  {drawerHeading(drawerContent, t).title}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                aria-label="Fermer"
+                aria-label={t("close")}
                 className="flex-shrink-0 rounded-md p-1 transition-colors hover:bg-[rgba(15,26,10,0.06)]"
               >
                 <XIcon size={18} color="rgba(15,26,10,0.5)" aria-hidden="true" />
