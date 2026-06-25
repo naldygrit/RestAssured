@@ -1,45 +1,37 @@
 "use client";
 
 import { useLocale } from "next-intl";
-import { usePathname, useRouter } from "@/i18n/navigation";
-import { useTransition } from "react";
 
-// FR/EN switch. Flips the NEXT_LOCALE cookie via next-intl navigation (no URL
-// prefix). `tone` adapts to dark (forest header) vs light (dashboard) surfaces.
+// FR/EN switch — single gold pill showing the target language, matching the www
+// LocaleSwitcher. Flips the NEXT_LOCALE cookie and reloads (next-intl resolves
+// locale from it; localePrefix "never", so no URL change). `tone` adapts the
+// text + focus-ring offset to dark (forest header) vs light (dashboard) surfaces.
 export function LangToggle({ tone = "dark" }: { tone?: "dark" | "light" }) {
   const locale = useLocale();
-  const router = useRouter();
-  const pathname = usePathname();
-  const [pending, startTransition] = useTransition();
+  const isEn = locale === "en";
+  const dark = tone === "dark";
 
-  const active = tone === "dark" ? "#c4a050" : "#8a6a1c";
-  const muted = tone === "dark" ? "rgba(232,217,176,0.45)" : "rgba(15,26,10,0.4)";
-
-  function set(next: "fr" | "en") {
-    if (next === locale) return;
-    startTransition(() => router.replace(pathname, { locale: next }));
+  function toggle() {
+    const next = isEn ? "fr" : "en";
+    document.cookie = `NEXT_LOCALE=${next}; path=/; max-age=31536000`;
+    window.location.reload();
   }
 
   return (
-    <div
-      className="flex items-center gap-1.5 text-xs font-semibold"
-      style={{ opacity: pending ? 0.5 : 1 }}
-      aria-label="Langue / Language"
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={isEn ? "Passer en français" : "Switch to English"}
+      className={`pointer-events-auto inline-flex h-7 w-10 items-center justify-center rounded-full text-[10px] font-bold tracking-widest transition-[opacity,transform] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 ${
+        dark ? "focus-visible:ring-offset-[#0f1a0a]" : "focus-visible:ring-offset-[#faf8f2]"
+      }`}
+      style={{
+        background: "rgba(196,160,80,0.15)",
+        border: "0.5px solid rgba(196,160,80,0.35)",
+        color: dark ? "rgba(232,217,176,0.75)" : "#8a6a1c",
+      }}
     >
-      {(["fr", "en"] as const).map((lng, i) => (
-        <span key={lng} className="flex items-center gap-1.5">
-          {i > 0 && <span style={{ color: muted }} aria-hidden="true">/</span>}
-          <button
-            type="button"
-            onClick={() => set(lng)}
-            aria-pressed={locale === lng}
-            className="uppercase tracking-wide transition-opacity hover:opacity-80"
-            style={{ color: locale === lng ? active : muted }}
-          >
-            {lng}
-          </button>
-        </span>
-      ))}
-    </div>
+      {isEn ? "FR" : "EN"}
+    </button>
   );
 }
