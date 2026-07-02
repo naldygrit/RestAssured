@@ -119,6 +119,11 @@ Design bench (design-taste-frontend, emil-design-eng, high-end-visual-design, re
 * Color system: forest green / sky / amber three-layer — use `ra-*` tokens only
 * Typography: Playfair Display (display) / Geist (body) — locked
 * Terminology: `"coffre-fort numérique"` / NF203 language — fixed, not up for rephrasing
+* When building new packages/ui components, consult HeroUI's source
+  (via Context7, library ID `/llmstxt/heroui_react_llms_txt` — v3) for
+  compound-component structure and React Aria accessibility patterns.
+  Port the pattern by hand into ra-* tokens — never install
+  @heroui/react as a dependency.
 
 ---
 
