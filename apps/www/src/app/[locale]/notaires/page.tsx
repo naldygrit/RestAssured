@@ -15,6 +15,46 @@ type CicladeRow = { institution: string; type: string; reference: string; solde:
 type CicladeHeaders = { institution: string; type: string; reference: string; balance: string; status: string };
 type Motion = { label: string; body: string };
 
+// Labelled field for the partner form. Associates label↔input via the (unique)
+// field name so no hook is needed and the form stays a server component.
+// Local, not a packages/ui primitive: one dark-surface consumer today — extract
+// a themeable Input only when apps/app forms or a second www form need it.
+function Field({
+  label,
+  name,
+  type = "text",
+  placeholder,
+  required,
+}: {
+  label: string;
+  name: string;
+  type?: string;
+  placeholder?: string;
+  required?: boolean;
+}) {
+  return (
+    <div>
+      <label
+        htmlFor={name}
+        className="mb-1 block text-xs font-semibold uppercase tracking-widest text-ra-amber/40"
+      >
+        {label}
+        {required && <span aria-hidden="true"> *</span>}
+      </label>
+      <input
+        id={name}
+        name={name}
+        type={type}
+        placeholder={placeholder}
+        required={required}
+        aria-required={required || undefined}
+        className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber"
+        style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
+      />
+    </div>
+  );
+}
+
 export default async function NotairesPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -225,48 +265,12 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
           <form action="mailto:partenaires@restassured.fr" method="get" encType="text/plain"
             className="mt-10 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-widest text-ra-amber/40">
-                  {t("formName")}
-                </label>
-                <input type="text" name="nom"
-                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
-                  style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
-                  placeholder={t("formNamePlaceholder")}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-widest text-ra-amber/40">
-                  {t("formEtude")}
-                </label>
-                <input type="text" name="etude"
-                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
-                  style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
-                  placeholder={t("formEtudePlaceholder")}
-                />
-              </div>
+              <Field label={t("formName")} name="nom" placeholder={t("formNamePlaceholder")} required />
+              <Field label={t("formEtude")} name="etude" placeholder={t("formEtudePlaceholder")} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-widest text-ra-amber/40">
-                  {t("formEmail")}
-                </label>
-                <input type="email" name="email"
-                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
-                  style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
-                  placeholder={t("formEmailPlaceholder")}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-widest text-ra-amber/40">
-                  {t("formVille")}
-                </label>
-                <input type="text" name="ville"
-                  className="w-full rounded-sm px-4 py-3 text-sm text-ra-ivory placeholder-ra-ivory/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ra-amber"
-                  style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.3)" }}
-                  placeholder={t("formVillePlaceholder")}
-                />
-              </div>
+              <Field label={t("formEmail")} name="email" type="email" placeholder={t("formEmailPlaceholder")} required />
+              <Field label={t("formVille")} name="ville" placeholder={t("formVillePlaceholder")} />
             </div>
             <Button type="submit" tone="sky" size="xl" fullWidth className="focus-visible:ring-offset-ra-forest">
               {t("formSubmit")}
