@@ -345,6 +345,24 @@ class NotairePartner(models.Model):
         db_index=True,
         help_text="ISO 3166 jurisdiction code. Matches JurisdictionConfig.code.",
     )
+    # In-app Shard C delivery (WKD pattern, dormant behind flag
+    # NOTAIRE_INAPP_C_DELIVERY). The notaire's X25519 PUBLIC key only — the
+    # private key never reaches RA (device + étude-held password-wrapped export,
+    # GATE-0 custody). key_domain is the notaire's own official domain the client
+    # fetches the key from so RA cannot substitute it; key_fingerprint (SHA-256
+    # hex of the pubkey) is pinned here for out-of-band binding.
+    notaire_public_key = models.CharField(
+        max_length=64, blank=True, default="",
+        help_text="base64 X25519 public key (32 bytes). Public only — never the private key.",
+    )
+    notaire_key_fingerprint = models.CharField(
+        max_length=64, blank=True, default="",
+        help_text="SHA-256 hex of the public key, pinned for out-of-band binding.",
+    )
+    notaire_key_domain = models.CharField(
+        max_length=253, blank=True, default="",
+        help_text="Notaire's official domain hosting the public key (WKD fetch anchor).",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -872,6 +890,12 @@ class ShareEscrow(models.Model):
     shard_hash = models.CharField(max_length=64)
     delivered_at = models.DateTimeField(null=True, blank=True)
     delivery_method = models.CharField(max_length=50, blank=True)
+    # In-app Shard C delivery (WKD pattern, dormant behind flag
+    # NOTAIRE_INAPP_C_DELIVERY). For a NOTAIRE escrow, the OPAQUE sealed blob:
+    # Shard C sealed to the notaire's X25519 public key (libsodium crypto_box_seal).
+    # RA relays it and CANNOT open it — only the notaire's private key can. Empty
+    # in the out-of-band flow (RA holds only shard_hash). Never the plaintext shard.
+    sealed_c = models.TextField(blank=True, default="")
 
     class Meta:
         verbose_name = "Share Escrow"

@@ -32,6 +32,7 @@ class _FlagKeys:
     LEMONWAY_LIVE_ESCROW: str = "lemonway-live-escrow"
     FRANCE_CONNECT_KYC: str = "france-connect-kyc"
     MEMORY_CAPSULE_SKU: str = "memory-capsule-sku"
+    NOTAIRE_INAPP_C_DELIVERY: str = "notaire-inapp-c-delivery"
 
 
 FLAGS = _FlagKeys()
@@ -47,6 +48,16 @@ FLAGS = _FlagKeys()
 #   LEMONWAY_LIVE_ESCROW   — PSP partnership signed + §10.8 legal review cleared
 #   FRANCE_CONNECT_KYC     — Same gate as FRANCE_CONNECT
 #   MEMORY_CAPSULE_SKU     — v2 SKU ready (Stripe Price ID configured)
+#   NOTAIRE_INAPP_C_DELIVERY — French notarial counsel (+ maybe CSN/ADSN) confirms
+#                            a third party may relay an encrypted key fragment to a
+#                            notaire (déontologie / REAL closed-network / secret
+#                            professionnel / RGPD art.32 / notaire insurance).
+#                            When on: owner seals Shard C to the notaire's X25519
+#                            key (fetched + fingerprint-pinned from the notaire's
+#                            own domain — WKD pattern, so RA cannot substitute it)
+#                            and RA relays the opaque sealed blob; notaire decrypts
+#                            in-dashboard. RA never sees plaintext C. Council
+#                            2026-07-02; see memory project_shard-c-notaire-delivery.
 _FLAG_DEFINITIONS = {
     FLAGS.AISP_LIVING_INVENTORY: InMemoryFlag(default_variant="off", variants={"on": True, "off": False}),
     FLAGS.FRANCE_CONNECT: InMemoryFlag(default_variant="off", variants={"on": True, "off": False}),
@@ -56,6 +67,7 @@ _FLAG_DEFINITIONS = {
     FLAGS.LEMONWAY_LIVE_ESCROW: InMemoryFlag(default_variant="off", variants={"on": True, "off": False}),
     FLAGS.FRANCE_CONNECT_KYC: InMemoryFlag(default_variant="off", variants={"on": True, "off": False}),
     FLAGS.MEMORY_CAPSULE_SKU: InMemoryFlag(default_variant="off", variants={"on": True, "off": False}),
+    FLAGS.NOTAIRE_INAPP_C_DELIVERY: InMemoryFlag(default_variant="off", variants={"on": True, "off": False}),
 }
 
 
