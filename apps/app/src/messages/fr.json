@@ -331,7 +331,7 @@
     "step5": {
       "title": "Sécurisez votre coffre",
       "intro": "Choisissez un mot de passe fort pour chiffrer votre clé maîtresse. Ce mot de passe n'est <strong>jamais</strong> transmis à nos serveurs — seul vous pouvez ouvrir votre coffre. Notez-le dans un endroit sûr.",
-      "recoveryWarning": "⚠ Si vous perdez ce mot de passe, vous aurez besoin de votre notaire et de votre héritier désigné pour reconstituer votre clé (protocole 2/3).",
+      "recoveryWarning": "⚠ Si vous perdez ce mot de passe, reconstituer votre clé nécessite une récupération encadrée par votre notaire, à partir de 2 de ses 3 fragments (votre appareil, RestAssured, votre notaire).",
       "passwordLabel": "Mot de passe du coffre",
       "passwordPlaceholder": "Minimum 12 caractères",
       "confirmLabel": "Confirmer le mot de passe",

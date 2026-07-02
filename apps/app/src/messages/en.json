@@ -331,7 +331,7 @@
     "step5": {
       "title": "Secure your vault",
       "intro": "Choose a strong password to encrypt your master key. This password is <strong>never</strong> sent to our servers — only you can open your vault. Write it down somewhere safe.",
-      "recoveryWarning": "⚠ If you lose this password, you will need your notaire and your designated heir to reconstitute your key (2/3 protocol).",
+      "recoveryWarning": "⚠ If you lose this password, rebuilding your key takes a notaire-guided recovery from 2 of its 3 fragments (your device, RestAssured, your notaire).",
       "passwordLabel": "Vault password",
       "passwordPlaceholder": "Minimum 12 characters",
       "confirmLabel": "Confirm the password",
