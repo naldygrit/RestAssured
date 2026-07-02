@@ -37,7 +37,7 @@ const wizardSchema = z.object({
   co_owner_email: z.string().optional(),
   mandate_type: z.string().optional(),
   preferred_department: z.string().max(3).optional(),
-  notaire_mode: z.enum(["directory", "own", "later"]).optional(),
+  notaire_mode: z.enum(["directory", "own"]).optional(),
   notaire_id: z.string().optional(),
   own_notaire_email: z.string().optional(),
   beneficiaries: z.array(beneficiarySchema),
@@ -397,8 +397,9 @@ type DirectoryNotaire = {
 // directory (D2C), or bring your own notaire (which onboards a new notaire).
 function NotairePicker() {
   const t = useTranslations("wizard");
-  const { watch, setValue, register } = useFormContext<WizardValues>();
+  const { watch, setValue, register, formState } = useFormContext<WizardValues>();
   const mode = watch("notaire_mode") ?? "directory";
+  const modeError = formState.errors.notaire_mode?.message;
   const selectedId = watch("notaire_id");
   const [list, setList] = useState<DirectoryNotaire[]>([]);
   const [city, setCity] = useState("");
@@ -436,7 +437,7 @@ function NotairePicker() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, city]);
 
-  const modeBtn = (m: "directory" | "own" | "later", label: string) => (
+  const modeBtn = (m: "directory" | "own", label: string) => (
     <button
       type="button"
       onClick={() => {
@@ -462,8 +463,8 @@ function NotairePicker() {
       <div className="mb-3 flex flex-wrap gap-2">
         {modeBtn("directory", t("step3.notaire.modeDirectory"))}
         {modeBtn("own", t("step3.notaire.modeOwn"))}
-        {modeBtn("later", t("step3.notaire.modeLater"))}
       </div>
+      {modeError && <p className="mb-2 text-xs text-red-500">{modeError}</p>}
 
       {mode === "directory" && (
         <div className="space-y-2">
@@ -484,7 +485,10 @@ function NotairePicker() {
               <button
                 key={n.id}
                 type="button"
-                onClick={() => setValue("notaire_id", n.id)}
+                onClick={() => {
+                  setValue("notaire_id", n.id);
+                  setValue("notaire_mode", "directory");
+                }}
                 className="block w-full rounded-sm p-3 text-left text-sm"
                 style={{
                   border: `0.5px solid ${selectedId === n.id ? "#0f1a0a" : "rgba(196,160,80,0.3)"}`,
@@ -518,8 +522,6 @@ function NotairePicker() {
           <p className="mt-1 text-xs text-slate-400">{t("step3.notaire.ownHint")}</p>
         </div>
       )}
-
-      {mode === "later" && <p className="text-xs text-slate-400">{t("step3.notaire.laterHint")}</p>}
     </div>
   );
 }
@@ -1275,7 +1277,7 @@ function VaultWizard() {
     },
   });
 
-  const { trigger, getValues, setError } = methods;
+  const { trigger, getValues, setError, clearErrors } = methods;
 
   async function goNext() {
     if (step === 6) {
@@ -1305,6 +1307,26 @@ function VaultWizard() {
       return;
     }
 
+    if (step === 3) {
+      // Require a notaire — the 2-of-3 model needs a shard-C custodian, so it
+      // cannot be deferred: either pick from the directory or invite your own.
+      const mode = getValues("notaire_mode") ?? "directory";
+      const missing =
+        (mode === "directory" && !getValues("notaire_id")) ||
+        (mode === "own" && !getValues("own_notaire_email"));
+      if (missing) {
+        setError("notaire_mode", {
+          type: "manual",
+          message: t("errors.notaireRequired"),
+        });
+        return;
+      }
+      clearErrors("notaire_mode");
+      setDirection(1);
+      setStep((s) => s + 1);
+      return;
+    }
+
     const fieldsToValidate = STEP_FIELDS[step];
     const valid =
       fieldsToValidate.length === 0 || (await trigger(fieldsToValidate));
@@ -1329,8 +1351,8 @@ function VaultWizard() {
         vault_type: values.vault_type,
       };
       // Notaire selection (both seed funnels). Directory pick → notaire_id is
-      // assigned server-side. "Own"/"later" capture intent for hand-brokered
-      // notaire onboarding (pilot).
+      // assigned server-side. "Own" captures the email for hand-brokered notaire
+      // onboarding (pilot). A notaire is required — no deferral.
       if (values.notaire_mode) payload.notaire_mode = values.notaire_mode;
       if (values.notaire_id) payload.notaire_id = values.notaire_id;
       if (values.notaire_mode === "own" && values.own_notaire_email) {

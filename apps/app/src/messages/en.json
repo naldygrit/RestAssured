@@ -218,6 +218,7 @@
       "passwordTooShort": "The password must contain at least 12 characters.",
       "passwordMismatch": "The passwords do not match.",
       "atLeastOneBeneficiary": "Add at least one beneficiary",
+      "notaireRequired": "Choose your notaire from the directory, or invite your own.",
       "httpStatus": "Error {status}",
       "generic": "Something went wrong."
     },
@@ -272,14 +273,12 @@
         "label": "Your notaire",
         "modeDirectory": "Choose from directory",
         "modeOwn": "Invite my notaire",
-        "modeLater": "Later",
         "cityPlaceholder": "Filter by city…",
         "loading": "Loading directory…",
         "loadError": "Could not load the directory. Try again.",
         "empty": "No notaire found for this search.",
         "ownPlaceholder": "your notaire's email",
-        "ownHint": "We'll invite your notaire to join RestAssured to hold your key.",
-        "laterHint": "You can choose your notaire later, before your vault is activated."
+        "ownHint": "We'll invite your notaire to join RestAssured to hold your key."
       },
       "plenitude": { "title": "Plénitude", "desc": "Your notaire receives you at the office, conducts an estate review, generates your key in person and validates your transmission. The full amount goes to your notaire.", "rec": "In-person validation at the office, and your certified proof", "recProche": "Notarial support required for this vault" },
       "concierge": { "title": "Concierge", "desc": "Your closing letters written in advance and sent by La Poste when the time comes, without asking anything of your loved ones." }

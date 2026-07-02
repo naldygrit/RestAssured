@@ -218,6 +218,7 @@
       "passwordTooShort": "Le mot de passe doit contenir au moins 12 caractères.",
       "passwordMismatch": "Les mots de passe ne correspondent pas.",
       "atLeastOneBeneficiary": "Ajoutez au moins un bénéficiaire",
+      "notaireRequired": "Choisissez votre notaire dans l'annuaire, ou invitez le vôtre.",
       "httpStatus": "Erreur {status}",
       "generic": "Une erreur est survenue."
     },
@@ -272,14 +273,12 @@
         "label": "Votre notaire",
         "modeDirectory": "Choisir dans l'annuaire",
         "modeOwn": "Inviter mon notaire",
-        "modeLater": "Plus tard",
         "cityPlaceholder": "Filtrer par ville…",
         "loading": "Chargement de l'annuaire…",
         "loadError": "Impossible de charger l'annuaire. Réessayez.",
         "empty": "Aucun notaire trouvé pour cette recherche.",
         "ownPlaceholder": "email de votre notaire",
-        "ownHint": "Nous inviterons votre notaire à rejoindre RestAssured pour conserver votre clé.",
-        "laterHint": "Vous pourrez choisir votre notaire plus tard, avant l'activation de votre coffre."
+        "ownHint": "Nous inviterons votre notaire à rejoindre RestAssured pour conserver votre clé."
       },
       "plenitude": { "title": "Plénitude", "desc": "Votre notaire vous reçoit en étude, conduit un bilan patrimonial, génère votre clé en personne et valide votre transmission. La totalité est reversée à votre notaire.", "rec": "La validation en personne, en étude, et votre preuve certifiée", "recProche": "Accompagnement notarial requis pour ce coffre" },
       "concierge": { "title": "Concierge", "desc": "Vos lettres de clôture rédigées à l'avance et envoyées par La Poste au moment venu, sans rien demander à vos proches." }
