@@ -51,6 +51,7 @@ from core.serializers import (
     RecoveryFeeCreateSerializer,
     RegisterSerializer,
     ShardCustodySerializer,
+    ShardCHashSerializer,
     VaultCheckoutSerializer,
     VaultCreateSerializer,
     VaultSummarySerializer,
@@ -389,11 +390,19 @@ class ShardCCustodyView(APIView):
     """
     POST /api/v1/vaults/{vault_id}/shards/C/
 
-    Records Shard C (destined for the notaire étude). Stores encrypted shard
-    in the same placeholder as Shard B. delivery_method='pending_notaire_push'
-    documents that actual push to the notaire is deferred to Session 13.
+    Records the HASH of Shard C only. Shard C is the notaire's shard (SPEC §3.4
+    — "Notaire physical custody"). RestAssured MUST NOT receive or store the C
+    bytes: holding a decryptable Shard B *and* Shard C would give RA a 2-of-3
+    quorum and break the core guarantee ("neither party alone can access your
+    documents"). The shard itself is delivered to the notaire out-of-band
+    (QR/file hand-off — SPEC §3.4 Standard/Plénitude paths); only its SHA-256
+    hash is escrowed here as an integrity anchor for post-mortem reconstruction.
 
-    Security: same as ShardBCustodyView.
+    Security:
+    - IsAuthenticated + IsFamilyUser: only the vault owner
+    - get_owned_vault: ownership check → 404 for non-owners
+    - ShardCeremonyThrottle: 5 POST/hour/user
+    - The C bytes NEVER transit RA — only the hash is accepted/stored.
     """
 
     permission_classes = [IsAuthenticated, IsFamilyUser]
@@ -410,34 +419,31 @@ class ShardCCustodyView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        serializer = ShardCustodySerializer(data=request.data)
+        serializer = ShardCHashSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
         shard_hash: str = serializer.validated_data["shard_hash"]
-        shard_bytes: bytes = serializer.validated_data["_shard_bytes"]
 
-        encrypted = _encrypt_shard(shard_bytes)
-        _store_shard(shard_hash, encrypted)
-
+        # NOTE: no _encrypt_shard / _store_shard here. RA persists the hash only;
+        # the shard C bytes are held by the notaire, delivered out-of-band.
         from django.db import transaction
         with transaction.atomic():
             ShareEscrow.objects.create(
                 vault=vault,
                 shard_holder=ShareEscrow.ShardHolder.NOTAIRE,
                 shard_hash=shard_hash,
-                delivered_at=None,  # not yet pushed to notaire — Session 13
-                delivery_method="pending_notaire_push",
+                delivered_at=None,  # awaiting notaire custody confirmation
+                delivery_method="notaire_out_of_band",
             )
             AuditLog.objects.create(
                 vault=vault,
                 actor=request.user,
                 action=AuditLog.Action.SHARD_C_TRANSMITTED,
-                metadata={"shard_hash": shard_hash, "delivery_method": "pending_notaire_push"},
+                metadata={"shard_hash": shard_hash, "delivery_method": "notaire_out_of_band"},
                 ip_address=_get_client_ip(request),
             )
 
         return Response(
-            {"shard_hash": shard_hash, "status": "pending_notaire_push"},
+            {"shard_hash": shard_hash, "status": "notaire_out_of_band"},
             status=status.HTTP_201_CREATED,
         )
 

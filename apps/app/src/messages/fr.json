@@ -260,7 +260,7 @@
     "step3": {
       "title": "Votre notaire partenaire",
       "intro": "Votre notaire reçoit une clé cryptographique (Shard C) de votre coffre. Sans lui, personne ne peut ouvrir votre coffre après votre décès. Il orchestre aussi la transmission à vos bénéficiaires.",
-      "assignNote": "Nous vous assignons un notaire partenaire dans votre département sous 24 heures après la création du coffre. Vous pouvez indiquer votre département ci-dessous pour accélérer la correspondance.",
+      "assignNote": "Vous choisissez librement votre notaire dans notre annuaire, ou vous invitez le vôtre. Il conservera la clé (Shard C) de votre coffre.",
       "addOnsHeading": "Renforcez votre accompagnement",
       "addOnsNote": "Optionnel · rien n'est prélevé maintenant",
       "totalLabel": "Total estimé",
@@ -268,6 +268,19 @@
       "totalPlenitude": "+ Plénitude {price} € · avec votre notaire",
       "totalConcierge": "+ Concierge {price} €",
       "departmentLabel": "Département (optionnel)",
+      "notaire": {
+        "label": "Votre notaire",
+        "modeDirectory": "Choisir dans l'annuaire",
+        "modeOwn": "Inviter mon notaire",
+        "modeLater": "Plus tard",
+        "cityPlaceholder": "Filtrer par ville…",
+        "loading": "Chargement de l'annuaire…",
+        "loadError": "Impossible de charger l'annuaire. Réessayez.",
+        "empty": "Aucun notaire trouvé pour cette recherche.",
+        "ownPlaceholder": "email de votre notaire",
+        "ownHint": "Nous inviterons votre notaire à rejoindre RestAssured pour conserver votre clé.",
+        "laterHint": "Vous pourrez choisir votre notaire plus tard, avant l'activation de votre coffre."
+      },
       "plenitude": { "title": "Plénitude", "desc": "Votre notaire vous reçoit en étude, conduit un bilan patrimonial, génère votre clé en personne et valide votre transmission. La totalité est reversée à votre notaire.", "rec": "La validation en personne, en étude, et votre preuve certifiée", "recProche": "Accompagnement notarial requis pour ce coffre" },
       "concierge": { "title": "Concierge", "desc": "Vos lettres de clôture rédigées à l'avance et envoyées par La Poste au moment venu, sans rien demander à vos proches." }
     },
@@ -309,7 +322,12 @@
       "confirmPlaceholder": "Répétez le mot de passe",
       "generating": "Génération des clés cryptographiques…",
       "done": "✓ Cérémonie terminée — redirection…",
-      "strengthAria": "Force du mot de passe : {label}"
+      "strengthAria": "Force du mot de passe : {label}",
+      "handoffWarning": "⚠ Voici la clé de votre notaire (Fragment C). RestAssured n'en conserve aucune copie — sans elle, personne, pas même nous, ne peut ouvrir votre coffre. Transmettez-la à votre notaire, qui la conservera dans son étude.",
+      "handoffKeyLabel": "Fragment C — à remettre à votre notaire",
+      "handoffCopy": "Copier",
+      "handoffDownload": "Télécharger le fichier",
+      "handoffConfirm": "J'ai transmis la clé à mon notaire — Continuer"
     }
   },
   "landing": {

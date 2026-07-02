@@ -612,32 +612,52 @@ class ShardCCustodyTest(TestCase):
         self.assertEqual(resp.status_code, 201)
         return Vault.objects.get(id=resp.data["id"])
 
-    def test_returns_201_pending_notaire_push(self):
+    def test_returns_201_notaire_out_of_band(self):
         user = self._make_family_user("shard_c_ok@restassured.fr")
         vault = self._create_vault(user)
         content = b"\xab\xcd" * 16
+        # SPEC §3.4: the client sends the HASH ONLY — the C bytes never transit RA.
+        payload = {"shard_hash": hashlib.sha256(content).hexdigest()}
+        resp = self._auth_client(user).post(f"/api/v1/vaults/{vault.id}/shards/C/", payload, format="json")
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["status"], "notaire_out_of_band")
+        escrow = ShareEscrow.objects.get(vault=vault, shard_holder="C")
+        self.assertEqual(escrow.delivery_method, "notaire_out_of_band")
+        self.assertEqual(escrow.shard_hash, payload["shard_hash"])
+        self.assertIsNone(escrow.delivered_at)
+
+    def test_shard_c_bytes_are_never_stored(self):
+        """Security regression guard: RA must NOT persist a decryptable Shard C
+        (holding decryptable B + C = a 2-of-3 quorum). The endpoint must never
+        call _store_shard for C, even if a client erroneously includes the bytes."""
+        user = self._make_family_user("shard_c_nostore@restassured.fr")
+        vault = self._create_vault(user)
+        content = b"\x99\x88" * 16
         payload = {
-            "shard_b64": base64.b64encode(content).decode(),
+            "shard_b64": base64.b64encode(content).decode(),  # should be ignored
             "shard_hash": hashlib.sha256(content).hexdigest(),
         }
-        with patch("core.api_views._store_shard"):
+        with patch("core.api_views._store_shard") as mock_store, \
+             patch("core.api_views._encrypt_shard") as mock_encrypt:
             resp = self._auth_client(user).post(f"/api/v1/vaults/{vault.id}/shards/C/", payload, format="json")
         self.assertEqual(resp.status_code, 201)
-        self.assertEqual(resp.data["status"], "pending_notaire_push")
-        escrow = ShareEscrow.objects.get(vault=vault, shard_holder="C")
-        self.assertEqual(escrow.delivery_method, "pending_notaire_push")
-        self.assertIsNone(escrow.delivered_at)
+        mock_store.assert_not_called()
+        mock_encrypt.assert_not_called()
+
+    def test_rejects_malformed_hash(self):
+        user = self._make_family_user("shard_c_badhash@restassured.fr")
+        vault = self._create_vault(user)
+        resp = self._auth_client(user).post(
+            f"/api/v1/vaults/{vault.id}/shards/C/", {"shard_hash": "NOThex"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
 
     def test_audit_log_created(self):
         user = self._make_family_user("shard_c_audit@restassured.fr")
         vault = self._create_vault(user)
         content = b"\x11\x22" * 16
-        payload = {
-            "shard_b64": base64.b64encode(content).decode(),
-            "shard_hash": hashlib.sha256(content).hexdigest(),
-        }
-        with patch("core.api_views._store_shard"):
-            self._auth_client(user).post(f"/api/v1/vaults/{vault.id}/shards/C/", payload, format="json")
+        payload = {"shard_hash": hashlib.sha256(content).hexdigest()}
+        self._auth_client(user).post(f"/api/v1/vaults/{vault.id}/shards/C/", payload, format="json")
         self.assertTrue(
             AuditLog.objects.filter(vault=vault, action=AuditLog.Action.SHARD_C_TRANSMITTED).exists()
         )

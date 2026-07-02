@@ -77,6 +77,13 @@ export interface CeremonyParams {
 export interface CeremonyResult {
   shardBHash: string;  // lowercase hex SHA-256
   shardCHash: string;
+  /**
+   * Shard C (base64) — the NOTAIRE's shard. Returned to the caller for
+   * OUT-OF-BAND delivery to the notaire (QR/file hand-off, SPEC §3.4). It is
+   * NEVER sent to the RA server (only its hash is). The caller must surface it
+   * for hand-off and then discard it — RA must not hold a decryptable C.
+   */
+  shardCB64: string;
   shardBStatus: string;
   shardCStatus: string;
 }
@@ -127,12 +134,17 @@ export async function runKeyCeremony(params: CeremonyParams): Promise<CeremonyRe
       if (!respB.ok) throw new Error(`Shard B escrow failed: HTTP ${respB.status}`);
       const dataB = (await respB.json()) as { status: string };
 
-      // POST Shard C — pending notaire push (actual delivery deferred to Session 13)
+      // Shard C is the NOTAIRE's shard (SPEC §3.4). RA must NEVER receive it —
+      // holding a decryptable Shard B *and* C would give RA a 2-of-3 quorum and
+      // break "neither party alone can access". Send the HASH ONLY; the shard
+      // bytes are handed to the notaire out-of-band (QR/file). Capture C for that
+      // hand-off BEFORE the finally-block zeroizes the buffer.
       const shardCHash = toHex(await sha256(shardC));
+      const shardCB64 = toBase64(shardC);
       const respC = await apiFetch(`${apiBase}/vaults/${params.vaultId}/shards/C/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shard_b64: toBase64(shardC), shard_hash: shardCHash }),
+        body: JSON.stringify({ shard_hash: shardCHash }),
       });
       if (!respC.ok) throw new Error(`Shard C recording failed: HTTP ${respC.status}`);
       const dataC = (await respC.json()) as { status: string };
@@ -140,6 +152,7 @@ export async function runKeyCeremony(params: CeremonyParams): Promise<CeremonyRe
       return {
         shardBHash,
         shardCHash,
+        shardCB64,
         shardBStatus: dataB.status,
         shardCStatus: dataC.status,
       };

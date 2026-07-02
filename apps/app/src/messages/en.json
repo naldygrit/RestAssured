@@ -260,7 +260,7 @@
     "step3": {
       "title": "Your partner notaire",
       "intro": "Your notaire receives a cryptographic key (Shard C) for your vault. Without them, no one can open your vault after your death. They also orchestrate the transmission to your beneficiaries.",
-      "assignNote": "We assign you a partner notaire in your department within 24 hours of the vault's creation. You can enter your department below to speed up the match.",
+      "assignNote": "You freely choose your notaire from our directory, or invite your own. They will keep the key (Shard C) to your vault.",
       "addOnsHeading": "Strengthen your support",
       "addOnsNote": "Optional · nothing is charged now",
       "totalLabel": "Estimated total",
@@ -268,6 +268,19 @@
       "totalPlenitude": "+ Plénitude {price} € · with your notaire",
       "totalConcierge": "+ Concierge {price} €",
       "departmentLabel": "Department (optional)",
+      "notaire": {
+        "label": "Your notaire",
+        "modeDirectory": "Choose from directory",
+        "modeOwn": "Invite my notaire",
+        "modeLater": "Later",
+        "cityPlaceholder": "Filter by city…",
+        "loading": "Loading directory…",
+        "loadError": "Could not load the directory. Try again.",
+        "empty": "No notaire found for this search.",
+        "ownPlaceholder": "your notaire's email",
+        "ownHint": "We'll invite your notaire to join RestAssured to hold your key.",
+        "laterHint": "You can choose your notaire later, before your vault is activated."
+      },
       "plenitude": { "title": "Plénitude", "desc": "Your notaire receives you at the office, conducts an estate review, generates your key in person and validates your transmission. The full amount goes to your notaire.", "rec": "In-person validation at the office, and your certified proof", "recProche": "Notarial support required for this vault" },
       "concierge": { "title": "Concierge", "desc": "Your closing letters written in advance and sent by La Poste when the time comes, without asking anything of your loved ones." }
     },
@@ -309,7 +322,12 @@
       "confirmPlaceholder": "Repeat the password",
       "generating": "Generating cryptographic keys…",
       "done": "✓ Ceremony complete — redirecting…",
-      "strengthAria": "Password strength: {label}"
+      "strengthAria": "Password strength: {label}",
+      "handoffWarning": "⚠ This is your notaire's key (Shard C). RestAssured keeps no copy of it — without it, no one, not even us, can open your vault. Give it to your notaire, who will keep it in their office.",
+      "handoffKeyLabel": "Shard C — to hand to your notaire",
+      "handoffCopy": "Copy",
+      "handoffDownload": "Download file",
+      "handoffConfirm": "I have given the key to my notaire — Continue"
     }
   },
   "landing": {

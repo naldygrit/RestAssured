@@ -260,6 +260,28 @@ class ShardCustodySerializer(serializers.Serializer):
         return data
 
 
+class ShardCHashSerializer(serializers.Serializer):
+    """
+    POST /api/v1/vaults/{vault_id}/shards/C/
+
+    Shard C is the NOTAIRE's shard (SPEC §3.4 — "Notaire physical custody").
+    RestAssured must NEVER receive or store the C bytes: holding a decryptable
+    B *and* C would give RA a 2-of-3 quorum and break the "neither party alone
+    can access your documents" guarantee. So this endpoint accepts the SHA-256
+    hash ONLY — an integrity anchor used to verify the notaire's shard at
+    post-mortem reconstruction. The shard itself is delivered to the notaire
+    out-of-band (QR/file hand-off) and never transits RA.
+    """
+
+    shard_hash = serializers.RegexField(
+        r"^[0-9a-f]{64}$",
+        min_length=64,
+        max_length=64,
+        help_text="Lowercase hex SHA-256 digest (64 chars) of Shard C. The shard "
+        "bytes are NOT sent to RestAssured.",
+    )
+
+
 # ─── Session 10 — Notaire registration ───────────────────────────────────────
 
 class NotaireRegisterSerializer(serializers.Serializer):
