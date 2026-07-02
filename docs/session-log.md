@@ -1812,4 +1812,4 @@ shell-parsing fragility this fix closes.
 Verified: 9-case dry run + live cp attempt into .claude/skills/,
 confirmed blocked end-to-end.
 
-Commit: [pending]
+Commit: 45e92de
