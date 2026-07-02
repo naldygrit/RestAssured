@@ -567,7 +567,9 @@ class ShardCConfirmCustodyView(APIView):
     encryption, or reconstruction: only ShareEscrow.delivered_at is set.
 
     Security:
-    - IsAuthenticated + IsNotaire: notaire role only
+    - IsAuthenticated + IsActiveNotaire: notaire role AND is_active_partner=True.
+      A deactivated partner must not be able to attest custody or 409-lock the
+      owner's re-key (matches death-declaration / recovery-case gating).
     - vault.notaire == request.user.notaire_profile: assigned notaire only.
       Returns 404 for any failure — avoids leaking which vaults exist (mirrors
       ShardBReleaseView).
@@ -575,7 +577,7 @@ class ShardCConfirmCustodyView(APIView):
     - IDEMPOTENT: a second confirm returns 200 without a duplicate audit log.
     """
 
-    permission_classes = [IsAuthenticated, IsNotaire]
+    permission_classes = [IsAuthenticated, IsActiveNotaire]
     throttle_classes = [ShardConfirmThrottle]
 
     def post(self, request: Request, vault_id) -> Response:
@@ -1260,10 +1262,17 @@ class CeremonyCompleteView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        already_logged = AuditLog.objects.filter(
+        # Idempotency keyed on ceremony *generation*, not the mere existence of a
+        # historical MEK_GENERATED row. Each CeremonyReset invalidates the prior
+        # MEK; a re-run must emit a fresh attestation. The current ceremony is
+        # already attested iff there are more completions than resets.
+        mek_count = AuditLog.objects.filter(
             vault=vault, action=AuditLog.Action.MEK_GENERATED
-        ).exists()
-        if already_logged:
+        ).count()
+        reset_count = AuditLog.objects.filter(
+            vault=vault, action=AuditLog.Action.CEREMONY_RESET
+        ).count()
+        if mek_count > reset_count:
             return Response({"status": "already_complete"}, status=status.HTTP_200_OK)
 
         with transaction.atomic():
@@ -1311,15 +1320,19 @@ class CeremonyResetView(APIView):
     def post(self, request: Request, vault_id) -> Response:
         vault = get_owned_vault(request, vault_id)
 
-        if vault.documents.exists():
-            return Response(
-                {"detail": "Réinitialisation impossible : le coffre contient déjà des documents."},
-                status=status.HTTP_409_CONFLICT,
-            )
-
-        from django.db import transaction
         with transaction.atomic():
             escrows = list(ShareEscrow.objects.select_for_update().filter(vault=vault))
+
+            # Empty-vault guard re-checked *inside* the locking transaction: a
+            # document uploaded between an outside-the-lock check and the escrow
+            # deletion would be encrypted under the old MEK and orphaned by the
+            # re-key. Re-keying content is not supported here — refuse (409).
+            if vault.documents.exists():
+                return Response(
+                    {"detail": "Réinitialisation impossible : le coffre contient déjà des documents."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+
             c_escrow = next(
                 (e for e in escrows if e.shard_holder == ShareEscrow.ShardHolder.NOTAIRE),
                 None,
@@ -1329,6 +1342,13 @@ class CeremonyResetView(APIView):
                     {"detail": "Réinitialisation impossible : la clé du notaire a déjà été remise."},
                     status=status.HTTP_409_CONFLICT,
                 )
+
+            # No escrows → nothing to reset. Don't pollute the append-only trail
+            # with a CEREMONY_RESET that reset nothing (would also desync the
+            # generation counter CeremonyCompleteView relies on).
+            if not escrows:
+                return Response({"status": "nothing_to_reset"}, status=status.HTTP_200_OK)
+
             for e in escrows:
                 _delete_shard(e.shard_hash)  # clears the Shard B blob; C is hash-only
                 e.delete()

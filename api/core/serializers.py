@@ -350,13 +350,13 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
 
     Derives family_complexity from vault_type + beneficiary count without a
     new model field. Derives document_summary via prefetch. Derives
-    shard_c_pending from ShareEscrow without a separate query per vault.
+    shard_c_status from ShareEscrow without a separate query per vault.
     """
 
     owner_name = serializers.SerializerMethodField()
     family_complexity = serializers.SerializerMethodField()
     document_summary = serializers.SerializerMethodField()
-    shard_c_pending = serializers.SerializerMethodField()
+    shard_c_status = serializers.SerializerMethodField()
 
     class Meta:
         model = Vault
@@ -367,7 +367,7 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
             "created_at",
             "family_complexity",
             "document_summary",
-            "shard_c_pending",
+            "shard_c_status",
         ]
 
     def get_owner_name(self, vault: Vault) -> str:
@@ -395,12 +395,20 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
             "missing_categories": sorted(missing),
         }
 
-    def get_shard_c_pending(self, vault: Vault) -> bool:
-        return ShareEscrow.objects.filter(
-            vault=vault,
-            shard_holder=ShareEscrow.ShardHolder.NOTAIRE,
-            delivered_at__isnull=True,
-        ).exists()
+    def get_shard_c_status(self, vault: Vault) -> str:
+        """Three states — absent must be distinguished from delivered.
+
+        - "absent":    no NOTAIRE escrow (ceremony not run, or reset). The notaire
+                       holds nothing; the dashboard must NOT render this as green.
+        - "pending":   escrow exists, awaiting out-of-band hand-off confirmation.
+        - "delivered": escrow exists, custody confirmed (delivered_at set).
+        """
+        escrow = ShareEscrow.objects.filter(
+            vault=vault, shard_holder=ShareEscrow.ShardHolder.NOTAIRE
+        ).first()
+        if escrow is None:
+            return "absent"
+        return "delivered" if escrow.delivered_at is not None else "pending"
 
 
 # The asset-bearing subset of Document.Category — what Patrimoine is derived from

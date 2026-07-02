@@ -982,6 +982,28 @@ class ShardCConfirmCustodyTest(TestCase):
             1,
         )
 
+    def test_deactivated_notaire_cannot_confirm(self):
+        # Review finding #2: a terminated partner (is_active_partner=False) is
+        # rejected by every other notaire endpoint; it must not be able to attest
+        # custody or 409-lock the owner's re-key. IsActiveNotaire → 403.
+        owner = self._make_family_user("confirm_deact_owner@restassured.fr")
+        notaire_user, partner = self._make_notaire_user("confirm_deact_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        escrow = self._escrow_shard_c(vault)
+        partner.is_active_partner = False
+        partner.save(update_fields=["is_active_partner"])
+
+        resp = self._auth_client(notaire_user).post(self._url(vault))
+
+        self.assertEqual(resp.status_code, 403)
+        escrow.refresh_from_db()
+        self.assertIsNone(escrow.delivered_at)
+        self.assertFalse(
+            AuditLog.objects.filter(
+                vault=vault, action=AuditLog.Action.SHARD_C_CUSTODY_CONFIRMED
+            ).exists()
+        )
+
 
 class CeremonyResetTest(TestCase):
     """
@@ -1089,6 +1111,20 @@ class CeremonyResetTest(TestCase):
             format="json",
         )
         self.assertEqual(resp_c.status_code, 201)
+
+    def test_noop_reset_writes_no_audit_row(self):
+        # Review finding #5: reset on a vault with no escrows must not pollute the
+        # append-only trail with a CEREMONY_RESET that reset nothing (this also
+        # keeps the generation counter CeremonyCompleteView relies on in sync).
+        user = self._make_family_user("reset_noop@ra.fr")
+        resp = self._auth_client(user).post("/api/v1/vaults/", {"vault_type": "solo"}, format="json")
+        vault = Vault.objects.get(id=resp.data["id"])  # no escrows
+        reset = self._auth_client(user).post(self._url(vault))
+        self.assertEqual(reset.status_code, 200)
+        self.assertEqual(reset.data["status"], "nothing_to_reset")
+        self.assertFalse(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.CEREMONY_RESET).exists()
+        )
 
 
 class ShardBReleaseGateTest(TestCase):
@@ -1858,7 +1894,7 @@ class NotaireDashboardTest(TestCase):
         self.assertTrue(summary["completeness_flag"])
         self.assertEqual(summary["missing_categories"], [])
 
-    def test_shard_c_pending_badge(self):
+    def test_shard_c_status_pending(self):
         notaire_user, partner = self._make_notaire("dash_shardC@restassured.fr")
         owner = self._make_family_user("dash_shardC_owner@restassured.fr")
         vault = self._make_vault(owner, partner)
@@ -1867,9 +1903,9 @@ class NotaireDashboardTest(TestCase):
             shard_hash="a" * 64, delivered_at=None, delivery_method="pending_notaire_push",
         )
         resp = self._auth_client(notaire_user).get("/api/v1/notaires/dashboard/")
-        self.assertTrue(resp.data["vaults"][0]["shard_c_pending"])
+        self.assertEqual(resp.data["vaults"][0]["shard_c_status"], "pending")
 
-    def test_shard_c_not_pending_when_delivered(self):
+    def test_shard_c_status_delivered(self):
         notaire_user, partner = self._make_notaire("dash_shardC_done@restassured.fr")
         owner = self._make_family_user("dash_shardC_done_owner@restassured.fr")
         vault = self._make_vault(owner, partner)
@@ -1878,7 +1914,16 @@ class NotaireDashboardTest(TestCase):
             shard_hash="b" * 64, delivered_at=timezone.now(), delivery_method="delivered",
         )
         resp = self._auth_client(notaire_user).get("/api/v1/notaires/dashboard/")
-        self.assertFalse(resp.data["vaults"][0]["shard_c_pending"])
+        self.assertEqual(resp.data["vaults"][0]["shard_c_status"], "delivered")
+
+    def test_shard_c_status_absent_when_no_escrow(self):
+        # Review finding #3: no NOTAIRE escrow (ceremony not run, or post-reset)
+        # must read as "absent", NOT the green "delivered" state.
+        notaire_user, partner = self._make_notaire("dash_shardC_absent@restassured.fr")
+        owner = self._make_family_user("dash_shardC_absent_owner@restassured.fr")
+        self._make_vault(owner, partner)  # no Shard C escrow
+        resp = self._auth_client(notaire_user).get("/api/v1/notaires/dashboard/")
+        self.assertEqual(resp.data["vaults"][0]["shard_c_status"], "absent")
 
     def test_only_own_vaults_returned(self):
         notaire_user1, partner1 = self._make_notaire("dash_own1@restassured.fr")
@@ -2350,6 +2395,13 @@ class CeremonyCompleteTest(TestCase):
     401 for unauthenticated, idempotent second call.
     """
 
+    def setUp(self) -> None:
+        # TestCase rolls back per test, reusing user PKs → the shared
+        # ShardCeremonyThrottle cache key collides across tests. Clear it (as the
+        # sibling ceremony test classes do) so counts don't leak between tests.
+        from django.core.cache import cache
+        cache.clear()
+
     def _make_family_user(self, email="ceremony@restassured.fr"):
         user = User.objects.create_user(username=email, email=email, password="pass1234!")
         UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
@@ -2434,6 +2486,36 @@ class CeremonyCompleteTest(TestCase):
         # Audit log should not be duplicated
         self.assertEqual(
             AuditLog.objects.filter(vault=vault, action=AuditLog.Action.MEK_GENERATED).count(), 1
+        )
+
+    def test_rekey_after_reset_is_attested(self):
+        # Review finding #1: idempotency is keyed on ceremony *generation*, not the
+        # existence of any historical MEK_GENERATED. After a reset invalidates the
+        # first MEK, re-running the ceremony must emit a FRESH attestation — else
+        # the audit log permanently records only the discarded first key.
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        self.assertEqual(client.post(self._url(vault)).status_code, 200)  # first ceremony
+
+        reset = client.post(f"/api/v1/vaults/{vault.id}/ceremony/reset/")
+        self.assertEqual(reset.status_code, 200)
+        self.assertEqual(reset.data["status"], "reset")
+
+        # Re-run: fresh B + C, then complete again.
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        second = client.post(self._url(vault))
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.data["status"], "complete")  # NOT already_complete
+
+        # The re-key is now on the record: two completions, one reset.
+        self.assertEqual(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.MEK_GENERATED).count(), 2
         )
 
 
