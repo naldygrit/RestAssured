@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { APP_URL } from "@/lib/appUrl";
 import Link from "next/link";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Button } from "@restassured/ui";
 import { RoiCalculator } from "@/components/notaires/RoiCalculator";
 import { NotaireDashboardMock } from "@/components/notaires/NotaireDashboardMock";
 
@@ -43,14 +44,12 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
             {t("sub")}
           </p>
           <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-            <a href="#devenir-partenaire"
-              className="rounded bg-ra-amber px-8 py-3.5 text-sm font-semibold text-ra-forest transition-opacity hover:opacity-90">
+            <Button as="a" href="#devenir-partenaire" tone="amber" size="xl" className="focus-visible:ring-offset-ra-forest">
               {t("cta1")}
-            </a>
-            <a href="#calculateur" className="rounded border px-8 py-3.5 text-sm font-semibold transition-colors"
-              style={{ borderColor: "rgba(232,217,176,0.2)", color: "rgba(232,217,176,0.6)" }}>
+            </Button>
+            <Button as="a" href="#calculateur" variant="bordered" tone="ivory" size="xl" className="focus-visible:ring-offset-ra-forest">
               {t("cta2")}
-            </a>
+            </Button>
           </div>
         </div>
       </section>
@@ -101,10 +100,9 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
                 </p>
                 <p className="text-sm leading-relaxed text-slate-600">{motion.body}</p>
                 {i === 1 && (
-                  <a href={`${APP_URL}/dossiers`}
-                    className="mt-6 inline-block rounded bg-ra-forest px-5 py-2.5 text-xs font-semibold text-ra-ivory transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2">
+                  <Button as="a" href={`${APP_URL}/dossiers`} tone="forest" size="md" className="mt-6 text-xs">
                     {t("inviteClientCta")}
-                  </a>
+                  </Button>
                 )}
               </div>
             ))}
@@ -270,10 +268,9 @@ export default async function NotairesPage({ params }: { params: Promise<{ local
                 />
               </div>
             </div>
-            <button type="submit"
-              className="w-full rounded bg-ra-sky py-3.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2">
+            <Button type="submit" tone="sky" size="xl" fullWidth className="focus-visible:ring-offset-ra-forest">
               {t("formSubmit")}
-            </button>
+            </Button>
             <p className="text-center text-xs" style={{ color: "rgba(232,217,176,0.35)" }}>
               {t("formNote")}
             </p>

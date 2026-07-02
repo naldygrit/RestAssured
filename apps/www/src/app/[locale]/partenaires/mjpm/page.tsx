@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { FadeUp } from "@/components/motion/FadeUp";
+import { Button } from "@restassured/ui";
 import { Link } from "@/i18n/navigation";
 
 export const metadata: Metadata = {
@@ -97,12 +98,9 @@ export default async function MjpmPage({ params }: { params: Promise<{ locale: s
                 </div>
               </FadeUp>
               <FadeUp delay={0.32}>
-                <Link
-                  href="/notaires"
-                  className="mt-8 inline-flex items-center gap-2 rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97]"
-                >
+                <Button as={Link} href="/notaires" tone="amber" size="lg" className="mt-8 focus-visible:ring-offset-ra-forest">
                   {t("heroCta")} <span aria-hidden="true">→</span>
-                </Link>
+                </Button>
               </FadeUp>
             </div>
 
@@ -331,19 +329,12 @@ export default async function MjpmPage({ params }: { params: Promise<{ locale: s
           </FadeUp>
           <FadeUp delay={0.24}>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <a
-                href={`mailto:${t("ctaEmail")}?subject=Partenariat%20MJPM`}
-                className="inline-flex items-center gap-2 rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97]"
-              >
+              <Button as="a" href={`mailto:${t("ctaEmail")}?subject=Partenariat%20MJPM`} tone="amber" size="lg" className="focus-visible:ring-offset-ra-forest">
                 {t("ctaButton")} <span aria-hidden="true">→</span>
-              </a>
-              <Link
-                href="/notaires"
-                className="inline-flex items-center gap-2 rounded px-6 py-3 text-sm font-semibold text-ra-ivory transition-opacity duration-100 hover:opacity-80"
-                style={{ border: "0.5px solid rgba(232,217,176,0.3)" }}
-              >
+              </Button>
+              <Button as={Link} href="/notaires" variant="bordered" tone="ivory" size="lg" className="focus-visible:ring-offset-ra-forest">
                 {t("ctaSecondary")}
-              </Link>
+              </Button>
             </div>
           </FadeUp>
         </div>

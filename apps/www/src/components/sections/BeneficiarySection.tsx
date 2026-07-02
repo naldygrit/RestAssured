@@ -7,6 +7,7 @@
  * Voice: calm, honest, no overclaim. Copy reconciled to the B10 register.
  */
 import { APP_URL } from "@/lib/appUrl";
+import { Button } from "@restassured/ui";
 import { FadeUp } from "@/components/motion/FadeUp";
 
 type Copy = {
@@ -92,12 +93,9 @@ export function BeneficiarySection({ locale }: { locale: string }) {
 
         <FadeUp delay={0.16}>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-            <a
-              href={`${APP_URL}/commencer`}
-              className="inline-block w-fit rounded bg-ra-amber px-5 py-2.5 text-sm font-bold text-ra-forest transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
-            >
+            <Button as="a" href={`${APP_URL}/commencer`} tone="amber" size="md" className="w-fit focus-visible:ring-offset-[#0f1a0a]">
               {c.cta}
-            </a>
+            </Button>
             <span className="font-mono text-[11px] uppercase tracking-widest" style={{ color: "rgba(232,217,176,0.7)" }}>
               {c.reassure}
             </span>

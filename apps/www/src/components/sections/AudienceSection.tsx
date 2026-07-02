@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 import Link from "next/link";
+import { Button } from "@restassured/ui";
 import { APP_URL } from "@/lib/appUrl";
 
 type Row = { k: string; v: string; tag?: boolean };
@@ -169,19 +170,13 @@ export function AudienceSection({ locale }: { locale: string }) {
             </ul>
             <div className="mt-7">
               {isFamilles ? (
-                <a
-                  href={`${APP_URL}/commencer`}
-                  className="inline-block rounded bg-ra-forest px-5 py-2.5 text-sm font-bold text-ra-ivory transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2"
-                >
+                <Button as="a" href={`${APP_URL}/commencer`} tone="forest" size="md">
                   {panel.cta}
-                </a>
+                </Button>
               ) : (
-                <Link
-                  href="/notaires"
-                  className="inline-block rounded bg-ra-forest px-5 py-2.5 text-sm font-bold text-ra-ivory transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2"
-                >
+                <Button as={Link} href="/notaires" tone="forest" size="md">
                   {panel.cta}
-                </Link>
+                </Button>
               )}
             </div>
           </div>

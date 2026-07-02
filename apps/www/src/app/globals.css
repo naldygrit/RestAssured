@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @import "@restassured/ui/styles/tokens.css";
 
+/* Scan the shared UI package so its ra-* class strings (Button, etc.) are
+   generated in this app's stylesheet. Tailwind v4 auto-detects only this app's
+   tree, not sibling workspace packages. */
+@source "../../../../packages/ui/src";
+
 @theme inline {
   --color-ra-forest:    var(--ra-forest);
   --color-ra-dark-1:    var(--ra-dark-1);

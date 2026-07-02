@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { APP_URL } from "@/lib/appUrl";
 import Link from "next/link";
 import Image from "next/image";
+import { Button } from "@restassured/ui";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { HeroHeadline }      from "@/components/sections/HeroHeadline";
 import { VaultDashboardHybrid } from "@/components/sections/VaultDashboardHybrid";
@@ -77,11 +78,9 @@ export default async function HomePage({
                   {t("heroSub")}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                  <a href={`${APP_URL}/commencer`}
-                    className="rounded bg-ra-amber px-5 py-2.5 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
-                  >
+                  <Button as="a" href={`${APP_URL}/commencer`} tone="amber" size="md" className="focus-visible:ring-offset-ra-forest">
                     {t("cta1")}
-                  </a>
+                  </Button>
                   <Link href="/notaires"
                     className="text-sm font-semibold transition-colors duration-100 hover:text-ra-ivory active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
                     style={{ color: "rgba(232,217,176,0.6)" }}
@@ -161,12 +160,9 @@ export default async function HomePage({
           <p className="mt-4 max-w-sm text-sm leading-relaxed" style={{ color: "rgba(232,217,176,0.5)" }}>
             {t("coupleBody")}
           </p>
-          <a href={`${APP_URL}/commencer`}
-            className="mt-8 rounded bg-ra-ivory px-5 py-3 text-sm font-bold text-ra-forest tracking-tight transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
-            style={{ width: "fit-content" }}
-          >
+          <Button as="a" href={`${APP_URL}/commencer`} tone="ivory" size="md" className="mt-8 w-fit focus-visible:ring-offset-[#0f1a0a]">
             {t("coupleCta")}
-          </a>
+          </Button>
         </div>
         <div
           className="relative flex min-h-96 items-center justify-center lg:min-h-0 overflow-hidden"
@@ -279,11 +275,9 @@ export default async function HomePage({
             {t("closeText")}{" "}
             <span style={{ color: "#c4a050" }}>{t("closeAccent")}</span>
           </p>
-          <a href={`${APP_URL}/commencer`}
-            className="mt-6 inline-block rounded bg-ra-amber px-6 py-3 text-sm font-bold text-ra-forest tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
-          >
+          <Button as="a" href={`${APP_URL}/commencer`} tone="amber" size="lg" className="mt-6 focus-visible:ring-offset-ra-forest">
             {t("closeCta")}
-          </a>
+          </Button>
         </div>
       </section>
     </>

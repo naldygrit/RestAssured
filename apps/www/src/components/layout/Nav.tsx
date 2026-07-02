@@ -5,6 +5,7 @@ import { useLocale } from "next-intl";
 
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
+import { Button } from "@restassured/ui";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { APP_URL } from "@/lib/appUrl";
 
@@ -85,13 +86,9 @@ export function Nav() {
         >
           {signInLabel}
         </a>
-        <a
-          href={`${APP_URL}/commencer`}
-          className="rounded-full bg-ra-sky px-4 py-2.5 text-sm font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
-          style={{ letterSpacing: "0.04em" }}
-        >
+        <Button as="a" href={`${APP_URL}/commencer`} tone="sky" size="md" radius="full" className="px-4 focus-visible:ring-offset-[#0f1a0a]">
           {ctaLabel}
-        </a>
+        </Button>
       </div>
 
       {/* Below lg: locale switcher + hamburger (toggle stays outside burger) */}
@@ -143,13 +140,9 @@ export function Nav() {
               >
                 {signInLabel}
               </a>
-              <a
-                href={`${APP_URL}/commencer`}
-                onClick={() => setOpen(false)}
-                className="mt-1 rounded-xl bg-ra-sky px-4 py-2.5 text-center text-sm font-semibold text-white transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
-              >
+              <Button as="a" href={`${APP_URL}/commencer`} onClick={() => setOpen(false)} tone="sky" size="md" radius="lg" className="mt-1 px-4 text-center focus-visible:ring-offset-[#0f1a0a]">
                 {ctaLabel}
-              </a>
+              </Button>
             </nav>
           </motion.div>
         )}
