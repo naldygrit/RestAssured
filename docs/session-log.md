@@ -1786,3 +1786,30 @@ Two catches worth remembering:
   /home/grit/.git. Nested project repos unaffected.
 
 Commits: 05d5590, 77bd0e8 (RestAssured CLAUDE.md).
+
+---
+
+## Tooling/config — 2026-07-02 (cont'd)
+
+Closed a real bypass in the skill-write guardrail
+(~/.claude/hooks/intercept-skill-writes.sh): the hook only inspected
+file_path on Write/Edit, so Bash writes to .claude/skills/ (cp, python3
+open().write(), etc.) passed through unblocked — confirmed live during
+this session when a legitimate skill install fell through to Bash.
+
+Fix: classify by tool identity, not shell parsing. Read/Grep/Glob on a
+skills path -> allow (read-only by construction). Write/Edit/Bash/any
+unknown tool touching .claude/skills/ -> block, fail-closed. Also fixed
+an unrelated over-block where the old hook denied the Read tool on
+skill paths.
+
+Accepted costs: cat-via-Bash on a skill is now blocked (use the Read
+tool instead); a Bash command that only mentions the path in an
+unrelated argument (e.g. writing to /tmp) gets a false-positive block.
+Both are deliberate — any narrower match reintroduces the same
+shell-parsing fragility this fix closes.
+
+Verified: 9-case dry run + live cp attempt into .claude/skills/,
+confirmed blocked end-to-end.
+
+Commit: [pending]
