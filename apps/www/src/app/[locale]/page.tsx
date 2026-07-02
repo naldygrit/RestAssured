@@ -12,6 +12,9 @@ import { HeartbeatSection }  from "@/components/sections/HeartbeatSection";
 import { ShamirKeySection }  from "@/components/sections/ShamirKeySection";
 import { FaqAccordion }      from "@/components/sections/FaqAccordion";
 import { TrustSection }      from "@/components/sections/TrustSection";
+import { TrustStrip }        from "@/components/sections/TrustStrip";
+import { AudienceSection }   from "@/components/sections/AudienceSection";
+import { BeneficiarySection } from "@/components/sections/BeneficiarySection";
 import { FadeUp }            from "@/components/motion/FadeUp";
 
 export const metadata: Metadata = {
@@ -108,6 +111,9 @@ export default async function HomePage({
           </div>
       </section>
 
+      {/* 1b. Authority strip — real, verifiable credentials directly under the hero */}
+      <TrustStrip chips={t.raw("trustChips") as string[]} />
+
       {/* 2. How It Works */}
       <section
         id="comment-ca-marche"
@@ -130,6 +136,9 @@ export default async function HomePage({
 
       {/* 2b. Shamir key — concrete 2-of-3 mechanism, notaire as legal guarantor */}
       <ShamirKeySection />
+
+      {/* 2c. Audience parity — Familles / Notaires toggle (default Familles) */}
+      <AudienceSection locale={locale} />
 
       {/* 3. Couple split */}
       <section
@@ -198,6 +207,9 @@ export default async function HomePage({
           </div>
         </div>
       </section>
+
+      {/* 3b. Beneficiary-led entry — speak to the adult child organizing for a parent */}
+      <BeneficiarySection locale={locale} />
 
       {/* 4. Timeline */}
       <TimelineSection />

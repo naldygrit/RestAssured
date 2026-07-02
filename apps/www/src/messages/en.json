@@ -1,7 +1,7 @@
 {
   "hero": {
-    "line1": "Prepare your estate transfer.",
-    "name": "Serenely.",
+    "line1": "Pass it on to those you love.",
+    "name": "Reassured.",
     "line3": "",
     "cardStatus": "SOLO VAULT",
     "cardOwner": "Marie-Claire Fontaine",
@@ -37,11 +37,12 @@
     "paginationLabel": "Go to card {n}"
   },
   "home": {
-    "eyebrow": "Digital vault · Lifelong estate transfer",
-    "heroSub": "An encrypted digital vault, anchored with your notaire, that protects your essential documents and passes them to your loved ones at the right moment. No lost paperwork, no needless delay.",
-    "cta1": "Prepare my estate",
+    "eyebrow": "For the people who count on you",
+    "heroSub": "Your documents, your accounts, your wishes, in an encrypted vault your notaire keeps a key to. When the time comes, they pass it all to your loved ones, nothing lost.",
+    "cta1": "Protect my loved ones",
     "cta2": "Are you a notaire?",
-    "badge": "Dedicated notaire included · Zero-access encryption · Data hosted in France · No hidden fees",
+    "badge": "The notaire of your choice · Zero-access encryption · Data hosted in France · No hidden fees",
+    "trustChips": ["FCDDV · Central Registry", "Paris & Co Incubator 2026", "Notarial deed", "Arweave 200 years", "Security audit · Q3", "SAS RestAssured · Paris"],
     "howTitle": "Three steps. Once.",
     "howSub": "Setup takes fifteen minutes. After that, your vault watches over what matters.",
     "how": [
@@ -165,7 +166,7 @@
     "headingAccent": "your situation.",
     "sub": "Every vault is anchored in the French notarial system from day one. Your notaire keeps their key. Transfer executes with no additional steps.",
     "vaults": [
-      { "tier": "For you alone", "name": "Solo", "price": "€179", "plenitudePrice": "or €279 with Plénitude", "extra": "", "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "features": ["Zero-access encryption", "Will and legal documents secured", "Multiple beneficiaries, separate files", "Verified heir access at death", "Dedicated notaire included"], "urgent": false, "isMjpm": false },
+      { "tier": "For you alone", "name": "Solo", "price": "€179", "plenitudePrice": "or €279 with Plénitude", "extra": "", "desc": "Your wishes, your rules. A partner notaire anchors the transfer from day one.", "features": ["Zero-access encryption", "Will and legal documents secured", "Multiple beneficiaries, separate files", "Verified heir access at death", "The notaire of your choice"], "urgent": false, "isMjpm": false },
       { "tier": "Co-holders", "name": "À deux", "tagline": "Your estate, transferred together.", "price": "€299", "priceSub": "for both · for life", "plenitudePrice": "or €399 with Plénitude", "extra": "", "desc": "Your partner does not automatically inherit, regardless of your union. Two separate vaults, registered with the FCDDV, linked to the same notaire.", "features": ["Zero-access encryption", "Two separate vaults, one shared notaire", "Surviving-partner protection", "Cross-access per your wishes", "Pre-filled succession declaration"], "urgent": false, "isMjpm": false },
       { "tier": "For your loved one", "name": "Proche protégé", "price": "€349", "priceSub": "all in · for life", "plenitudePrice": "Plénitude included", "extra": "", "desc": "Your notaire assesses your loved one's situation with you and recommends the right legal framework — family arrangement, enablement, or future protection mandate.", "features": ["Zero-access encryption", "Right framework: habilitation, protection mandate, tutelle/curatelle", "Delegated access per your legal authority", "Notaire appointment included (mandatory)", "Complete access history"], "urgent": false, "isMjpm": false }
     ],

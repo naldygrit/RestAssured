@@ -1,7 +1,7 @@
 {
   "hero": {
-    "line1": "Préparez votre transmission.",
-    "name": "Sereinement.",
+    "line1": "Transmettez à ceux que vous aimez.",
+    "name": "Rassurés.",
     "line3": "",
     "cardStatus": "COFFRE SOLO",
     "cardOwner": "Marie-Claire Fontaine",
@@ -37,11 +37,12 @@
     "paginationLabel": "Aller à la carte {n}"
   },
   "home": {
-    "eyebrow": "Coffre-fort numérique · Transmission à vie",
-    "heroSub": "Un coffre numérique chiffré, ancré chez votre notaire, qui protège vos documents essentiels et les transmet à vos proches au bon moment. Sans paperasse perdue, sans délai inutile.",
-    "cta1": "Préparer ma transmission",
+    "eyebrow": "Pour celles et ceux qui comptent sur vous",
+    "heroSub": "Vos documents, vos comptes, vos volontés, dans un coffre chiffré dont votre notaire garde la clé. Le moment venu, il les transmet aux vôtres, sans paperasse perdue.",
+    "cta1": "Protéger les miens",
     "cta2": "Vous êtes notaire ?",
-    "badge": "Notaire référent inclus · Chiffrement zéro accès · Données hébergées en France · Sans frais cachés",
+    "badge": "Notaire de votre choix · Chiffrement zéro accès · Données hébergées en France · Sans frais cachés",
+    "trustChips": ["FCDDV · Fichier Central", "Paris & Co Incubateur 2026", "Acte notarié", "Arweave 200 ans", "Audit sécurité · Q3", "SAS RestAssured · Paris"],
     "howTitle": "Trois étapes. Une fois.",
     "howSub": "La mise en place prend quinze minutes. Ensuite, votre coffre veille sur l'essentiel.",
     "how": [
@@ -165,7 +166,7 @@
     "headingAccent": "votre situation.",
     "sub": "Chaque coffre est ancré dans le notariat français dès la création. Votre notaire conserve sa clé. La transmission s'exécute sans démarche supplémentaire.",
     "vaults": [
-      { "tier": "Pour vous seul(e)", "name": "Solo", "price": "€179", "plenitudePrice": "ou €279 avec Plénitude", "extra": "", "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "features": ["Chiffrement zéro accès", "Testament et documents légaux sécurisés", "Bénéficiaires multiples, dossiers séparés", "Accès héritiers vérifié au décès", "Notaire référent inclus"], "urgent": false, "isMjpm": false },
+      { "tier": "Pour vous seul(e)", "name": "Solo", "price": "€179", "plenitudePrice": "ou €279 avec Plénitude", "extra": "", "desc": "Vos volontés, vos règles. Un notaire partenaire ancre la transmission dès le premier jour.", "features": ["Chiffrement zéro accès", "Testament et documents légaux sécurisés", "Bénéficiaires multiples, dossiers séparés", "Accès héritiers vérifié au décès", "Notaire de votre choix"], "urgent": false, "isMjpm": false },
       { "tier": "Co-titulaires", "name": "À deux", "tagline": "Votre patrimoine, transmis ensemble.", "price": "€299", "priceSub": "pour les deux · à vie", "plenitudePrice": "ou €399 avec Plénitude", "extra": "", "desc": "Votre partenaire n'hérite pas automatiquement, quelle que soit la forme de votre union. Deux coffres distincts, enregistrés au FCDDV, liés par le même notaire.", "features": ["Chiffrement zéro accès", "Deux coffres distincts, un notaire commun", "Protection du conjoint survivant", "Accès croisé selon vos volontés", "Déclaration de succession pré-remplie"], "urgent": false, "isMjpm": false },
       { "tier": "Pour votre proche", "name": "Proche protégé", "price": "€349", "priceSub": "tout compris · à vie", "plenitudePrice": "Plénitude inclus", "extra": "", "desc": "Votre notaire évalue avec vous la situation de votre proche et recommande le cadre juridique adapté — arrangement familial, habilitation, ou mandat de protection future.", "features": ["Chiffrement zéro accès", "Cadre adapté : habilitation, mandat de protection, tutelle/curatelle", "Accès délégué selon votre autorité légale", "Rendez-vous notaire inclus (obligatoire)", "Historique complet des accès"], "urgent": false, "isMjpm": false }
     ],
