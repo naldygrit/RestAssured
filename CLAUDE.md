@@ -4,6 +4,25 @@ Extends `~/.claude/CLAUDE.md`. Rules here apply only in this repo. On conflict, 
 
 ---
 
+## Build philosophy — non-negotiable
+
+**Integrators of audited cryptography, never authors.**
+
+All crypto operations use mature, audited SDKs:
+- `shamir-secret-sharing` (Privy, Cure53 + Zellic audited) — Shamir 2-of-3
+- `@noble/hashes` — Argon2id KDF
+- `@noble/curves` — Pedersen commitments
+- `snarkjs` + `circom` — Merkle tree commitments where needed
+- Alchemy Account Kit / ZeroDev — ERC-4337 smart accounts
+
+`packages/crypto/` is the only place in the monorepo that may import
+cryptographic libraries. No other package writes crypto code.
+
+Run `/ultrareview` before any commit that touches `packages/crypto/` or
+`services/chain/`. No exceptions.
+
+---
+
 ## Karpathy rules — highest signal for this repo
 
 **I. Read first** — before touching any file in `packages/crypto`, `api/core`, or auth flows, read it. Check what's already imported. Never reach for a library that's been replaced.
