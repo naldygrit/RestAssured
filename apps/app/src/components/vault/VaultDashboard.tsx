@@ -216,6 +216,8 @@ export function VaultDashboard({
   // Resets server-side (ceremony/reset), then re-enters the ceremony for this vault.
   const [regenBusy, setRegenBusy] = useState(false);
   const [regenError, setRegenError] = useState<string | null>(null);
+  // Re-keying discards the master key: gate the POST behind an explicit confirm.
+  const [regenConfirm, setRegenConfirm] = useState(false);
   const canRegenerate =
     summary.notaire !== null &&
     !summary.notaire.confirmed &&
@@ -247,6 +249,8 @@ export function VaultDashboard({
   function openDrawer(s: Selected) {
     setDrawerContent(s);
     setSelected(s);
+    setRegenConfirm(false);
+    setRegenError(null);
   }
 
   // Esc closes the drawer.
@@ -751,23 +755,54 @@ export function VaultDashboard({
                 canRegenerate && (
                   <div
                     className="mt-6 rounded-lg px-4 py-4"
-                    style={{ background: "rgba(196,160,80,0.08)", border: "0.5px solid rgba(196,160,80,0.3)" }}
+                    style={{ background: "rgba(180,83,9,0.08)", border: "0.5px solid rgba(180,83,9,0.25)" }}
                   >
-                    <p className="text-[0.74rem] font-semibold" style={{ color: FOREST }}>
+                    <p className="text-[0.74rem] font-semibold" style={{ color: AMBER }}>
                       {t("regenTitle")}
                     </p>
                     <p className="mt-1.5 text-[0.72rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
                       {t("regenExplain")}
                     </p>
-                    <button
-                      type="button"
-                      onClick={handleRegenerate}
-                      disabled={regenBusy}
-                      className="mt-3 inline-flex items-center rounded-md px-3.5 py-2 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
-                      style={{ background: GOLD_DEEP, color: "#faf8f2" }}
-                    >
-                      {regenBusy ? t("regenBusy") : t("regenAction")}
-                    </button>
+                    {!regenConfirm ? (
+                      <button
+                        type="button"
+                        onClick={() => setRegenConfirm(true)}
+                        className="mt-3 inline-flex items-center gap-2 rounded-md px-3.5 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90"
+                        style={{ background: "transparent", color: AMBER, border: "1px solid rgba(180,83,9,0.4)" }}
+                      >
+                        <KeyIcon size={14} weight="regular" aria-hidden="true" />
+                        {t("regenAction")}
+                      </button>
+                    ) : (
+                      <div className="mt-3 flex flex-col gap-2">
+                        <p className="text-[0.72rem] font-semibold" style={{ color: AMBER }}>
+                          {t("regenConfirmPrompt")}
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleRegenerate}
+                            disabled={regenBusy}
+                            className="inline-flex items-center gap-2 rounded-md px-3.5 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                            style={{ background: FOREST, color: "#e8d9b0" }}
+                          >
+                            {regenBusy ? t("regenBusy") : t("regenConfirmAction")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRegenConfirm(false);
+                              setRegenError(null);
+                            }}
+                            disabled={regenBusy}
+                            className="rounded-md px-3 py-2.5 text-xs font-medium transition-opacity hover:opacity-70 disabled:opacity-50"
+                            style={{ color: "rgba(15,26,10,0.55)" }}
+                          >
+                            {t("regenCancel")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {regenError && (
                       <p className="mt-2 text-[0.72rem]" style={{ color: "#8b1a1a" }}>
                         {regenError}
