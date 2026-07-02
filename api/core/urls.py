@@ -3,6 +3,7 @@ from django.urls import path
 from core.api_views import (
     BeneficiaryListView,
     CeremonyCompleteView,
+    CeremonyResetView,
     ClientInviteAcceptView,
     ClientInviteListView,
     ClientInviteView,
@@ -65,6 +66,7 @@ urlpatterns = [
     path("vaults/<uuid:vault_id>/shards/B/release/", ShardBReleaseView.as_view(), name="shard-b-release"),
     # Session 12 — Key ceremony complete + KYC
     path("vaults/<uuid:vault_id>/ceremony/complete/", CeremonyCompleteView.as_view(), name="ceremony-complete"),
+    path("vaults/<uuid:vault_id>/ceremony/reset/", CeremonyResetView.as_view(), name="ceremony-reset"),
     path("vaults/<uuid:vault_id>/kyc/session/", KycSessionView.as_view(), name="kyc-session"),
     # Session 13 — Closure letters (vault owner)
     path("vaults/<uuid:vault_id>/closure-letters/", ClosureLettersView.as_view(), name="vault-closure-letters"),

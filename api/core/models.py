@@ -958,6 +958,7 @@ class AuditLog(models.Model):
         KYC_INITIATED = "kyc_initiated", "KYC initié"
         KYC_COMPLETED = "kyc_completed", "KYC validé"
         CEREMONY_STARTED = "ceremony_started", "Cérémonie de clés démarrée"
+        CEREMONY_RESET = "ceremony_reset", "Cérémonie de clés réinitialisée (avant remise Shard C)"
         # Session 13 — death trigger + closure letters
         TRIGGER_STATE_CHANGED = "trigger_state_changed", "État de déclenchement modifié"
         INSEE_MATCH_FLAGGED = "insee_match_flagged", "Correspondance INSEE signalée (audit)"

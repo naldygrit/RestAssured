@@ -983,6 +983,114 @@ class ShardCConfirmCustodyTest(TestCase):
         )
 
 
+class CeremonyResetTest(TestCase):
+    """
+    Shard-C recovery (review finding #4) — POST /api/v1/vaults/{id}/ceremony/reset/
+
+    Owner resets an abandoned hand-off (escrows deleted + CEREMONY_RESET audit)
+    when Shard C is undelivered and the vault is empty; refused (409) if C custody
+    is confirmed or the vault has documents; owner-only (404); auth required.
+    """
+
+    def setUp(self) -> None:
+        from django.core.cache import cache
+        cache.clear()
+
+    def _make_family_user(self, email: str):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _auth_client(self, user) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    def _vault_with_escrows(self, owner, c_delivered=False) -> Vault:
+        resp = self._auth_client(owner).post("/api/v1/vaults/", {"vault_type": "solo"}, format="json")
+        vault = Vault.objects.get(id=resp.data["id"])
+        ShareEscrow.objects.create(
+            vault=vault, shard_holder=ShareEscrow.ShardHolder.RESTASSURED,
+            shard_hash="b" * 64, delivered_at=timezone.now(), delivery_method="server_escrow",
+        )
+        ShareEscrow.objects.create(
+            vault=vault, shard_holder=ShareEscrow.ShardHolder.NOTAIRE,
+            shard_hash="c" * 64,
+            delivered_at=timezone.now() if c_delivered else None,
+            delivery_method="notaire_out_of_band",
+        )
+        return vault
+
+    def _url(self, vault) -> str:
+        return f"/api/v1/vaults/{vault.id}/ceremony/reset/"
+
+    def test_resets_when_c_undelivered_and_empty(self):
+        user = self._make_family_user("reset_ok@ra.fr")
+        vault = self._vault_with_escrows(user, c_delivered=False)
+        resp = self._auth_client(user).post(self._url(vault))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(ShareEscrow.objects.filter(vault=vault).count(), 0)
+        self.assertTrue(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.CEREMONY_RESET).exists()
+        )
+
+    def test_refuses_when_c_delivered(self):
+        user = self._make_family_user("reset_delivered@ra.fr")
+        vault = self._vault_with_escrows(user, c_delivered=True)
+        resp = self._auth_client(user).post(self._url(vault))
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(ShareEscrow.objects.filter(vault=vault).count(), 2)
+
+    def test_refuses_when_vault_has_documents(self):
+        user = self._make_family_user("reset_docs@ra.fr")
+        vault = self._vault_with_escrows(user, c_delivered=False)
+        Document.objects.create(
+            vault=vault, uploaded_by=user, name="id.pdf", mime_type="application/pdf",
+            size_bytes=1000, category="identity", encryption_key_id="k1", encrypted_storage_ref="r1",
+        )
+        resp = self._auth_client(user).post(self._url(vault))
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(ShareEscrow.objects.filter(vault=vault).count(), 2)
+
+    def test_requires_ownership(self):
+        owner = self._make_family_user("reset_owner@ra.fr")
+        other = self._make_family_user("reset_other@ra.fr")
+        vault = self._vault_with_escrows(owner, c_delivered=False)
+        resp = self._auth_client(other).post(self._url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_requires_authentication(self):
+        owner = self._make_family_user("reset_auth@ra.fr")
+        vault = self._vault_with_escrows(owner, c_delivered=False)
+        resp = APIClient().post(self._url(vault))
+        self.assertIn(resp.status_code, (401, 403))
+
+    def test_reescrow_succeeds_after_reset(self):
+        # The whole point of reset: the owner can re-run the ceremony (re-escrow
+        # B + C) with no lingering 409 from the deleted escrows.
+        user = self._make_family_user("reset_rerun@ra.fr")
+        vault = self._vault_with_escrows(user, c_delivered=False)
+        self.assertEqual(self._auth_client(user).post(self._url(vault)).status_code, 200)
+
+        content = b"\x01\x02" * 16
+        with patch("core.api_views._store_shard"):
+            resp_b = self._auth_client(user).post(
+                f"/api/v1/vaults/{vault.id}/shards/B/",
+                {
+                    "shard_b64": base64.b64encode(content).decode(),
+                    "shard_hash": hashlib.sha256(content).hexdigest(),
+                },
+                format="json",
+            )
+        self.assertEqual(resp_b.status_code, 201)
+        resp_c = self._auth_client(user).post(
+            f"/api/v1/vaults/{vault.id}/shards/C/",
+            {"shard_hash": hashlib.sha256(b"fresh-c").hexdigest()},
+            format="json",
+        )
+        self.assertEqual(resp_c.status_code, 201)
+
+
 class ShardBReleaseGateTest(TestCase):
     """
     P0 security gate — ShardBReleaseView must refuse to release Shard B unless

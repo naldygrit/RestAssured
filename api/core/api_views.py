@@ -93,6 +93,14 @@ def _load_shard(shard_hash: str) -> bytes | None:
     return path.read_bytes() if path.exists() else None
 
 
+def _delete_shard(shard_hash: str) -> None:
+    """Remove a stored shard blob (used by ceremony reset). No-op if absent —
+    Shard C has no stored blob (hash-only), so this only clears Shard B."""
+    path = _shard_path(shard_hash)
+    if path.exists():
+        path.unlink()
+
+
 # ---------------------------------------------------------------------------
 # Rate throttles — Session 9 key ceremony endpoints
 # ---------------------------------------------------------------------------
@@ -1275,6 +1283,64 @@ class CeremonyCompleteView(APIView):
             )
 
         return Response({"status": "complete"}, status=status.HTTP_200_OK)
+
+
+class CeremonyResetView(APIView):
+    """
+    POST /api/v1/vaults/{vault_id}/ceremony/reset/
+
+    Recovery for an abandoned Shard C hand-off (review finding #4). If the notaire
+    never took custody of Shard C (delivered_at is null) AND the vault has no
+    documents, delete the B + C escrows so the owner can re-run the key ceremony
+    from scratch — a fresh MEK + fresh A/B/C. This is the re-sharing recovery
+    pattern (invalidate old shares, mint new): because the vault is empty, no
+    secret is ever reconstructed and no party ever holds a 2-of-3 quorum.
+
+    Refuses (409) if C custody is already confirmed, or the vault has content
+    (re-keying encrypted content would require re-encryption — not supported here).
+    Audit is append-only: the reset is recorded, prior events are preserved.
+
+    Security:
+    - IsAuthenticated + IsFamilyUser: vault owner only (get_owned_vault → 404).
+    - ShardCeremonyThrottle: 5/hour/user.
+    """
+
+    permission_classes = [IsAuthenticated, IsFamilyUser]
+    throttle_classes = [ShardCeremonyThrottle]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = get_owned_vault(request, vault_id)
+
+        if vault.documents.exists():
+            return Response(
+                {"detail": "Réinitialisation impossible : le coffre contient déjà des documents."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        from django.db import transaction
+        with transaction.atomic():
+            escrows = list(ShareEscrow.objects.select_for_update().filter(vault=vault))
+            c_escrow = next(
+                (e for e in escrows if e.shard_holder == ShareEscrow.ShardHolder.NOTAIRE),
+                None,
+            )
+            if c_escrow is not None and c_escrow.delivered_at is not None:
+                return Response(
+                    {"detail": "Réinitialisation impossible : la clé du notaire a déjà été remise."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            for e in escrows:
+                _delete_shard(e.shard_hash)  # clears the Shard B blob; C is hash-only
+                e.delete()
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.CEREMONY_RESET,
+                metadata={"reset_by": str(request.user.id)},
+                ip_address=_get_client_ip(request),
+            )
+
+        return Response({"status": "reset"}, status=status.HTTP_200_OK)
 
 
 class KycSessionView(APIView):
