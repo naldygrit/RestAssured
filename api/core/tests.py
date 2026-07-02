@@ -1904,6 +1904,8 @@ class NotaireDashboardTest(TestCase):
         )
         resp = self._auth_client(notaire_user).get("/api/v1/notaires/dashboard/")
         self.assertEqual(resp.data["vaults"][0]["shard_c_status"], "pending")
+        # Fingerprint exposed so the notaire can compare before confirming receipt.
+        self.assertEqual(resp.data["vaults"][0]["shard_c_fingerprint"], "a" * 64)
 
     def test_shard_c_status_delivered(self):
         notaire_user, partner = self._make_notaire("dash_shardC_done@restassured.fr")
@@ -1924,6 +1926,7 @@ class NotaireDashboardTest(TestCase):
         self._make_vault(owner, partner)  # no Shard C escrow
         resp = self._auth_client(notaire_user).get("/api/v1/notaires/dashboard/")
         self.assertEqual(resp.data["vaults"][0]["shard_c_status"], "absent")
+        self.assertIsNone(resp.data["vaults"][0]["shard_c_fingerprint"])
 
     def test_only_own_vaults_returned(self):
         notaire_user1, partner1 = self._make_notaire("dash_own1@restassured.fr")

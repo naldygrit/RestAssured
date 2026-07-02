@@ -30,6 +30,7 @@ interface DossierVault {
   family_complexity: "simple" | "modérée" | "élevée";
   document_summary: DocumentSummary;
   shard_c_status: "absent" | "pending" | "delivered";
+  shard_c_fingerprint: string | null;
 }
 
 interface DashboardData {
@@ -103,14 +104,20 @@ function ComplexityBadge({ level }: { level: string }) {
 
 function ConfirmCustodyButton({
   vaultId,
+  fingerprint,
   onConfirmed,
 }: {
   vaultId: string;
+  fingerprint: string | null;
   onConfirmed: () => void;
 }) {
   const t = useTranslations("notaire");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The notaire must actively compare the Shard C fingerprint against the QR/file
+  // received out-of-band before confirming — otherwise "confirm receipt" is a
+  // rubber-stamp. Gate the confirm on this explicit check.
+  const [verified, setVerified] = useState(false);
 
   async function handleConfirm() {
     setBusy(true);
@@ -135,12 +142,29 @@ function ConfirmCustodyButton({
   }
 
   return (
-    <span className="inline-flex flex-col gap-0.5">
+    <span className="inline-flex flex-col gap-1.5">
+      {fingerprint && (
+        <span className="inline-flex flex-col gap-1 rounded-sm px-2 py-1.5" style={{ background: "rgba(196,160,80,0.06)", border: "0.5px solid rgba(196,160,80,0.2)" }}>
+          <span className="text-[9px] uppercase tracking-widest" style={{ color: "rgba(15,26,10,0.5)", fontFamily: MONO }}>
+            {t("fingerprintLabel")}
+          </span>
+          <span className="break-all text-[10px] leading-snug" style={{ color: "#0f1a0a", fontFamily: MONO }}>
+            {fingerprint}
+          </span>
+          <span className="text-[9px] leading-snug" style={{ color: "rgba(15,26,10,0.55)" }}>
+            {t("fingerprintCompare")}
+          </span>
+          <label className="mt-0.5 inline-flex cursor-pointer items-center gap-1.5 text-[10px]" style={{ color: "#0f1a0a" }}>
+            <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} className="h-3 w-3 flex-shrink-0" />
+            {t("fingerprintVerified")}
+          </label>
+        </span>
+      )}
       <button
         type="button"
         onClick={handleConfirm}
-        disabled={busy}
-        className="inline-flex w-fit items-center rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest disabled:opacity-50"
+        disabled={busy || (fingerprint !== null && !verified)}
+        className="inline-flex w-fit items-center rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest disabled:opacity-40"
         style={{
           background: "rgba(34,97,34,0.12)",
           color: "#1a5c1a",
@@ -246,7 +270,7 @@ function VaultRow({ vault, onConfirmed }: { vault: DossierVault; onConfirmed: ()
 
         {/* Confirm Shard C custody — notaire loop completion */}
         {vault.shard_c_status === "pending" && (
-          <ConfirmCustodyButton vaultId={vault.id} onConfirmed={onConfirmed} />
+          <ConfirmCustodyButton vaultId={vault.id} fingerprint={vault.shard_c_fingerprint} onConfirmed={onConfirmed} />
         )}
 
         {/* Document count */}
@@ -550,7 +574,7 @@ function DossierTableRow({ vault, onConfirmed }: { vault: DossierVault; onConfir
           );
         })()}
         {vault.shard_c_status === "pending" && (
-          <ConfirmCustodyButton vaultId={vault.id} onConfirmed={onConfirmed} />
+          <ConfirmCustodyButton vaultId={vault.id} fingerprint={vault.shard_c_fingerprint} onConfirmed={onConfirmed} />
         )}
       </div>
     </div>

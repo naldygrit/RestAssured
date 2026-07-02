@@ -357,6 +357,7 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
     family_complexity = serializers.SerializerMethodField()
     document_summary = serializers.SerializerMethodField()
     shard_c_status = serializers.SerializerMethodField()
+    shard_c_fingerprint = serializers.SerializerMethodField()
 
     class Meta:
         model = Vault
@@ -368,6 +369,7 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
             "family_complexity",
             "document_summary",
             "shard_c_status",
+            "shard_c_fingerprint",
         ]
 
     def get_owner_name(self, vault: Vault) -> str:
@@ -414,6 +416,18 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
         if escrow is None:
             return "absent"
         return "delivered" if escrow.delivered_at is not None else "pending"
+
+    def get_shard_c_fingerprint(self, vault: Vault) -> str | None:
+        """The SHA-256 hash of Shard C (never the shard itself) so the notaire can
+        compare it against the QR/file they received out-of-band before confirming
+        receipt — turns the attestation from a rubber-stamp into a real check.
+        Null when no NOTAIRE escrow exists (absent state)."""
+        escrow = next(
+            (e for e in vault.share_escrows.all()
+             if e.shard_holder == ShareEscrow.ShardHolder.NOTAIRE),
+            None,
+        )
+        return escrow.shard_hash if escrow is not None else None
 
 
 # The asset-bearing subset of Document.Category — what Patrimoine is derived from
