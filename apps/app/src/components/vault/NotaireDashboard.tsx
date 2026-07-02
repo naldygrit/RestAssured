@@ -89,6 +89,68 @@ function ComplexityBadge({ level }: { level: string }) {
 }
 
 // ---------------------------------------------------------------------------
+// Confirm Shard C custody — closes the notaire loop (flips delivered_at)
+// ---------------------------------------------------------------------------
+
+function ConfirmCustodyButton({
+  vaultId,
+  onConfirmed,
+}: {
+  vaultId: string;
+  onConfirmed: () => void;
+}) {
+  const t = useTranslations("notaire");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function handleConfirm() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const token = getAccessToken();
+      const res = await fetch(
+        `/api/v1/notaires/vaults/${vaultId}/shards/C/confirm-custody/`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      onConfirmed();
+    } catch {
+      // Surface the failure — confirming key receipt is trust-critical; the
+      // notaire must know if it did not go through.
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="inline-flex flex-col gap-0.5">
+      <button
+        type="button"
+        onClick={handleConfirm}
+        disabled={busy}
+        className="inline-flex w-fit items-center rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest disabled:opacity-50"
+        style={{
+          background: "rgba(34,97,34,0.12)",
+          color: "#1a5c1a",
+          border: "0.5px solid rgba(34,97,34,0.3)",
+          fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace",
+        }}
+      >
+        {busy ? t("confirmingCustody") : t("confirmCustody")}
+      </button>
+      {failed && (
+        <span className="text-[10px]" style={{ color: "#8b1a1a" }}>{t("confirmCustodyError")}</span>
+      )}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Vault row
 // ---------------------------------------------------------------------------
 
@@ -100,7 +162,7 @@ const VAULT_TYPE_LABEL: Record<string, string> = {
   gardien_mjpm: "Gardien (MJPM)",
 };
 
-function VaultRow({ vault }: { vault: DossierVault }) {
+function VaultRow({ vault, onConfirmed }: { vault: DossierVault; onConfirmed: () => void }) {
   const t = useTranslations("notaire");
   const dateStr = new Date(vault.created_at).toLocaleDateString("fr-FR", {
     day: "2-digit",
@@ -173,6 +235,11 @@ function VaultRow({ vault }: { vault: DossierVault }) {
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#c4a050" }} />
             {t("awaitingHandover")}
           </span>
+        )}
+
+        {/* Confirm Shard C custody — notaire loop completion */}
+        {vault.shard_c_pending && (
+          <ConfirmCustodyButton vaultId={vault.id} onConfirmed={onConfirmed} />
         )}
 
         {/* Document count */}
@@ -339,14 +406,22 @@ export function NotaireDashboard() {
                     <DossierTableHeader />
                     <div className="flex flex-col gap-2">
                       {data.vaults.map((v) => (
-                        <DossierTableRow key={v.id} vault={v} />
+                        <DossierTableRow
+                          key={v.id}
+                          vault={v}
+                          onConfirmed={() => setRefreshKey((k) => k + 1)}
+                        />
                       ))}
                     </div>
                   </div>
                   {/* Mobile — stacked cards */}
                   <div className="flex flex-col gap-3 sm:hidden">
                     {data.vaults.map((v) => (
-                      <VaultRow key={v.id} vault={v} />
+                      <VaultRow
+                        key={v.id}
+                        vault={v}
+                        onConfirmed={() => setRefreshKey((k) => k + 1)}
+                      />
                     ))}
                   </div>
                 </>
@@ -407,7 +482,7 @@ function DossierTableHeader() {
   );
 }
 
-function DossierTableRow({ vault }: { vault: DossierVault }) {
+function DossierTableRow({ vault, onConfirmed }: { vault: DossierVault; onConfirmed: () => void }) {
   const t = useTranslations("notaire");
   const complete = vault.document_summary.completeness_flag;
   const docCount = vault.document_summary.total_documents;
@@ -454,20 +529,25 @@ function DossierTableRow({ vault }: { vault: DossierVault }) {
       </div>
 
       {/* Fragment C */}
-      <span
-        className="inline-flex w-fit items-center gap-1.5 rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest"
-        style={{
-          background: vault.shard_c_pending ? "rgba(196,160,80,0.18)" : "rgba(34,97,34,0.12)",
-          color: vault.shard_c_pending ? "#7a6020" : "#1a5c1a",
-          fontFamily: MONO,
-        }}
-      >
+      <div className="flex flex-col items-start gap-1.5">
         <span
-          className="h-1.5 w-1.5 rounded-full"
-          style={{ background: vault.shard_c_pending ? "#c4a050" : "#1a5c1a" }}
-        />
-        {vault.shard_c_pending ? t("pending") : t("handedOver")}
-      </span>
+          className="inline-flex w-fit items-center gap-1.5 rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest"
+          style={{
+            background: vault.shard_c_pending ? "rgba(196,160,80,0.18)" : "rgba(34,97,34,0.12)",
+            color: vault.shard_c_pending ? "#7a6020" : "#1a5c1a",
+            fontFamily: MONO,
+          }}
+        >
+          <span
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ background: vault.shard_c_pending ? "#c4a050" : "#1a5c1a" }}
+          />
+          {vault.shard_c_pending ? t("pending") : t("handedOver")}
+        </span>
+        {vault.shard_c_pending && (
+          <ConfirmCustodyButton vaultId={vault.id} onConfirmed={onConfirmed} />
+        )}
+      </div>
     </div>
   );
 }

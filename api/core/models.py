@@ -944,6 +944,7 @@ class AuditLog(models.Model):
         SHARD_A_STORED = "shard_a_stored", "Shard A stocké (appareil)"
         SHARD_B_ESCROWED = "shard_b_escrowed", "Shard B en dépôt (serveur)"
         SHARD_C_TRANSMITTED = "shard_c_transmitted", "Shard C transmis (notaire)"
+        SHARD_C_CUSTODY_CONFIRMED = "shard_c_custody_confirmed", "Custody Shard C confirmée (notaire)"
         # Session 10 — notaire onboarding
         NOTAIRE_REGISTERED = "notaire_registered", "Notaire inscrit"
         NOTAIRE_ASSIGNED = "notaire_assigned", "Notaire assigné au coffre"
@@ -972,6 +973,7 @@ class AuditLog(models.Model):
         SHARD_RELEASE_UNLOCKED = "shard_release_unlocked", "Libération du Shard C déverrouillée"
         # Session 19 — Notaire directory + client invite
         NOTAIRE_CLIENT_INVITED = "notaire_client_invited", "Client invité par notaire"
+        NOTAIRE_OWN_INVITED = "notaire_own_invited", "Notaire personnel invité par le client"
         VAULT_PURCHASE_COMPLETED = "vault_purchase_completed", "Achat de coffre complété (Stripe)"
         MAINTENANCE_SUBSCRIPTION_CREATED = "maintenance_subscription_created", "Abonnement maintenance créé"
 

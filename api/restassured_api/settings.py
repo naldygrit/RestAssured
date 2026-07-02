@@ -137,6 +137,9 @@ REST_FRAMEWORK = {
         # Session 9: key ceremony endpoints — key ceremonies are rare, seal releases rarer
         "shard_ceremony": "5/hour",
         "shard_release": "3/hour",
+        # Notaire confirms out-of-band custody of Shard C — bounded but generous
+        # (a notaire may confirm several dossiers in one sitting)
+        "shard_confirm": "30/hour",
         # Session 10: notaire registration and Stripe session creation
         "notaire_register": "10/hour",
         "stripe_session": "20/hour",

@@ -283,6 +283,27 @@ class VaultCreateTest(TestCase):
         )
         self.assertEqual(resp.status_code, 403)
 
+    def test_own_notaire_email_persisted_as_audit(self):
+        # Finding #2: the "invite my own notaire" intent must not be silently
+        # dropped — it is recorded under the distinct NOTAIRE_OWN_INVITED action
+        # (never conflated with the notaire-invites-client flow).
+        user = self._make_family_user("own_notaire@restassured.fr")
+        resp = self._auth_client(user).post(
+            self.URL,
+            {
+                "vault_type": "solo",
+                "own_notaire_email": "maitre@etude.fr",
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201)
+        vault = Vault.objects.get(owner=user)
+        entry = AuditLog.objects.filter(
+            vault=vault, action=AuditLog.Action.NOTAIRE_OWN_INVITED
+        ).first()
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.metadata["own_notaire_email"], "maitre@etude.fr")
+
     def test_conditional_permission_created_with_default_for_solo(self):
         user = self._make_family_user("solo_cp@restassured.fr")
         payload = {
@@ -846,6 +867,120 @@ class ShardBReleaseTest(TestCase):
 
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(base64.b64decode(resp.data["shard_b64"]), shard)
+
+
+class ShardCConfirmCustodyTest(TestCase):
+    """
+    Notaire loop completion —
+    POST /api/v1/notaires/vaults/{vault_id}/shards/C/confirm-custody/
+
+    Covers: assigned notaire confirms (delivered_at set + audit created), auth
+    required, wrong/non-assigned notaire → 404, idempotent (second call → 200,
+    no duplicate audit).
+    """
+
+    VAULT_URL = "/api/v1/vaults/"
+
+    def setUp(self) -> None:
+        from django.core.cache import cache
+        cache.clear()
+
+    def _make_family_user(self, email: str):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _make_notaire_user(self, email: str) -> tuple:
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        partner = NotairePartner.objects.create(
+            user=user, etude_name="Étude Test", is_active_partner=True
+        )
+        return user, partner
+
+    def _auth_client(self, user) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    def _create_vault_with_notaire(self, owner, notaire_partner) -> Vault:
+        resp = self._auth_client(owner).post(self.VAULT_URL, {"vault_type": "solo"}, format="json")
+        self.assertEqual(resp.status_code, 201)
+        vault = Vault.objects.get(id=resp.data["id"])
+        vault.notaire = notaire_partner
+        vault.save()
+        return vault
+
+    def _escrow_shard_c(self, vault) -> ShareEscrow:
+        return ShareEscrow.objects.create(
+            vault=vault,
+            shard_holder=ShareEscrow.ShardHolder.NOTAIRE,
+            shard_hash="a" * 64,
+            delivered_at=None,
+            delivery_method="notaire_out_of_band",
+        )
+
+    def _url(self, vault) -> str:
+        return f"/api/v1/notaires/vaults/{vault.id}/shards/C/confirm-custody/"
+
+    def test_assigned_notaire_confirms_custody(self):
+        owner = self._make_family_user("confirm_owner@restassured.fr")
+        notaire_user, partner = self._make_notaire_user("confirm_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        escrow = self._escrow_shard_c(vault)
+
+        resp = self._auth_client(notaire_user).post(self._url(vault))
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["status"], "custody_confirmed")
+        escrow.refresh_from_db()
+        self.assertIsNotNone(escrow.delivered_at)
+        self.assertTrue(
+            AuditLog.objects.filter(
+                vault=vault, action=AuditLog.Action.SHARD_C_CUSTODY_CONFIRMED
+            ).exists()
+        )
+
+    def test_requires_authentication(self):
+        owner = self._make_family_user("confirm_unauth_owner@restassured.fr")
+        _, partner = self._make_notaire_user("confirm_unauth_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        self._escrow_shard_c(vault)
+        resp = APIClient().post(self._url(vault))
+        self.assertIn(resp.status_code, (401, 403))
+
+    def test_wrong_notaire_gets_404(self):
+        owner = self._make_family_user("confirm_wrong_owner@restassured.fr")
+        _, partner = self._make_notaire_user("confirm_right_notaire@restassured.fr")
+        wrong_user, _ = self._make_notaire_user("confirm_wrong_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        self._escrow_shard_c(vault)
+        resp = self._auth_client(wrong_user).post(self._url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_missing_escrow_returns_404(self):
+        owner = self._make_family_user("confirm_noescrow_owner@restassured.fr")
+        notaire_user, partner = self._make_notaire_user("confirm_noescrow_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)  # no Shard C escrow
+        resp = self._auth_client(notaire_user).post(self._url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_idempotent_second_call_no_duplicate_audit(self):
+        owner = self._make_family_user("confirm_idem_owner@restassured.fr")
+        notaire_user, partner = self._make_notaire_user("confirm_idem_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        self._escrow_shard_c(vault)
+
+        first = self._auth_client(notaire_user).post(self._url(vault))
+        self.assertEqual(first.status_code, 200)
+        second = self._auth_client(notaire_user).post(self._url(vault))
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(
+            AuditLog.objects.filter(
+                vault=vault, action=AuditLog.Action.SHARD_C_CUSTODY_CONFIRMED
+            ).count(),
+            1,
+        )
 
 
 class ShardBReleaseGateTest(TestCase):

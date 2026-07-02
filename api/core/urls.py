@@ -32,6 +32,7 @@ from core.api_views import (
     RegisterView,
     ShardBCustodyView,
     ShardBReleaseView,
+    ShardCConfirmCustodyView,
     ShardCCustodyView,
     StripeAccountView,
     StripeSessionView,
@@ -76,6 +77,8 @@ urlpatterns = [
     path("notaires/stripe/webhook/", StripeWebhookView.as_view(), name="notaire-stripe-webhook"),
     path("notaires/vaults/<uuid:vault_id>/assign/", VaultAssignNotaireView.as_view(), name="notaire-vault-assign"),
     path("notaires/dashboard/", NotaireDashboardView.as_view(), name="notaire-dashboard"),
+    # Notaire loop completion — notaire confirms out-of-band custody of Shard C
+    path("notaires/vaults/<uuid:vault_id>/shards/C/confirm-custody/", ShardCConfirmCustodyView.as_view(), name="notaire-shard-c-confirm-custody"),
     # Session 13 — Death declaration (notaire only)
     path("notaires/vaults/<uuid:vault_id>/death-declaration/", DeathDeclarationView.as_view(), name="notaire-death-declaration"),
     # Session 18 — Recovery case + fee (notaire only)

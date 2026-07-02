@@ -103,6 +103,9 @@ class VaultCreateSerializer(serializers.Serializer):
     )
     beneficiaries = BeneficiaryInputSerializer(many=True, required=False, default=list)
     notaire_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    # Finding #2: capture the "I'll invite my own notaire" intent so it is not
+    # silently dropped. We persist it as an audit record (no email automation).
+    own_notaire_email = serializers.EmailField(required=False, allow_blank=True, default="")
 
     def validate_vault_type(self, value: str) -> str:
         if value not in self.ALLOWED_TYPES:
@@ -124,6 +127,7 @@ class VaultCreateSerializer(serializers.Serializer):
         user = self.context["request"].user
         beneficiaries_data = validated_data.pop("beneficiaries", [])
         notaire = validated_data.pop("notaire_id", None)
+        own_notaire_email = validated_data.pop("own_notaire_email", "")
         default_condition = _default_condition(validated_data["vault_type"])
 
         with transaction.atomic():
@@ -153,6 +157,16 @@ class VaultCreateSerializer(serializers.Serializer):
                     actor=user,
                     action=AuditLog.Action.NOTAIRE_ASSIGNED,
                     metadata={"notaire_id": str(notaire.id), "etude_name": notaire.etude_name},
+                )
+            if own_notaire_email:
+                # Finding #2: the owner wants to invite their OWN notaire. Persist
+                # the intent (no email automation yet) under a distinct action so
+                # it is never conflated with the notaire-invites-client flow.
+                AuditLog.objects.create(
+                    vault=vault,
+                    actor=user,
+                    action=AuditLog.Action.NOTAIRE_OWN_INVITED,
+                    metadata={"own_notaire_email": own_notaire_email},
                 )
         return vault
 

@@ -105,6 +105,10 @@ class ShardReleaseThrottle(UserRateThrottle):
     scope = "shard_release"
 
 
+class ShardConfirmThrottle(UserRateThrottle):
+    scope = "shard_confirm"
+
+
 # ---------------------------------------------------------------------------
 # Shared ownership helper — defence-in-depth
 # ---------------------------------------------------------------------------
@@ -543,6 +547,57 @@ class ShardBReleaseView(APIView):
             {"shard_b64": base64.b64encode(shard_bytes).decode()},
             status=status.HTTP_200_OK,
         )
+
+
+class ShardCConfirmCustodyView(APIView):
+    """
+    POST /api/v1/notaires/vaults/{vault_id}/shards/C/confirm-custody/
+
+    Closes the notaire loop: the assigned notaire acknowledges out-of-band receipt
+    of Shard C (QR/file hand-off — SPEC §3.4). This is crypto-ADJACENT — it flips
+    the custody timestamp and writes an audit entry. It NEVER touches shard bytes,
+    encryption, or reconstruction: only ShareEscrow.delivered_at is set.
+
+    Security:
+    - IsAuthenticated + IsNotaire: notaire role only
+    - vault.notaire == request.user.notaire_profile: assigned notaire only.
+      Returns 404 for any failure — avoids leaking which vaults exist (mirrors
+      ShardBReleaseView).
+    - ShardConfirmThrottle: 30 POST/hour/user
+    - IDEMPOTENT: a second confirm returns 200 without a duplicate audit log.
+    """
+
+    permission_classes = [IsAuthenticated, IsNotaire]
+    throttle_classes = [ShardConfirmThrottle]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = _get_assigned_notaire_vault(request, vault_id)
+
+        from django.db import transaction
+        with transaction.atomic():
+            try:
+                escrow = (
+                    ShareEscrow.objects.select_for_update()
+                    .get(vault=vault, shard_holder=ShareEscrow.ShardHolder.NOTAIRE)
+                )
+            except ShareEscrow.DoesNotExist:
+                raise Http404
+
+            # Idempotent + race-safe: the row is locked for the duration of the
+            # check-and-set, so a concurrent confirm blocks here and then observes
+            # delivered_at set → 200 without a duplicate audit entry.
+            if escrow.delivered_at is None:
+                escrow.delivered_at = timezone.now()
+                escrow.save(update_fields=["delivered_at"])
+                AuditLog.objects.create(
+                    vault=vault,
+                    actor=request.user,
+                    action=AuditLog.Action.SHARD_C_CUSTODY_CONFIRMED,
+                    metadata={"confirmed_by": str(request.user.id), "shard": "C"},
+                    ip_address=_get_client_ip(request),
+                )
+
+        return Response({"status": "custody_confirmed"}, status=status.HTTP_200_OK)
 
 
 class FeatureFlagsView(APIView):
@@ -1284,7 +1339,7 @@ class DeathDeclarationThrottle(UserRateThrottle):
 # ---------------------------------------------------------------------------
 
 
-def _get_death_notaire_vault(request: Request, vault_id) -> Vault:
+def _get_assigned_notaire_vault(request: Request, vault_id) -> Vault:
     """
     Returns the vault if:
       1. The vault exists.
@@ -1328,7 +1383,7 @@ class DeathDeclarationView(APIView):
     throttle_classes = [DeathDeclarationThrottle]
 
     def get(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
         decls = DeathDeclaration.objects.filter(vault=vault)
         if not decls.exists():
             return Response(
@@ -1338,7 +1393,7 @@ class DeathDeclarationView(APIView):
         return Response(DeathDeclarationDetailSerializer(decls, many=True).data)
 
     def post(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
 
         # Idempotency — one declaration per notaire per vault (unique_together: vault + declared_by)
         existing = DeathDeclaration.objects.filter(vault=vault, declared_by=request.user).first()
@@ -1790,7 +1845,7 @@ class RecoveryCaseView(APIView):
     permission_classes = [IsActiveNotaire]
 
     def get(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
         try:
             rc = vault.recovery_case
         except RecoveryCase.DoesNotExist:
@@ -1801,7 +1856,7 @@ class RecoveryCaseView(APIView):
         return Response(RecoveryCaseDetailSerializer(rc).data)
 
     def post(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
 
         try:
             existing = vault.recovery_case
@@ -1854,7 +1909,7 @@ class RecoveryCaseApproveView(APIView):
     permission_classes = [IsActiveNotaire]
 
     def post(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
 
         try:
             rc = vault.recovery_case
@@ -1907,7 +1962,7 @@ class RecoveryFeeView(APIView):
     permission_classes = [IsActiveNotaire]
 
     def post(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
 
         try:
             rc = vault.recovery_case
