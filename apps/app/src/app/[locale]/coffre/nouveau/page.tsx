@@ -1221,11 +1221,17 @@ function VaultWizard() {
   const t = useTranslations("wizard");
   const searchParams = useSearchParams();
   const router = useRouter();
-  const [step, setStep] = useState(1);
+  // Re-key re-entry: the owner dashboard resets an abandoned Shard C hand-off
+  // (ceremony/reset) then routes here with ?regenerate=<vaultId>. We skip vault
+  // creation + the wizard steps (the vault + its notaire already exist) and jump
+  // straight to the key ceremony for that vault.
+  const regenerateVaultId = searchParams.get("regenerate");
+  const isRegen = Boolean(regenerateVaultId);
+  const [step, setStep] = useState(isRegen ? 6 : 1);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [vaultId, setVaultId] = useState<string | null>(null);
+  const [vaultId, setVaultId] = useState<string | null>(regenerateVaultId);
   const [ceremonyState, setCeremonyState] = useState<"idle" | "running" | "done" | "handoff" | "error">("idle");
   // Shard C (base64) surfaced ONCE for out-of-band delivery to the notaire.
   // Never sent to RA; cleared as soon as the owner confirms hand-off.
@@ -1478,13 +1484,14 @@ function VaultWizard() {
             className="text-xs"
             style={{ color: "rgba(232,217,176,0.4)" }}
           >
-            {t("nav.stepCounter", { step })}
+            {isRegen ? t("nav.rekeyLabel") : t("nav.stepCounter", { step })}
           </span>
           <LangToggle tone="dark" />
         </div>
       </header>
 
-      {/* Progress bar */}
+      {/* Progress bar + step pills — hidden in re-key mode (single-step re-entry) */}
+      {!isRegen && (
       <div
         className="h-0.5 w-full"
         style={{ background: "rgba(196,160,80,0.15)" }}
@@ -1494,8 +1501,10 @@ function VaultWizard() {
           style={{ width: `${(step / 6) * 100}%`, background: "#c4a050" }}
         />
       </div>
+      )}
 
       {/* Step pills */}
+      {!isRegen && (
       <div className="mx-auto w-full max-w-2xl px-4 pt-6 sm:px-6">
         <div className="flex items-center gap-2">
           {(t.raw("stepLabels") as string[]).map((label, i) => {
@@ -1551,6 +1560,19 @@ function VaultWizard() {
           })}
         </div>
       </div>
+      )}
+
+      {/* Re-key context banner */}
+      {isRegen && (
+        <div className="mx-auto w-full max-w-2xl px-4 pt-8 sm:px-6">
+          <div
+            className="rounded-sm px-4 py-3 text-xs leading-relaxed"
+            style={{ background: "rgba(196,160,80,0.1)", border: "0.5px solid rgba(196,160,80,0.3)", color: "#0f1a0a" }}
+          >
+            {t("rekey.banner")}
+          </div>
+        </div>
+      )}
 
       {/* Step content */}
       <FormProvider {...methods}>
@@ -1610,7 +1632,7 @@ function VaultWizard() {
 
             {/* Navigation */}
             <div className="mt-8 flex items-center justify-between gap-4">
-              {step > 1 ? (
+              {step > 1 && !isRegen ? (
                 <button
                   type="button"
                   onClick={goBack}
@@ -1619,6 +1641,16 @@ function VaultWizard() {
                   style={{ color: "#64748b" }}
                 >
                   {t("nav.back")}
+                </button>
+              ) : isRegen && ceremonyState === "idle" ? (
+                <button
+                  type="button"
+                  onClick={() => router.replace("/dashboard")}
+                  disabled={submitting}
+                  className="text-sm font-medium transition-opacity hover:opacity-70 disabled:opacity-40"
+                  style={{ color: "#64748b" }}
+                >
+                  {t("nav.cancel")}
                 </button>
               ) : (
                 <div />

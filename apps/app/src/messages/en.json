@@ -197,6 +197,11 @@
     "fieldHolder": "Holder",
     "fragmentHeld": "Held · custody confirmed",
     "fragmentPending": "Pending",
+    "regenTitle": "The notaire hasn't received their key yet",
+    "regenExplain": "If the key hand-off to the notaire was abandoned, you can regenerate this vault's keys. The old key is permanently discarded. Only possible while the vault is still empty.",
+    "regenAction": "Regenerate key",
+    "regenBusy": "Resetting…",
+    "regenError": "Regeneration failed. Please try again.",
     "addThisDocument": "Add this document",
     "assetDrawerNote": "An item in your estate, derived from the documents you've added.",
     "beneficiaryDrawerNote": "A person you designate to receive a share of what you pass on.",
@@ -211,12 +216,17 @@
     "stepLabels": ["Vault type", "Details", "Notary", "Acts", "Beneficiaries", "Security"],
     "nav": {
       "stepCounter": "Step {step} / 6",
+      "rekeyLabel": "Key regeneration",
       "back": "← Back",
+      "cancel": "Cancel",
       "continue": "Continue →",
       "createVault": "Create my vault →",
       "secureVault": "Secure my vault →",
       "creating": "Creating…",
       "generatingKeys": "Generating keys…"
+    },
+    "rekey": {
+      "banner": "You are regenerating this vault's key. A new master key is created and the old one — never handed to the notaire — is discarded. You'll need to hand the new fragment to your notaire."
     },
     "errors": {
       "passwordTooShort": "The password must contain at least 12 characters.",

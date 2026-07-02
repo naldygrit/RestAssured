@@ -197,6 +197,11 @@
     "fieldHolder": "Détenteur",
     "fragmentHeld": "Détenu · custody confirmée",
     "fragmentPending": "En attente",
+    "regenTitle": "Le notaire n'a pas encore reçu sa clé",
+    "regenExplain": "Si la remise de la clé au notaire a été abandonnée, vous pouvez régénérer les clés de ce coffre. L'ancienne clé est définitivement écartée. Possible uniquement tant que le coffre est vide.",
+    "regenAction": "Régénérer la clé",
+    "regenBusy": "Réinitialisation…",
+    "regenError": "La régénération a échoué. Réessayez.",
     "addThisDocument": "Ajouter ce document",
     "assetDrawerNote": "Élément de votre patrimoine, dérivé des documents que vous avez ajoutés.",
     "beneficiaryDrawerNote": "Personne que vous désignez pour recevoir une part de ce que vous transmettez.",
@@ -211,12 +216,17 @@
     "stepLabels": ["Type de coffre", "Informations", "Notaire", "Actes", "Bénéficiaires", "Sécurité"],
     "nav": {
       "stepCounter": "Étape {step} / 6",
+      "rekeyLabel": "Régénération de la clé",
       "back": "← Retour",
+      "cancel": "Annuler",
       "continue": "Continuer →",
       "createVault": "Créer mon coffre →",
       "secureVault": "Sécuriser mon coffre →",
       "creating": "Création en cours…",
       "generatingKeys": "Génération des clés…"
+    },
+    "rekey": {
+      "banner": "Vous régénérez la clé de ce coffre. Une nouvelle clé maître est créée et l'ancienne, jamais remise au notaire, est écartée. Vous devrez remettre le nouveau fragment à votre notaire."
     },
     "errors": {
       "passwordTooShort": "Le mot de passe doit contenir au moins 12 caractères.",

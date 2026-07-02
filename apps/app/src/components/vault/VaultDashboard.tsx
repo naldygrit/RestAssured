@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { apiFetch } from "@/lib/api";
 import type {
   VaultSummary,
   DocumentStatus,
@@ -205,9 +207,40 @@ export function VaultDashboard({
   onLogout: () => void;
 }) {
   const t = useTranslations("dashboard");
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("overview");
   const [selected, setSelected] = useState<Selected | null>(null);
+  // Shard C recovery: when the notaire never took custody (C undelivered) and the
+  // vault is still empty, the owner can discard the abandoned hand-off and re-key.
+  // Resets server-side (ceremony/reset), then re-enters the ceremony for this vault.
+  const [regenBusy, setRegenBusy] = useState(false);
+  const [regenError, setRegenError] = useState<string | null>(null);
+  const canRegenerate =
+    summary.notaire !== null &&
+    !summary.notaire.confirmed &&
+    summary.counts.documents === 0;
+
+  async function handleRegenerate() {
+    setRegenBusy(true);
+    setRegenError(null);
+    try {
+      const res = await apiFetch(`/api/v1/vaults/${summary.id}/ceremony/reset/`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        // 409 → C already delivered, or the vault now holds documents. Surface the
+        // server's reason; the affordance is gated but state can change under us.
+        const body = (await res.json().catch(() => ({}))) as { detail?: string };
+        throw new Error(body.detail ?? t("regenError"));
+      }
+      router.push(`/coffre/nouveau?regenerate=${summary.id}`);
+    } catch (err) {
+      setRegenError(err instanceof Error ? err.message : t("regenError"));
+      setRegenBusy(false);
+    }
+    // On success we navigate away — leave busy set so the button can't re-fire.
+  }
   // The drawer body. Set when opening (in the handler, never in an effect) and left
   // in place on close, so the content stays rendered while the panel slides out.
   const [drawerContent, setDrawerContent] = useState<Selected | null>(null);
@@ -709,6 +742,39 @@ export function VaultDashboard({
             </div>
             <div className="flex-1 overflow-y-auto px-5 py-4">
               <DrawerBody s={drawerContent} />
+              {/* Shard C recovery — only in the notaire (C) fragment drawer, and
+                  only when C is undelivered on a still-empty vault (re-key is safe
+                  when there is no encrypted content to strand). */}
+              {drawerContent.kind === "fragment" &&
+                drawerContent.data.holder === "notaire" &&
+                !drawerContent.data.held &&
+                canRegenerate && (
+                  <div
+                    className="mt-6 rounded-lg px-4 py-4"
+                    style={{ background: "rgba(196,160,80,0.08)", border: "0.5px solid rgba(196,160,80,0.3)" }}
+                  >
+                    <p className="text-[0.74rem] font-semibold" style={{ color: FOREST }}>
+                      {t("regenTitle")}
+                    </p>
+                    <p className="mt-1.5 text-[0.72rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
+                      {t("regenExplain")}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleRegenerate}
+                      disabled={regenBusy}
+                      className="mt-3 inline-flex items-center rounded-md px-3.5 py-2 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                      style={{ background: GOLD_DEEP, color: "#faf8f2" }}
+                    >
+                      {regenBusy ? t("regenBusy") : t("regenAction")}
+                    </button>
+                    {regenError && (
+                      <p className="mt-2 text-[0.72rem]" style={{ color: "#8b1a1a" }}>
+                        {regenError}
+                      </p>
+                    )}
+                  </div>
+                )}
             </div>
           </>
         )}
