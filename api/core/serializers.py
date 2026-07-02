@@ -403,9 +403,14 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
         - "pending":   escrow exists, awaiting out-of-band hand-off confirmation.
         - "delivered": escrow exists, custody confirmed (delivered_at set).
         """
-        escrow = ShareEscrow.objects.filter(
-            vault=vault, shard_holder=ShareEscrow.ShardHolder.NOTAIRE
-        ).first()
+        # Iterate the prefetched share_escrows (NotaireDashboardView prefetches
+        # them) rather than a fresh per-vault query — no N+1. unique_together
+        # (vault, shard_holder) guarantees at most one NOTAIRE escrow.
+        escrow = next(
+            (e for e in vault.share_escrows.all()
+             if e.shard_holder == ShareEscrow.ShardHolder.NOTAIRE),
+            None,
+        )
         if escrow is None:
             return "absent"
         return "delivered" if escrow.delivered_at is not None else "pending"

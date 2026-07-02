@@ -2518,6 +2518,32 @@ class CeremonyCompleteTest(TestCase):
             AuditLog.objects.filter(vault=vault, action=AuditLog.Action.MEK_GENERATED).count(), 2
         )
 
+    def test_idempotent_after_reset_before_any_completion(self):
+        # Edge of the generation-counter idempotency: if a reset happens BEFORE
+        # any completion (escrows escrowed, ceremony/complete never called),
+        # reset_count runs ahead of mek_count. A duplicate complete after the
+        # subsequent first completion must still be idempotent (exactly one new
+        # MEK_GENERATED), not emit a second.
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        # Escrow B+C but never complete; then reset (reset_count=1, mek_count=0).
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        self.assertEqual(client.post(f"/api/v1/vaults/{vault.id}/ceremony/reset/").status_code, 200)
+
+        # Re-escrow, complete, then a duplicate complete (network retry).
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        self.assertEqual(client.post(self._url(vault)).status_code, 200)
+        self.assertEqual(client.post(self._url(vault)).status_code, 200)
+
+        self.assertEqual(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.MEK_GENERATED).count(), 1
+        )
+
 
 class KycSessionTest(TestCase):
     """

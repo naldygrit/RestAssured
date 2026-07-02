@@ -128,7 +128,7 @@
     "incomplete": "incomplet",
     "pending": "En attente",
     "handedOver": "Remis",
-    "shardCAbsent": "Cérémonie en cours",
+    "shardCAbsent": "Aucun fragment",
     "confirmCustody": "Confirmer la réception de la clé",
     "confirmingCustody": "Confirmation…",
     "confirmCustodyError": "Échec de la confirmation. Réessayez.",

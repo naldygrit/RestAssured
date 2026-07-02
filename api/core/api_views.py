@@ -1249,33 +1249,45 @@ class CeremonyCompleteView(APIView):
     def post(self, request: Request, vault_id) -> Response:
         vault = get_owned_vault(request, vault_id)
 
-        has_b = ShareEscrow.objects.filter(
-            vault=vault, shard_holder=ShareEscrow.ShardHolder.RESTASSURED
-        ).exists()
-        has_c = ShareEscrow.objects.filter(
-            vault=vault, shard_holder=ShareEscrow.ShardHolder.NOTAIRE
-        ).exists()
-
-        if not (has_b and has_c):
-            return Response(
-                {"detail": "Shards B et C doivent être escrowés avant la fin de la cérémonie."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Idempotency keyed on ceremony *generation*, not the mere existence of a
-        # historical MEK_GENERATED row. Each CeremonyReset invalidates the prior
-        # MEK; a re-run must emit a fresh attestation. The current ceremony is
-        # already attested iff there are more completions than resets.
-        mek_count = AuditLog.objects.filter(
-            vault=vault, action=AuditLog.Action.MEK_GENERATED
-        ).count()
-        reset_count = AuditLog.objects.filter(
-            vault=vault, action=AuditLog.Action.CEREMONY_RESET
-        ).count()
-        if mek_count > reset_count:
-            return Response({"status": "already_complete"}, status=status.HTTP_200_OK)
-
         with transaction.atomic():
+            # Lock the vault's escrow rows for the whole check-and-attest. This
+            # serializes ceremony/complete against (a) a second concurrent
+            # complete and (b) a concurrent ceremony/reset — which also takes
+            # select_for_update on these rows — so the idempotency decision and
+            # the attestation write cannot interleave.
+            escrows = list(ShareEscrow.objects.select_for_update().filter(vault=vault))
+            holders = {e.shard_holder for e in escrows}
+            has_b = ShareEscrow.ShardHolder.RESTASSURED in holders
+            has_c = ShareEscrow.ShardHolder.NOTAIRE in holders
+            if not (has_b and has_c):
+                return Response(
+                    {"detail": "Shards B et C doivent être escrowés avant la fin de la cérémonie."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Idempotency keyed on ceremony *generation*, resolved by ORDERING
+            # rather than counting: the current generation is already attested iff
+            # a MEK_GENERATED exists *after* the most recent CEREMONY_RESET (or
+            # ever, if there has been no reset). Counting (mek > reset) breaks when
+            # a reset precedes any completion — escrows are created by independent
+            # store endpoints, so a vault can be reset before ceremony/complete is
+            # ever called, permanently offsetting the counter.
+            last_reset_at = (
+                AuditLog.objects.filter(
+                    vault=vault, action=AuditLog.Action.CEREMONY_RESET
+                )
+                .order_by("-created_at")
+                .values_list("created_at", flat=True)
+                .first()
+            )
+            mek_qs = AuditLog.objects.filter(
+                vault=vault, action=AuditLog.Action.MEK_GENERATED
+            )
+            if last_reset_at is not None:
+                mek_qs = mek_qs.filter(created_at__gt=last_reset_at)
+            if mek_qs.exists():
+                return Response({"status": "already_complete"}, status=status.HTTP_200_OK)
+
             AuditLog.objects.create(
                 vault=vault,
                 actor=request.user,
