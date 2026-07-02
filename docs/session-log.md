@@ -1767,3 +1767,22 @@ tagged to the Base Sepolia deploy. Deferred; not started this session.
 
 **Branch state:** merge-ready after counsel returns on #5/#6 (death-trigger
 validation) and B3/B4 (Shard C custody). No code blockers outstanding.
+
+---
+
+## Tooling/config — 2026-07-02
+
+CLAUDE.md family refresh (global + RestAssured + Didactik) to the new
+SPEED/CAUTION tiered model; project files now extend ~/.claude/CLAUDE.md.
+
+Two catches worth remembering:
+- The replacement RestAssured draft had dropped the Session scope index +
+  OUT-OF-SCOPE session-gating list. Re-appended verbatim before overwrite.
+  (Also recovered: CORS-wildcard non-negotiable → global; audited-SDK roster
+  → RestAssured Build philosophy.)
+- Found an accidental `git init` at $HOME (2025-07-28, Anchor scaffolder),
+  no commits/remote/branches but 8,132 dangling blobs from a stray `git add`
+  that hashed home-dir contents (potential .ssh/.aws secrets). Removed
+  /home/grit/.git. Nested project repos unaffected.
+
+Commits: 05d5590, 77bd0e8 (RestAssured CLAUDE.md).
