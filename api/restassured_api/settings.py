@@ -10,6 +10,7 @@ from pathlib import Path
 
 import os
 import sys
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -299,6 +300,31 @@ LA_POSTE_SANDBOX: bool = os.environ.get("LA_POSTE_SANDBOX", "false").lower() == 
 # ---------------------------------------------------------------------------
 ARWEAVE_SIDECAR_URL: str | None = os.environ.get("ARWEAVE_SIDECAR_URL")
 ARWEAVE_GATEWAY_URL: str = os.environ.get("ARWEAVE_GATEWAY_URL", "https://arweave.net")
+
+
+def _require_arweave_counsel_clearance(sidecar_url, debug, counsel_cleared):
+    """Fail closed at boot: refuse to start a production server with an Arweave
+    sidecar configured (which switches arweave.py out of mock mode into real,
+    immutable, public uploads) unless counsel has explicitly cleared the GDPR/LIL
+    right-to-erasure conflict. Deliberate exception to this repo's fail-at-use
+    convention — an immutable write cannot be walked back, so a deploy refusing to
+    boot is far cheaper than discovering the gap at a grieving heir's first upload.
+    Pure predicate so the four-combination matrix stays cheap to test without
+    reloading settings."""
+    if sidecar_url and not debug and not counsel_cleared:
+        raise ImproperlyConfigured(
+            "ARWEAVE_SIDECAR_URL is set but ARWEAVE_COUNSEL_CLEARED is not 'true'. "
+            "Real Arweave uploads are immutable/public and gated on GDPR-erasure "
+            "counsel clearance (pre-Session-14). Unset ARWEAVE_SIDECAR_URL to stay "
+            "in mock mode, or set ARWEAVE_COUNSEL_CLEARED=true once counsel signs off."
+        )
+
+
+_require_arweave_counsel_clearance(
+    ARWEAVE_SIDECAR_URL,
+    DEBUG,
+    os.environ.get("ARWEAVE_COUNSEL_CLEARED", "").lower() == "true",
+)
 
 # ---------------------------------------------------------------------------
 # Session 20/21 — Audit-log anchoring (via chain sidecar)

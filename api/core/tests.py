@@ -17,7 +17,7 @@ import stripe
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.http import JsonResponse
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import path, reverse
@@ -27,6 +27,7 @@ from rest_framework.settings import api_settings
 
 from core.admin_invite import create_and_send_invite
 from core.api_views import LoginThrottle, _get_client_ip
+from restassured_api.settings import _require_arweave_counsel_clearance
 from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services.recovery import can_release_shard_c
 from core.middleware import JurisdictionMiddleware
@@ -139,6 +140,34 @@ class ClientIpHopTest(TestCase):
         # No trusted proxy → X-Forwarded-For is untrusted noise; use REMOTE_ADDR.
         with patch.object(api_settings, "NUM_PROXIES", 0):
             self.assertEqual(self._ip("9.9.9.9, 203.0.113.7"), "10.0.0.1")
+
+
+class ArweaveCounselGateTest(TestCase):
+    """G1 — the boot guard refuses to start a production server with an Arweave
+    sidecar configured (real, immutable, public uploads) until counsel has
+    cleared the GDPR-erasure conflict. Tested as a pure predicate so all four
+    config combinations stay cheap to verify without reloading settings."""
+
+    def test_configured_prod_without_clearance_refuses_boot(self):
+        with self.assertRaises(ImproperlyConfigured):
+            _require_arweave_counsel_clearance(
+                "http://sidecar:4000", debug=False, counsel_cleared=False
+            )
+
+    def test_configured_prod_with_clearance_boots(self):
+        _require_arweave_counsel_clearance(
+            "http://sidecar:4000", debug=False, counsel_cleared=True
+        )  # no raise
+
+    def test_configured_debug_boots(self):
+        # Local dev against a sidecar is not blocked.
+        _require_arweave_counsel_clearance(
+            "http://sidecar:4000", debug=True, counsel_cleared=False
+        )  # no raise
+
+    def test_unconfigured_boots(self):
+        # Mock mode (no sidecar URL) — the default state — always boots.
+        _require_arweave_counsel_clearance(None, debug=False, counsel_cleared=False)  # no raise
 
 
 class InviteHijackTest(TestCase):
