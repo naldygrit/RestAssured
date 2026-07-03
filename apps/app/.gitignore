@@ -32,6 +32,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# ...but the documented template IS committed (no secrets), matching
+# api/.env.example and services/chain/.env.example.
+!.env.example
 
 # vercel
 .vercel

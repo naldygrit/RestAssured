@@ -69,6 +69,33 @@ apps/app needs the same behavior.
 
 ---
 
+### Drop `${API_BASE}` prefix on the 3 cross-origin API callers (same class as B2)
+
+`apps/app` mostly calls `apiFetch("/api/v1/...")` with **relative** paths, which
+the `next.config.ts` rewrite proxies same-origin to Django (no CORS, first-party
+cookie). Three callers instead prepend `${API_BASE}` where
+`API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"`:
+
+- `apps/app/src/components/vault/KycVerificationWidget.tsx`
+- `apps/app/src/app/[locale]/verify-email/page.tsx`
+- `apps/app/src/app/[locale]/coffre/nouveau/page.tsx`
+
+**Same severity as B2, same failure mode.** `NEXT_PUBLIC_API_URL` is set nowhere
+in the repo (no env example, no deploy config) and `NEXT_PUBLIC_*` inlines at
+**build** time — so a production build defaults these three to
+`http://localhost:8000`, which does not exist in the user's browser. This is the
+exact bug B2 fixed for the server-side rewrite, still latent on the browser side.
+
+**Fix (its own propose → diff → gate cycle):** drop the `${API_BASE}` prefix so
+these three call relative `/api/*` like every other caller and ride the same
+rewrite — do **NOT** set `NEXT_PUBLIC_API_URL`. Setting it would repoint the
+browser cross-origin, reintroducing the CORS + SameSite-cookie coupling that D5
+deliberately kept out of scope. Removing the prefix is strictly a
+consistency/no-cross-origin change. After the change, `NEXT_PUBLIC_API_URL`
+should be deleted entirely so the dead default can't mislead.
+
+---
+
 ## CRYPTO-CUSTODY (Shard B envelope — from B1, commit `024bf9a`, 2026-07-03)
 
 Surfaced by the B1 substitute-review council. B1 itself is committed + tested
