@@ -1954,3 +1954,87 @@ mid-gate (`gpt-5.2-pro` codereview 402'd). Substitute review that actually ran:
 that commit.**
 
 Follow-ups (code + counsel + deploy/launch) recorded in `docs/deferred-items.md`.
+
+---
+
+## Production-readiness batch — B2/B3/B4/G1 + deploy checklist (2026-07-03)
+
+**Branch:** `feat/mjpm-page` · **Commits:** `8ef4443` → `368a30e` → `4f7e7e8` → `376206e` → `dabaf7c` · **Tests:** 451 → 458, no regressions · nothing pushed
+
+Four independent blocking items from the production-readiness audit, run as one
+batch with per-item propose→diff→approve→gate. None touched `packages/crypto` or
+`services/chain`, so `/ultrareview` was not mandated here (B1's elevated trigger
+is untouched).
+
+**Built**
+- **B2 `8ef4443`** — `apps/app/next.config.ts`: hardcoded `http://localhost:8000`
+  rewrite destination → `process.env.DJANGO_ORIGIN ?? localhost`. Browser keeps
+  calling same-origin `/api/*`; only the server-side proxy target moves (no
+  CORS/SameSite change). Added `apps/app/.env.example` + a `!.env.example`
+  `.gitignore` negation (the `.env*` rule was over-broad). Flagged the 3
+  browser-side `${API_BASE}` (`NEXT_PUBLIC_API_URL`) callers in
+  `deferred-items.md` as the same latent prod bug on the client side.
+- **B3 `368a30e`** — login brute-force guard + trusted-proxy hop, landed together
+  (D3 coupling). `LoginThrottle(AnonRateThrottle)` @ 10/min per trusted-hop IP on
+  `CookieTokenObtainPairView`; `NUM_PROXIES` (env-driven, default 0) in
+  `REST_FRAMEWORK`; `_get_client_ip` rewritten to delegate to DRF's
+  `BaseThrottle.get_ident` so the throttle key and audit-log IP are one
+  non-spoofable source (prior `split(",")[0]` took the client-controlled leftmost
+  XFF entry). Tests: login 429 after limit; `_get_client_ip` picks the trusted
+  hop, not a spoofed prefix, at NUM_PROXIES=1 and REMOTE_ADDR at 0.
+- **B4 `4f7e7e8`** — `AUTH_COOKIE_SAMESITE` `Strict` → `Lax`. Strict withheld the
+  refresh cookie on cross-site top-level nav, bouncing logged-in users arriving
+  via email/invite links; Lax fixes that while still withholding on cross-site
+  POST/subrequests. Refresh is a same-origin fetch + HttpOnly/Secure, so CSRF
+  exposure is nil; `app.*`/`api.*` are same-site so Strict never gated them.
+  `CookieAuthTest` now pins `samesite=Lax`.
+- **G1 `376206e`** — fail-closed Arweave counsel gate at BOOT.
+  `_require_arweave_counsel_clearance` pure predicate called at settings load:
+  prod (DEBUG=False) refuses to boot with `ARWEAVE_SIDECAR_URL` set unless
+  `ARWEAVE_COUNSEL_CLEARED=true`. Deliberate exception to the repo's fail-at-use
+  convention, justified on recoverability (a refused deploy is a 5-min fix; an
+  immutable public write is not). 4-combo predicate tests + end-to-end refusal
+  proof; `ARWEAVE_COUNSEL_CLEARED` documented.
+- **Deploy checklist `dabaf7c`** — `deferred-items.md → DEPLOY` spelling out what
+  breaks *silently* for both env vars, and hardened G1's boot-error message so a
+  deployer can't reflexively set the clearance flag to silence it.
+
+**Decided**
+- Delegate `_get_client_ip` to DRF `get_ident` (integrators-not-authors; single
+  IP source) over a hand-rolled or parallel reimplementation.
+- Login rate 10/min (not 5/min — NAT false-positive risk outweighs marginal
+  gain); per-username throttle deferred as a stronger second layer.
+- G1 fails at boot, not at use — recoverability asymmetry (same reasoning as B1).
+- G1 guard as a pure predicate so its 4-combo matrix stays cheaply testable.
+- Stakes belong in `deferred-items.md`, references in `.env.example`.
+
+**Problems**
+- `apps/app/.gitignore` `.env*` swallowed the template → fixed with `!.env.example`
+  (matches api/ + services/chain/ convention). `git check-ignore -v` mis-reports
+  exit with negations; confirmed via `git status`.
+- In-class `import ... as _gate` would bind `self` as the first arg → moved to a
+  module-level import + direct call before running.
+- Pre-existing unrelated `api/.env.example` hunks (AUDIT_CHAIN_HMAC_KEY doc +
+  Vercel→OVH rename) kept out of every commit via `git add -p` selective staging.
+- G1 error message read as a mechanical unblock → hardened to name it a legal
+  sign-off (user-flagged).
+
+**Open**
+- **B1 `/ultrareview` re-run on quota reset** (elevated trigger on `024bf9a`) —
+  unchanged; this batch added nothing to that gate.
+- **`CUSTODY_DOWNGRADE` → real alerting** — only hard pre-ship item; no sink yet.
+- Deploy runbook must require **written counsel sign-off** before
+  `ARWEAVE_COUNSEL_CLEARED` is set; **`NUM_PROXIES` must be set to the real hop
+  count** in prod (default 0 silently re-breaks B3). Both in `deferred-items.md → DEPLOY`.
+- Drop `${API_BASE}` prefix on the 3 browser-side callers (own cycle).
+- Pre-existing uncommitted: the 2 `api/.env.example` hunks, `SPEC.md`, untracked
+  sketch routes + draft docs. `useRovingFocus` extraction + sketch keep/delete still parked.
+
+**Next session:** re-run `/ultrareview` on `024bf9a` the moment quota resets
+(user-triggered — I can't launch it); treat any finding as a hotfix. Otherwise
+pick up the `CUSTODY_DOWNGRADE` alerting sink (the one hard pre-ship item). Watch
+outs: `/ultrareview` is mandated only for `packages/crypto` + `services/chain`;
+selective-stage `api/.env.example` so the 2 pre-existing hunks stay out; the
+NUM_PROXIES / ARWEAVE_COUNSEL_CLEARED prod gotchas are in `deferred-items.md → DEPLOY`.
+
+---
