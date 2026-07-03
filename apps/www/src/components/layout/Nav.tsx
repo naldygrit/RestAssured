@@ -20,6 +20,8 @@ const NAV_LINKS = [
 export function Nav() {
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const hamburgerRef = useRef<HTMLButtonElement>(null);
   const locale = useLocale();
   const isEn = locale === "en";
 
@@ -36,6 +38,34 @@ export function Nav() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  // Mobile disclosure menu — dismiss + focus behavior. This is a disclosure
+  // dropdown, NOT a modal dialog: no focus trap / scroll lock / backdrop.
+  // Escape and outside pointer close it; focus moves to the first item on open
+  // and back to the toggle on Escape. (See onBlur below for focus-out close.)
+  useEffect(() => {
+    if (!open) return;
+    menuRef.current?.querySelector<HTMLElement>("a, button")?.focus();
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        hamburgerRef.current?.focus();
+      }
+    }
+    function onPointerDown(e: PointerEvent) {
+      const target = e.target as Node;
+      if (!menuRef.current?.contains(target) && !hamburgerRef.current?.contains(target)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open]);
 
   const ctaLabel = isEn ? "Prepare my estate" : "Préparer ma transmission";
   const signInLabel = isEn ? "Sign in" : "Se connecter";
@@ -95,9 +125,11 @@ export function Nav() {
       <div className="ml-auto pointer-events-auto flex items-center gap-2 lg:hidden">
         <LocaleSwitcher />
         <button
+          ref={hamburgerRef}
           onClick={() => setOpen((v) => !v)}
           aria-label={open ? (isEn ? "Close menu" : "Fermer le menu") : (isEn ? "Open menu" : "Ouvrir le menu")}
           aria-expanded={open}
+          aria-controls="mobile-menu"
           className="flex h-8 w-8 flex-col items-center justify-center gap-1.5 rounded focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
         >
           <span className="block h-0.5 w-5 transition-[transform,opacity] duration-200"
@@ -113,6 +145,11 @@ export function Nav() {
       <AnimatePresence>
         {open && (
           <motion.div
+            ref={menuRef}
+            id="mobile-menu"
+            onBlur={(e) => {
+              if (!menuRef.current?.contains(e.relatedTarget as Node)) setOpen(false);
+            }}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
