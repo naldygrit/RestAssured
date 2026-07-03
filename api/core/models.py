@@ -896,6 +896,8 @@ class ShareEscrow(models.Model):
     # RA relays it and CANNOT open it — only the notaire's private key can. Empty
     # in the out-of-band flow (RA holds only shard_hash). Never the plaintext shard.
     sealed_c = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = "Share Escrow"
