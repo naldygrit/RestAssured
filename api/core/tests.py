@@ -86,6 +86,10 @@ class CookieAuthTest(TestCase):
         self.assertIn("refresh_token", resp.cookies)
         cookie = resp.cookies["refresh_token"]
         self.assertTrue(cookie["httponly"], "refresh_token cookie must be HttpOnly")
+        self.assertEqual(
+            cookie["samesite"], "Lax",
+            "refresh cookie must be SameSite=Lax so email/external links keep the session",
+        )
 
 
 class LoginThrottleTest(TestCase):

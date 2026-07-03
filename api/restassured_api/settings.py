@@ -190,7 +190,15 @@ SIMPLE_JWT = {
 # ---------------------------------------------------------------------------
 AUTH_COOKIE_NAME = "refresh_token"
 AUTH_COOKIE_SECURE = not DEBUG
-AUTH_COOKIE_SAMESITE = "Strict"
+# Lax (not Strict): the refresh cookie is the middleware's session-presence
+# signal, and Strict withholds it on cross-site top-level navigation — a
+# logged-in user arriving via an email/verify or notaire-invite link would be
+# bounced to login. Lax sends it on top-level GET nav but still withholds on
+# cross-site POST/subrequests; the refresh flow is a same-origin fetch, so CSRF
+# exposure is nil. (app.*/api.* are same-site under the shared registrable
+# domain, so Strict never gated our own subdomains — it only broke real
+# cross-site arrivals.)
+AUTH_COOKIE_SAMESITE = "Lax"
 AUTH_COOKIE_DOMAIN = os.environ.get("AUTH_COOKIE_DOMAIN") or None
 
 # ---------------------------------------------------------------------------
