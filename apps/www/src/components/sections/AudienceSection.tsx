@@ -5,7 +5,8 @@
  * Default tab = familles, so the majority audience never has to click.
  * Copy reconciled to the B10 voice (no "sans friction" overclaim).
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { Button } from "@restassured/ui";
 import { APP_URL } from "@/lib/appUrl";
@@ -128,6 +129,27 @@ export function AudienceSection({ locale }: { locale: string }) {
   const [tab, setTab] = useState<"familles" | "notaires">("familles");
   const panel = tab === "familles" ? c.familles : c.notaires;
   const isFamilles = tab === "familles";
+  const reducedMotion = useReducedMotion();
+
+  // Roving tab keyboard nav (automatic activation): ←/→ wrap, Home/End to ends.
+  // Shares shape with FaqAccordion + TimelineSection — see useRovingFocus follow-up.
+  const tabKeys = ["familles", "notaires"] as const;
+  const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
+  function onTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+    const n = tabKeys.length;
+    const cur = tabKeys.indexOf(tab);
+    let next: number;
+    switch (e.key) {
+      case "ArrowRight": next = (cur + 1) % n; break;
+      case "ArrowLeft":  next = (cur - 1 + n) % n; break;
+      case "Home":       next = 0; break;
+      case "End":        next = n - 1; break;
+      default: return;
+    }
+    e.preventDefault();
+    setTab(tabKeys[next]);
+    tabsRef.current[next]?.focus();
+  }
 
   return (
     <section className="bg-ra-parchment py-20 sm:py-28" style={{ borderTop: "0.5px solid rgba(196,160,80,0.15)" }}>
@@ -137,25 +159,40 @@ export function AudienceSection({ locale }: { locale: string }) {
 
         {/* segmented toggle */}
         <div role="tablist" aria-label={c.title} className="mt-6 inline-flex rounded-full p-1" style={{ background: "rgba(15,26,10,0.06)", border: "0.5px solid rgba(15,26,10,0.1)" }}>
-          {([["familles", c.tabFamilles], ["notaires", c.tabNotaires]] as const).map(([key, label]) => {
+          {([["familles", c.tabFamilles], ["notaires", c.tabNotaires]] as const).map(([key, label], i) => {
             const active = tab === key;
             return (
               <button
                 key={key}
+                ref={(el) => {
+                  tabsRef.current[i] = el;
+                }}
                 role="tab"
+                id={`aud-tab-${key}`}
+                aria-controls="aud-panel"
                 aria-selected={active}
+                tabIndex={active ? 0 : -1}
                 onClick={() => setTab(key)}
-                className="rounded-full px-5 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2"
-                style={active ? { background: "#0f1a0a", color: "#e8d9b0", boxShadow: "0 4px 14px -6px rgba(15,26,10,0.5)" } : { background: "transparent", color: "rgba(15,26,10,0.55)" }}
+                onKeyDown={onTabKeyDown}
+                className="relative rounded-full px-5 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2"
+                style={{ color: active ? "#e8d9b0" : "rgba(15,26,10,0.55)" }}
               >
-                {label}
+                {active && (
+                  <motion.span
+                    layoutId="aud-tab-indicator"
+                    className="absolute inset-0 rounded-full"
+                    style={{ background: "#0f1a0a", boxShadow: "0 4px 14px -6px rgba(15,26,10,0.5)" }}
+                    transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 400, damping: 32 }}
+                  />
+                )}
+                <span className="relative z-10">{label}</span>
               </button>
             );
           })}
         </div>
 
         {/* panel */}
-        <div role="tabpanel" className="mt-9 grid grid-cols-1 items-start gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12">
+        <div role="tabpanel" id="aud-panel" aria-labelledby={`aud-tab-${tab}`} className="mt-9 grid grid-cols-1 items-start gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-widest text-ra-gold-ink">{panel.who}</p>
             <h3 className="mt-2 text-2xl font-medium leading-snug tracking-tight text-ra-forest text-balance sm:text-3xl" style={serif}>{panel.h3}</h3>

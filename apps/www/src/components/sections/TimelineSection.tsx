@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { motion, useReducedMotion } from "motion/react";
 
@@ -10,6 +10,25 @@ export function TimelineSection() {
   const steps = t.raw("steps") as Step[];
   const [active, setActive] = useState(0);
   const reducedMotion = useReducedMotion();
+
+  // Roving tab keyboard nav (automatic activation): ←/→ wrap, Home/End to ends.
+  // NOTE: same shape as FaqAccordion + AudienceSection — extract a shared
+  // useRovingFocus hook (with optional onActivate) once past the visible-defect steps.
+  const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
+  function onTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+    const n = steps.length;
+    let next: number;
+    switch (e.key) {
+      case "ArrowRight": next = (active + 1) % n; break;
+      case "ArrowLeft":  next = (active - 1 + n) % n; break;
+      case "Home":       next = 0; break;
+      case "End":        next = n - 1; break;
+      default: return;
+    }
+    e.preventDefault();
+    setActive(next);
+    tabsRef.current[next]?.focus();
+  }
 
   return (
     <section
@@ -49,11 +68,20 @@ export function TimelineSection() {
               transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
             />
           </svg>
-          <div className="relative flex justify-between">
+          <div role="tablist" aria-label={t("heading")} className="relative flex justify-between">
             {steps.map(({ label }, i) => (
               <motion.button
                 key={i}
+                ref={(el) => {
+                  tabsRef.current[i] = el;
+                }}
+                role="tab"
+                id={`tl-tab-${i}`}
+                aria-controls={`tl-panel-${i}`}
+                aria-selected={active === i}
+                tabIndex={active === i ? 0 : -1}
                 onClick={() => setActive(i)}
+                onKeyDown={onTabKeyDown}
                 className="flex flex-col items-center gap-1.5 px-1 sm:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest rounded"
                 initial={reducedMotion ? false : { opacity: 0, y: 10 }}
                 whileInView={reducedMotion ? undefined : { opacity: 1, y: 0 }}
@@ -86,7 +114,11 @@ export function TimelineSection() {
         </div>
         <motion.div
           key={active}
-          className="mt-6 rounded-sm p-5 sm:p-6"
+          role="tabpanel"
+          id={`tl-panel-${active}`}
+          aria-labelledby={`tl-tab-${active}`}
+          tabIndex={0}
+          className="mt-6 rounded-sm p-5 sm:p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ra-forest"
           style={{ background: "#1a2410", border: "0.5px solid rgba(196,160,80,0.2)" }}
           initial={reducedMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
