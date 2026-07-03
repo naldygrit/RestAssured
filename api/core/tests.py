@@ -23,8 +23,10 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import path, reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
+from rest_framework.settings import api_settings
 
 from core.admin_invite import create_and_send_invite
+from core.api_views import LoginThrottle, _get_client_ip
 from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services.recovery import can_release_shard_c
 from core.middleware import JurisdictionMiddleware
@@ -52,6 +54,10 @@ class CookieAuthTest(TestCase):
     """
 
     def setUp(self):
+        # Clear DRF throttle cache — LoginThrottle now keys the login endpoint by
+        # IP, and throttle history persists across test methods via the cache.
+        from django.core.cache import cache
+        cache.clear()
         self.client = APIClient()
         self.user = User.objects.create_user(
             username="alice@restassured.fr",
@@ -80,6 +86,55 @@ class CookieAuthTest(TestCase):
         self.assertIn("refresh_token", resp.cookies)
         cookie = resp.cookies["refresh_token"]
         self.assertTrue(cookie["httponly"], "refresh_token cookie must be HttpOnly")
+
+
+class LoginThrottleTest(TestCase):
+    """B3 — the login endpoint is rate-limited per trusted-hop IP as a
+    brute-force / credential-stuffing guard. The throttle runs before the view,
+    so every POST counts whether the credentials are valid or not — an attacker
+    spraying wrong passwords is stopped exactly like one guessing right."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.client = APIClient()
+        self.url = reverse("token-obtain")
+
+    def test_login_throttled_after_limit(self):
+        creds = {"username": "nobody@restassured.fr", "password": "wrong"}
+        # Squeeze the rate to 2/min so the 3rd attempt trips the limit.
+        with patch.dict(LoginThrottle.THROTTLE_RATES, {"auth_login": "2/minute"}):
+            r1 = self.client.post(self.url, creds, format="json")
+            r2 = self.client.post(self.url, creds, format="json")
+            r3 = self.client.post(self.url, creds, format="json")
+        self.assertEqual(r1.status_code, 401)
+        self.assertEqual(r2.status_code, 401)
+        self.assertEqual(
+            r3.status_code, 429,
+            "3rd login within the 2/min window must be throttled",
+        )
+
+
+class ClientIpHopTest(TestCase):
+    """B3 — _get_client_ip must read the trusted NUM_PROXIES-th hop from the
+    RIGHT of X-Forwarded-For, not the client-supplied leftmost value. This is
+    the same code path DRF uses for the throttle key, so proving it here proves
+    an attacker cannot spoof either the audit-log IP or the throttle bucket."""
+
+    def _ip(self, xff, remote="10.0.0.1"):
+        req = RequestFactory().get("/", HTTP_X_FORWARDED_FOR=xff, REMOTE_ADDR=remote)
+        return _get_client_ip(req)
+
+    def test_num_proxies_1_takes_trusted_hop_not_spoofed_prefix(self):
+        # Attacker prepends 9.9.9.9; the single trusted proxy appends the real
+        # client (203.0.113.7). With NUM_PROXIES=1 the trusted hop wins.
+        with patch.object(api_settings, "NUM_PROXIES", 1):
+            self.assertEqual(self._ip("9.9.9.9, 203.0.113.7"), "203.0.113.7")
+
+    def test_num_proxies_0_ignores_xff_uses_remote_addr(self):
+        # No trusted proxy → X-Forwarded-For is untrusted noise; use REMOTE_ADDR.
+        with patch.object(api_settings, "NUM_PROXIES", 0):
+            self.assertEqual(self._ip("9.9.9.9, 203.0.113.7"), "10.0.0.1")
 
 
 class InviteHijackTest(TestCase):

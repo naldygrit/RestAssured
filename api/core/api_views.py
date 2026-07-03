@@ -16,7 +16,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.throttling import UserRateThrottle
+from rest_framework.throttling import AnonRateThrottle, BaseThrottle, UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
@@ -138,10 +138,13 @@ def get_owned_vault(request: Request, vault_id) -> Vault:
 
 
 def _get_client_ip(request: Request) -> str | None:
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
+    """Return the client IP for audit logging, computed identically to the
+    throttle key so the two never diverge. Delegates to DRF's BaseThrottle.
+    get_ident, which honours settings.REST_FRAMEWORK["NUM_PROXIES"]: it takes the
+    NUM_PROXIES-th address from the RIGHT of X-Forwarded-For (the hop the
+    outermost trusted proxy observed). The previous split(",")[0] took the
+    LEFTMOST — client-supplied and trivially spoofable."""
+    return BaseThrottle().get_ident(request)
 
 
 def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
@@ -158,15 +161,22 @@ def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
     )
 
 
+class LoginThrottle(AnonRateThrottle):
+    scope = "auth_login"
+
+
 class CookieTokenObtainPairView(TokenObtainPairView):
     """
     POST /api/v1/auth/token/
     Returns the access token in the body and sets the refresh token as an
     HttpOnly cookie. The refresh token is stripped from the body so it never
     reaches JS-readable storage.
+
+    Throttled per trusted-hop IP (LoginThrottle) as a brute-force guard.
     """
 
     serializer_class = CustomTokenObtainPairSerializer
+    throttle_classes = [LoginThrottle]
 
     def post(self, request: Request, *args, **kwargs) -> Response:
         response = super().post(request, *args, **kwargs)

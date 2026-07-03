@@ -147,6 +147,8 @@ REST_FRAMEWORK = {
         "mjpm_register": "10/hour",
         # Session 12: auth endpoints
         "auth_register": "10/hour",
+        # Login — brute-force / credential-stuffing guard, keyed per trusted-hop IP.
+        "auth_login": "10/minute",
         "password_reset": "5/hour",
         "kyc_session": "10/hour",
         # Session 13: death declaration — most sensitive action in the system
@@ -154,6 +156,13 @@ REST_FRAMEWORK = {
         # Consumer dashboard read — generous; a read, but bounded against scraping
         "vault_read": "120/minute",
     },
+    # Trusted reverse-proxy hop count. DRF (and _get_client_ip, which delegates
+    # to DRF's get_ident) picks the client IP as the NUM_PROXIES-th address from
+    # the RIGHT of X-Forwarded-For — the address the outermost trusted proxy
+    # actually observed — so a client-prepended XFF cannot spoof the throttle key
+    # or the audit-log IP. 0 (default) = no proxy, use REMOTE_ADDR. Set to the
+    # real proxy count in production (OVH/Coolify edge → typically 1).
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
 }
 
 # ---------------------------------------------------------------------------
