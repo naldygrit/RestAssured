@@ -1813,3 +1813,94 @@ Verified: 9-case dry run + live cp attempt into .claude/skills/,
 confirmed blocked end-to-end.
 
 Commit: 45e92de
+
+---
+
+## HeroUI component-polish pass — www (2026-07-03)
+
+**Branch:** `feat/mjpm-page`
+**Commits:** `853ab04`, `dfc429a`, `bcbaa9c`, `5243908`, `e23633a`, `9a3f87c` (+ `483803b` deferral log)
+
+Component-level execution pass across all `apps/www` pages and shared
+components, after the design bench settled brand/composition. Goal: close the
+interaction/a11y gaps that separate "handmade" from "AI-generated." HeroUI
+patterns consulted via Context7 (`/llmstxt/heroui_react_llms_txt`) and ported
+by hand into `ra-*` tokens — `@heroui/react` never installed (per Design
+locks). Seven audited steps: 6 shipped, 1 correctly closed with no change,
+1 deferred. Every step ran propose → approve → implement → before/after diff →
+`typecheck+lint+build` gate → approve → commit.
+
+### What shipped
+- **`853ab04` — Button primitive + 22 CTA migrations.** Rebuilt the unbranded
+  `packages/ui` Button into the RA system: `variant` (solid/bordered/ghost) ×
+  `tone` (amber/sky/forest/ivory) × `size` (sm/md/lg/xl) × `radius`,
+  polymorphic `as` (button/`a`/Link), built-in focus ring + active press.
+  Migrated all 22 solid+bordered CTAs across 10 files — fixed dead-hover
+  bordered CTAs and focus/press/weight drift. Added
+  `@source "../../../../packages/ui/src"` to `globals.css` so Tailwind v4
+  generates the package's `ra-*` classes (auto-detect covers only the app
+  tree); verified the package-only hover-fill selectors landed in the built CSS.
+- **`dfc429a` — FaqAccordion a11y.** `id`/`aria-controls`/`role=region`/
+  `aria-labelledby` linkage, `↑↓`/Home/End keyboard, `<h3>` heading semantics,
+  `▾` glyph → `CaretDownIcon`.
+- **`bcbaa9c` — Partner form.** Collapsed 4 inline fields into a local `Field`
+  helper: label↔input association (`htmlFor`/`id`), `ring-1`→`ring-2`,
+  `required`+`aria-required` on name/email.
+- **`5243908` — Accessible tabs.** AudienceSection + TimelineSection: full
+  tab/tablist/tabpanel ARIA, roving tabindex, `←→`/Home/End (automatic
+  activation), `layoutId` sliding indicator on the AudienceSection toggle.
+- **`e23633a` — Flat info cards.** AddOnCards + ShamirKeySection: `shadow-sm`
+  depth + border-warmth hover (no lift — non-interactive cards).
+- **`9a3f87c` — Nav mobile menu.** Escape + outside-pointer + focus-in-on-open
+  + focus-out-closes + `aria-controls`.
+
+### Closed with no change
+- **RoiCalculator sliders.** Native `<input type=range>` + `accent-ra-sky`
+  already renders a filled sky track + tinted thumb (`accent-color`, all modern
+  browsers) and is fully a11y-safe; the live value is already shown beside each
+  label. Replacing it with HeroUI's from-scratch React-Aria slider would be an
+  a11y regression for cosmetic parity. No change was the correct outcome — the
+  step that found nothing wrong and said so.
+
+### Through-line — verify against the current library API before implementing
+The most reusable pattern from this pass: **an audit's literal wording is a
+starting hypothesis, not an instruction — verify it against the library's
+current API/pattern taxonomy (Context7) before writing code.** Three steps
+would have shipped the wrong thing on the audit's literal reading, each caught
+pre-code:
+- **Cards (Step 5):** HeroUI v3 *removed* `isHoverable`; and these cards are
+  non-interactive, so a hover-*lift* would have manufactured the exact
+  false-clickability the pass fixed elsewhere (Step 1's dead-hover CTAs).
+  → static depth + color-shift hover.
+- **Nav (Step 6):** focus-trap + scroll-lock are HeroUI's *Modal* pattern; the
+  nav is a disclosure dropdown. Applying them locks focus in a 200px panel over
+  a still-scrolling page. → disclosure dismiss set.
+- **Sliders (Step 7):** the "no filled track" finding was superseded by
+  `accent-color`; the fix would have regressed a11y. → no change.
+
+For future audits: when a finding names a component/prop, confirm the prop
+still exists and the pattern matches the component's actual role (dialog vs
+disclosure, interactive vs static) before implementing. Don't trust the
+literal wording once you have better information.
+
+### Extract-vs-in-place — one rule, held every step
+Extract a shared primitive only on real, present duplication; otherwise stay in
+place and record the trigger. Button extracted (22 consumers). Everything else
+stayed local: Accordion (1 consumer), the form `Field` (1 dark surface), the
+tab keyboard handlers (2 dissimilar visuals). No speculative abstractions —
+HeroUI v3 itself abandoning `Card.isHoverable`/`isPressable` and the `Slider`
+prop model mid-pass validated not pre-building on those APIs.
+
+### Gate
+Every shipped step: `pnpm typecheck` 7/7 · `pnpm lint` 0 errors · `pnpm build`
+4/4 (27 www pages). The lone persistent lint warning is in the excluded
+`hero-sketch` throwaway route.
+
+### Deferred / next
+- **`useRovingFocus` extraction** — FaqAccordion, AudienceSection, and
+  TimelineSection now share a roving-focus keyboard handler. Logged to
+  `docs/deferred-items.md` (FRONTEND / WWW) with the `onActivate` design
+  question framed (accordion moves focus only; tabs move focus + select); its
+  own propose→diff→gate cycle. Commit `483803b`.
+- **Sketch routes** — `register-test`, `trois-conventions`, `hero-sketch`
+  untouched all pass; pending a separate keep/delete decision.
