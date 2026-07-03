@@ -38,8 +38,8 @@ export async function ShamirKeySection() {
           {shards.map(({ badge, title, body, accent }) => (
             <div
               key={badge}
-              className="flex flex-col rounded-xl border p-6"
-              style={{ borderColor: "rgba(196,160,80,0.2)", background: "#faf8f1" }}
+              className="flex flex-col rounded-xl border border-ra-amber/20 p-6 shadow-sm transition-colors hover:border-ra-amber/40"
+              style={{ background: "#faf8f1" }}
             >
               <span
                 className="inline-flex h-9 w-9 items-center justify-center rounded-md text-sm font-bold text-ra-ivory"
