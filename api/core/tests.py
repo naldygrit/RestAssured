@@ -1275,6 +1275,62 @@ class ShardBReleaseGateTest(TestCase):
 # ---------------------------------------------------------------------------
 
 
+# --- Session 26 shard-custody test helpers -----------------------------------
+# Substitute the OKMS *network* calls with a local AES KEK, so the real
+# _OvhKmsBackend v3 envelope/AAD logic is exercised — only the HTTP is faked.
+
+_OKMS_TEST_ENV = {
+    "OKMS_BASE_URL": "https://test.okms.ovh.net",
+    "OKMS_ID": "okms-test-uuid",
+    "OKMS_KEY_ID": "test-okms-key-1",
+    "OKMS_CLIENT_CERT_FILE": "/tmp/okms-cert.pem",
+    "OKMS_CLIENT_KEY_FILE": "/tmp/okms-key.pem",
+}
+
+
+class _FakeOkms:
+    KEK = b"\x5a" * 32  # local stand-in for the HSM-held KEK
+
+    @staticmethod
+    def generate_dek(_self):
+        import os as _os
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        dek = _os.urandom(32)
+        nonce = _os.urandom(12)
+        wrapped = nonce + AESGCM(_FakeOkms.KEK).encrypt(nonce, dek, None)
+        return dek, wrapped
+
+    @staticmethod
+    def decrypt_dek(_self, wrapped):
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        return AESGCM(_FakeOkms.KEK).decrypt(wrapped[:12], wrapped[12:], None)
+
+
+def _okms_env():
+    """Context: OKMS env set + network stubbed with a local KEK (genuine
+    okms_configured() == True, real envelope logic, no HTTP)."""
+    import contextlib
+    from unittest.mock import patch
+    from core.services import shard_custody
+    stack = contextlib.ExitStack()
+    stack.enter_context(patch.dict("os.environ", _OKMS_TEST_ENV))
+    stack.enter_context(patch.object(shard_custody._OvhKmsBackend, "_generate_dek", _FakeOkms.generate_dek))
+    stack.enter_context(patch.object(shard_custody._OvhKmsBackend, "_decrypt_dek", _FakeOkms.decrypt_dek))
+    return stack
+
+
+def _no_okms_env():
+    """Context: all OKMS env removed → dev fallback. patch.dict restores on exit."""
+    import contextlib
+    import os as _os
+    from unittest.mock import patch
+    stack = contextlib.ExitStack()
+    stack.enter_context(patch.dict("os.environ", {}, clear=False))
+    for k in _OKMS_TEST_ENV:
+        _os.environ.pop(k, None)
+    return stack
+
+
 class ShardCustodyTest(TestCase):
     """core.services.shard_custody — dev-fallback envelope backend."""
 
@@ -1379,6 +1435,94 @@ class ShardCustodyTest(TestCase):
             backend = shard_custody.get_backend()
         self.assertIsInstance(backend, shard_custody._DevFallbackBackend)
 
+    # --- Session 26: provenance, prod fail-closed, tamper, unrecoverable -----
+
+    def test_new_writes_are_v3_with_dev_provenance(self):
+        from core.services import shard_custody
+        with _no_okms_env():
+            blob = shard_custody.encrypt_shard(b"\x11" * 32)
+        self.assertTrue(blob.startswith(shard_custody.MAGIC))  # v3
+        backend_id, _kek_id, *_ = shard_custody._unpack_v3(blob)
+        self.assertEqual(backend_id, shard_custody._BACKEND_DEV)
+
+    def test_get_backend_refuses_dev_kek_in_production(self):
+        from unittest.mock import patch
+        from core.services import shard_custody
+        with _no_okms_env():
+            # Simulate prod: DEBUG=False and NOT under the test-runner flag.
+            with patch.object(shard_custody, "_in_test", False), self.settings(DEBUG=False):
+                with self.assertRaises(shard_custody.ShardCustodyError):
+                    shard_custody.get_backend()
+                # --allow-dev-kek path (rewrap) may still opt in explicitly.
+                self.assertIsInstance(
+                    shard_custody.get_backend(allow_dev_fallback=True),
+                    shard_custody._DevFallbackBackend,
+                )
+
+    def test_partial_okms_still_fails_closed_even_in_production(self):
+        from unittest.mock import patch
+        from core.services import shard_custody
+        with patch.dict("os.environ", {"OKMS_BASE_URL": "https://x.okms.ovh.net"}):
+            for k in ("OKMS_ID", "OKMS_KEY_ID", "OKMS_CLIENT_CERT_FILE", "OKMS_CLIENT_KEY_FILE"):
+                __import__("os").environ.pop(k, None)
+            # Partial config raises regardless of allow_dev_fallback.
+            with self.assertRaises(shard_custody.ShardCustodyError):
+                shard_custody.get_backend(allow_dev_fallback=True)
+
+    def test_okms_round_trip_via_faked_network(self):
+        from core.services import shard_custody
+        shard = b"\x64" * 40
+        with _okms_env():
+            blob = shard_custody.encrypt_shard(shard)
+            backend_id, kek_id, *_ = shard_custody._unpack_v3(blob)
+            self.assertEqual(backend_id, shard_custody._BACKEND_OKMS)
+            self.assertEqual(kek_id, b"test-okms-key-1")  # plaintext OKMS_KEY_ID
+            self.assertEqual(shard_custody.decrypt_shard(blob), shard)
+
+    def test_v3_backend_relabel_is_rejected(self):
+        # Flip the stamped backend byte OKMS→DEV: the dev backend then finds a
+        # kek_id it never produced → unrecoverable, never a wrong-path decrypt.
+        from core.services import shard_custody
+        with _okms_env():
+            blob = bytearray(shard_custody.encrypt_shard(b"\x71" * 32))
+            blob[len(shard_custody.MAGIC)] = shard_custody._BACKEND_DEV
+            with self.assertRaises(shard_custody.ShardCustodyError):
+                shard_custody.decrypt_shard(bytes(blob))
+
+    def test_v3_header_bit_flip_fails_auth(self):
+        # Flip a kek_id byte (header, still OKMS backend): the AAD binding makes
+        # the payload GCM auth tag reject.
+        from core.services import shard_custody
+        with _okms_env():
+            blob = bytearray(shard_custody.encrypt_shard(b"\x72" * 32))
+            # kek_id starts at magic(6)+backend(1)+kek_id_len(2) = offset 9.
+            blob[len(shard_custody.MAGIC) + 3] ^= 0xFF
+            with self.assertRaises(Exception):
+                shard_custody.decrypt_shard(bytes(blob))
+
+    def test_dev_blob_under_rotated_secret_key_is_unrecoverable(self):
+        from core.services import shard_custody
+        shard = b"\x82" * 32
+        with _no_okms_env():
+            blob = shard_custody.encrypt_shard(shard)  # v3-dev, current SECRET_KEY
+        shard_custody._pbkdf2.cache_clear()
+        try:
+            with _no_okms_env(), self.settings(SECRET_KEY="rotated-secret-key-abc123"):
+                with self.assertRaises(shard_custody.ShardUnrecoverableError):
+                    shard_custody.decrypt_shard(blob)
+        finally:
+            shard_custody._pbkdf2.cache_clear()
+
+    def test_deploy_check_warns_when_okms_unset_in_production(self):
+        from core.checks import okms_configured_in_production
+        with _no_okms_env(), self.settings(DEBUG=False):
+            warnings = okms_configured_in_production(None)
+            self.assertTrue(any(w.id == "core.W_okms_unset" for w in warnings))
+        with _okms_env(), self.settings(DEBUG=False):
+            self.assertEqual(okms_configured_in_production(None), [])
+        with _no_okms_env(), self.settings(DEBUG=True):
+            self.assertEqual(okms_configured_in_production(None), [])
+
 
 class RewrapShardsCommandTest(TestCase):
     """manage.py rewrap_shards — legacy → envelope migration."""
@@ -1470,6 +1614,100 @@ class RewrapShardsCommandTest(TestCase):
 
         self.assertEqual(open(path, "rb").read(), before)
         self.assertTrue(shard_custody.is_legacy_blob(before))
+
+    # --- Session 26: cutover rescue path ------------------------------------
+
+    def _write_v2_dev(self, shard: bytes) -> str:
+        """Reproduce a Session-25 v2 dev-wrapped blob — the exact population that
+        exists in the wild today and that the old rewrap skipped."""
+        import os as _os
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        from core.services import shard_custody
+        dev = shard_custody._DevFallbackBackend()
+        kek = dev._kek()
+        dek = _os.urandom(32)
+        nonce_d = _os.urandom(12)
+        ct = AESGCM(dek).encrypt(nonce_d, shard, None)
+        nonce_k = _os.urandom(12)
+        wrapped = nonce_k + AESGCM(kek).encrypt(nonce_k, dek, None)
+        v2 = shard_custody._pack_envelope(wrapped, nonce_d, ct)
+        shard_hash = hashlib.sha256(shard).hexdigest()
+        with open(_os.path.join(self._dir, f"{shard_hash}.enc"), "wb") as fh:
+            fh.write(v2)
+        return shard_hash
+
+    def test_full_cutover_round_trip_moves_custody_off_dev_kek(self):
+        # THE headline test: a shard written in a mis-provisioned (dev) window is
+        # found and migrated by rewrap after the OKMS cutover — and custody has
+        # genuinely moved, proven by rotating SECRET_KEY and still decrypting.
+        import os as _os
+        from core.services import shard_custody
+
+        shard = b"\x3c" * 40
+        with _no_okms_env():
+            blob = shard_custody.encrypt_shard(shard)
+        self.assertEqual(shard_custody._unpack_v3(blob)[0], shard_custody._BACKEND_DEV)
+        shard_hash = hashlib.sha256(shard).hexdigest()
+        path = _os.path.join(self._dir, f"{shard_hash}.enc")
+        with open(path, "wb") as fh:
+            fh.write(blob)
+
+        with _okms_env(), self.settings(SHARD_STORAGE_DIR=self._dir):
+            call_command("rewrap_shards")
+            migrated = open(path, "rb").read()
+            self.assertEqual(shard_custody._unpack_v3(migrated)[0], shard_custody._BACKEND_OKMS)
+            self.assertEqual(shard_custody.decrypt_shard(migrated), shard)
+
+        # Custody actually moved: rotate SECRET_KEY, clear the KEK cache, decrypt
+        # again under OKMS — succeeds because the DEK is now OKMS-wrapped, not
+        # SECRET_KEY-derived. (Would fail if rewrap had only rewritten bytes.)
+        shard_custody._pbkdf2.cache_clear()
+        try:
+            with _okms_env(), self.settings(SECRET_KEY="totally-different-key-999"):
+                self.assertEqual(shard_custody.decrypt_shard(migrated), shard)
+        finally:
+            shard_custody._pbkdf2.cache_clear()
+
+    def test_rescues_historical_v2_dev_blob_to_okms(self):
+        import os as _os
+        from core.services import shard_custody
+        shard = b"\x93" * 32
+        shard_hash = self._write_v2_dev(shard)
+        path = _os.path.join(self._dir, f"{shard_hash}.enc")
+        with _okms_env(), self.settings(SHARD_STORAGE_DIR=self._dir):
+            call_command("rewrap_shards")
+            migrated = open(path, "rb").read()
+            self.assertEqual(shard_custody._unpack_v3(migrated)[0], shard_custody._BACKEND_OKMS)
+            self.assertEqual(shard_custody.decrypt_shard(migrated), shard)
+
+    def test_v2_okms_blob_not_falsely_dev_decrypted(self):
+        # A v2 blob wrapped by OKMS must NOT open under the dev KEK; the read path
+        # falls through to OKMS.
+        import os as _os
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        from core.services import shard_custody
+        shard = b"\xa4" * 32
+        with _okms_env():
+            be = shard_custody._OvhKmsBackend()
+            dek, wrapped = be._generate_dek()
+            nonce_d = _os.urandom(12)
+            ct = AESGCM(dek).encrypt(nonce_d, shard, None)
+            v2 = shard_custody._pack_envelope(wrapped, nonce_d, ct)
+            with self.assertRaises(Exception):
+                shard_custody._DevFallbackBackend().unwrap_v2(v2)
+            self.assertEqual(shard_custody.decrypt_shard(v2), shard)
+
+    def test_legacy_blob_rewraps_to_okms_v3(self):
+        import os as _os
+        from core.services import shard_custody
+        shard = b"\xb5" * 32
+        shard_hash = self._write_legacy(shard)
+        path = _os.path.join(self._dir, f"{shard_hash}.enc")
+        with _okms_env(), self.settings(SHARD_STORAGE_DIR=self._dir):
+            call_command("rewrap_shards")
+            migrated = open(path, "rb").read()
+            self.assertEqual(shard_custody._unpack_v3(migrated)[0], shard_custody._BACKEND_OKMS)
+            self.assertEqual(shard_custody.decrypt_shard(migrated), shard)
 
 
 # ---------------------------------------------------------------------------
