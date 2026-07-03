@@ -351,5 +351,13 @@
   },
   "landing": {
     "tagline": "Vault space — interface built from Session 5 onward."
+  },
+  "errors": {
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "This page doesn't exist or has moved. Check the address, or return to your dashboard.",
+    "errorTitle": "Something went wrong",
+    "errorBody": "Something went wrong on our end. You can retry, or return to your dashboard.",
+    "retry": "Try again",
+    "backHome": "Back to dashboard"
   }
 }

@@ -351,5 +351,13 @@
   },
   "landing": {
     "tagline": "Espace coffre-fort — interface construite à partir de la Session 5."
+  },
+  "errors": {
+    "notFoundTitle": "Page introuvable",
+    "notFoundBody": "Cette page n'existe pas ou plus. Vérifiez l'adresse, ou retournez à votre tableau de bord.",
+    "errorTitle": "Une erreur est survenue",
+    "errorBody": "Quelque chose s'est mal passé de notre côté. Vous pouvez réessayer, ou revenir à votre tableau de bord.",
+    "retry": "Réessayer",
+    "backHome": "Retour au tableau de bord"
   }
 }
