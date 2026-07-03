@@ -96,6 +96,38 @@ should be deleted entirely so the dead default can't mislead.
 
 ---
 
+## DEPLOY (production env config — stakes, not just var names)
+
+`.env.example` records that these variables exist and what they're called;
+this section records **what breaks silently if they're wrong**, because neither
+of these errors the way a missing credential would. Same pattern as G1 and the
+CUSTODY_DOWNGRADE alerting gap: the reference lives in `.env.example`, the stakes
+live here.
+
+- **`NUM_PROXIES` (from B3, commit `368a30e`):** must be set to the real
+  trusted-proxy hop count in prod (Coolify/OVH edge — **verify the actual count,
+  don't assume 1**). If left at the default `0`, the login throttle and audit-log
+  IP silently key on the **edge server's own IP** instead of the real client IP —
+  B3's spoof-resistance fix is defeated with no error, no warning, just a throttle
+  that no longer does what it was built to do (and every request appears to come
+  from one IP). This is the "looks fine, isn't" failure class the whole audit has
+  been hunting.
+
+- **`ARWEAVE_COUNSEL_CLEARED` (from G1, commit `376206e`):** must remain **unset**
+  (mock mode) until counsel formally clears the GDPR/LIL right-to-erasure conflict
+  (pre-Session-14 gate — memory: `gdpr-arweave-erasure-conflict`). Setting this
+  flag is a **legal decision, not a deploy convenience.** Concrete risk to guard
+  against: a future deploy hits G1's boot-refusal, doesn't understand why, and
+  sets `ARWEAVE_COUNSEL_CLEARED=true` just to get the server running — silently
+  bypassing the exact legal gate G1 exists to enforce, and committing the product
+  to writing un-erasable personal data to a public ledger. **The deploy runbook
+  must require explicit written counsel sign-off before this flag is ever set** —
+  not "the server wouldn't boot otherwise." The boot-error message itself was
+  hardened (commit below) to say this in the failure path, but the runbook is the
+  real control.
+
+---
+
 ## CRYPTO-CUSTODY (Shard B envelope — from B1, commit `024bf9a`, 2026-07-03)
 
 Surfaced by the B1 substitute-review council. B1 itself is committed + tested

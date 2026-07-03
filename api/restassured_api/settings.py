@@ -314,9 +314,14 @@ def _require_arweave_counsel_clearance(sidecar_url, debug, counsel_cleared):
     if sidecar_url and not debug and not counsel_cleared:
         raise ImproperlyConfigured(
             "ARWEAVE_SIDECAR_URL is set but ARWEAVE_COUNSEL_CLEARED is not 'true'. "
-            "Real Arweave uploads are immutable/public and gated on GDPR-erasure "
-            "counsel clearance (pre-Session-14). Unset ARWEAVE_SIDECAR_URL to stay "
-            "in mock mode, or set ARWEAVE_COUNSEL_CLEARED=true once counsel signs off."
+            "Real Arweave uploads are immutable and public, and collide with "
+            "GDPR/LIL right-to-erasure. This gate is a LEGAL sign-off, not a deploy "
+            "convenience. Do NOT set ARWEAVE_COUNSEL_CLEARED=true just to make this "
+            "error go away — that silently bypasses the erasure gate and commits the "
+            "product to writing un-erasable personal data to a public ledger. Either "
+            "unset ARWEAVE_SIDECAR_URL to stay in mock mode, or set the flag ONLY "
+            "after counsel has formally cleared the conflict in the deploy runbook "
+            "(pre-Session-14 gate)."
         )
 
 
