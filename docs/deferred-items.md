@@ -66,3 +66,74 @@ no cross-app consumer yet), returning `{ refs, onKeyDown }` over an item count
 with wrap + Home/End and the optional `onActivate`; retrofit all three files;
 run `pnpm typecheck + lint + build`. Revisit a `packages/ui` home only when
 apps/app needs the same behavior.
+
+---
+
+## CRYPTO-CUSTODY (Shard B envelope — from B1, commit `024bf9a`, 2026-07-03)
+
+Surfaced by the B1 substitute-review council. B1 itself is committed + tested
+(451 green); these are the residuals it deliberately did NOT fold in.
+
+### Elevated — re-run `/ultrareview` on quota reset (BLOCKER on "fully reviewed")
+
+`024bf9a` shipped under a substitute review (DeepSeek R1 + full council + human)
+because `/ultrareview` was hard-capped and OpenRouter credits were exhausted
+mid-gate. **Re-run `/ultrareview` the moment quota resets; treat any finding as
+a hotfix on `024bf9a`.** Until then the commit is "reviewed-by-substitute," not
+"gate-passed."
+
+### Code follow-ups (own propose → diff → gate cycle)
+
+- **Wire `CUSTODY_DOWNGRADE` to real alerting BEFORE ship.** `shard_custody._warn_downgrade`
+  logs ERROR when a dev-KEK blob is served while OKMS is live — an active
+  custody downgrade. There is no alerting sink yet (no Sentry/monitoring — see
+  the frontend/observability gap). A log line nobody watches is not "loud"
+  enough for a prod custody downgrade. **Hard pre-ship item.**
+- **Harden `_in_test` test-detection repo-wide.** `shard_custody._in_test` (and
+  the identical `audit_chain._in_test`) use `"test" in sys.argv or "pytest" in
+  sys.modules` to relax the prod fail-closed guard. It's element-match (not
+  substring, so `test_x`/gunicorn/celery don't trip it) and mirrors the vetted
+  audit_chain idiom — but a fragile heuristic gates a prod crypto invariant.
+  Harden both call sites together.
+- **Wrap decrypt crypto exceptions in `ShardCustodyError`.** Pre-existing: raw
+  `InvalidTag`/`ValueError` from `AESGCM.decrypt` escape to callers instead of
+  the domain error type (existing tamper tests assert generic `Exception`).
+  Low-risk cleanup, not a B1 change.
+- **(Optional) environment/identity binding in the AAD** (peer-review idea): add
+  a vault-instance/environment id to the header so a dev→prod copy or
+  wrong-backup restore fails closed deterministically. B1 already fails closed
+  for dev blobs via the kek_id mismatch; this extends it to OKMS blobs sharing a
+  key across environments. Revisit if multi-environment blob movement becomes real.
+
+### Deploy contract (launch-blockers — NOT commit-blockers)
+
+Before `rewrap_shards`/v3 runs against any environment holding real shards:
+- **Quiescence** during migration (freeze shard writes / maintenance window).
+- **"No old-format remains" startup/health gate** after cutover (bounded local
+  `*.enc` glob makes this tractable — not an object-store enumeration problem).
+- **Backup/restore non-regression** — a restore must not reintroduce v1/v2 blobs
+  behind the migration.
+- **Monitoring** for old-format detection, migration failures, and KMS/decrypt
+  errors (depends on the alerting-sink item above).
+- **Production-like crash rehearsal** of `rewrap_shards` (crash around the
+  durable-replace path) before trusting it on irreplaceable data.
+
+### Counsel (launch — beyond the existing GDPR×Arweave review)
+
+From the B1 council's Regulator lens (treat specific article citations as
+counsel *leads*, not verified law):
+- **SecNumCloud / "cloud au centre" (real launch concern).** OVHcloud OKMS may
+  NOT be SecNumCloud-qualified (only OVH Hosted Private Cloud is); Thales HSM
+  US-component exposure could weaken the French-sovereign-KMS claim. Confirm
+  OKMS qualification vs. the product's sovereignty positioning before launch.
+- **GDPR pseudonymity of header metadata.** A per-user `OKMS_KEY_ID` + KEK
+  fingerprint in each blob header may be pseudonymous personal data (CNIL/EDPB
+  linkability); erasability is preserved by the erasable `.enc` local storage,
+  but govern backups/logs retention. Fold into the existing GDPR×Arweave counsel
+  item.
+- **Notarial custody qualification.** RestAssured holding a server-side key
+  fragment raises a séquestre/fiducie question (untested); consider a *rescrit*.
+  Retention conflict already known: Code du patrimoine 75-yr (100 if minor
+  children) notarial-act retention overrides GDPR erasure (Art 17(3)(b)).
+- **Post-launch DORA + NIS2** dual-reporting if the service scales to
+  institutional clients.
