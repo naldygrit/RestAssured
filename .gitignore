@@ -60,3 +60,10 @@ services/chain/arweave-wallet.json
 services/chain/arweave-wallet.json
 
 docs/legal/*.docx
+
+# Shard custody (Session 9/25) — dev-local encrypted shard blobs, never committed
+api/dev-shards/
+
+# Key material — never committed regardless of location
+*.pem
+*.key
