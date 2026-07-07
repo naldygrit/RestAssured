@@ -2038,3 +2038,56 @@ selective-stage `api/.env.example` so the 2 pre-existing hunks stay out; the
 NUM_PROXIES / ARWEAVE_COUNSEL_CLEARED prod gotchas are in `deferred-items.md → DEPLOY`.
 
 ---
+
+## Triad synthesis absorbed — pricing sweep, ladder decisions, counsel E2–E4, GTM §7.7 (2026-07-07)
+
+**Context.** Founder shared the Build-1 (repo) / Build-2 (conversion pages) /
+Build-3 (competitor graveyard) juxtaposition + the unified pricing ladder from
+the parallel build. Verified its load-bearing claims (live www pricing exact-match;
+Farewill £12.9M/$39M raised confirmed; Trust & Will $3,999/seat confirmed;
+Ciclade free-by-design confirmed), then ratified/rejected per item.
+
+**Ratified (founder, 2026-07-07)**
+- **Yr-1 Maintenance du coffre bundled** into every vault purchase («première
+  année incluse»), renewal €69/an from year 2. Card copy shipped (fr+en:
+  home addOns, coffres card features ×3, protectionAddons timing, CGU art. 7).
+  Stripe wiring deferred to billing-engine work.
+- **Kit Testament €79 adopted in principle** — standalone entry SKU, creditable
+  toward any Coffre within 12 months; notaire/FCDDV fees outside the €79;
+  "kit" never on vault pages. Page/flow separately scoped — NOT built.
+
+**Rejected** (recorded in SPEC §6): "La Veille" rename (Maintenance du coffre
+locked); notaire seats at €2.5k–7k/yr (contradicts docs/revenue-model.md —
+notaire is earner/free participant, not payer); ~€39 young-adult SKU.
+
+**Gated on counsel** — counsel-brief.md gained **E2** (escrow/provisioning
+vehicle + what "séquestré" may legally claim), **E3** (Concierge revalorisation
+vs loi Sueur / contrats obsèques regime), **E4** (found-assets success
+commission vs Ciclade free-service posture; généalogiste analogue). Parked-work
+table extended accordingly.
+
+**Built**
+- SPEC.md swept to canonical 2026-06-15 pricing everywhere (~20 sites):
+  179/279 Solo, 299/399 À deux, 349 tout-compris Proche protégé (€249 RA +
+  €100 honoraire, no Standard split), Maintenance €69 + yr-1 bundle, Concierge
+  €149, Entry-B STALE marker resolved (€279/€399/€349 defaults), checkout
+  ranges, Plénitude split examples, tier-name table (Proche protégé).
+  Ladder-decisions block added after the pricing schedule.
+- `docs/marketing/gtm-7.7-charity-legacy-channel.md` — Farewill charity-channel
+  play mapped to France: Testament Solidaire (~40 orgs), €1.5B/yr legacy market,
+  no-descendants persona (49% of legacy motivation), Kit as the channel unit,
+  neutrality guardrail (no cut of legacies, dispositions private).
+
+**Problems / flags**
+- CGU Article 7 edit is legal copy — flag to counsel with the rest of
+  legal-copy-draft.md; wording chosen minimal («paiement unique incluant la
+  première année de Maintenance»).
+- SPEC line 9 changelog left with historical €249 figure on purpose.
+- Proche protégé has no Standard tier on live www — SPEC restructured to match
+  (Plénitude obligatory); Session-7 checkout copy updated to match.
+
+**Open**
+- Kit Testament scoping session (page, flow, credit mechanic, Stripe).
+- Stripe wiring for yr-1 Maintenance bundle (deferred-revenue treatment).
+- E2–E4 counsel dispatch alongside existing A–E sections.
+- Charity channel: prospect Testament Solidaire members only after Kit ships.
