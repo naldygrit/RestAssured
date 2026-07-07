@@ -21,7 +21,7 @@
 | **B** | CSN déontologie specialist (notarial professional conduct) | hard-stop #2 | Plénitude payout build; notaire channel go-live |
 | **C** | French data-protection counsel (GDPR) | B4, gap-register #3 | First notaire onboarding; Shard C custody refactor |
 | **D** | French tax counsel | hard-stop #4 | First recovery-fee invoice |
-| **E** | Financial-regulatory counsel (ACPR / DSP2) | hard-stop #5 | Asset-discovery / concierge activity at scale |
+| **E** | Financial-regulatory counsel (ACPR / DSP2) + consumer/insurance law | hard-stop #5; E2–E4 (2026-07-07 pricing-ladder additions) | Asset-discovery / concierge activity at scale; escrow language; Concierge revalorisation; found-assets commission |
 
 Sections A and C are the two that gate the **Shard C custody refactor** and the
 **death-trigger flow** — the work currently parked. B, D, E gate commercial
@@ -274,6 +274,73 @@ intermediary. Flag the boundary we must not cross.
 **Unblocks.** Scaling the concierge / asset-discovery activity (relevant to
 later sessions, not the immediate custody refactor).
 
+### E2 — Provisioning vehicle for the «à vie» promise (added 2026-07-07)
+
+**Facts.** Every vault is sold with lifetime («à vie») transmission included.
+The live FAQ commits to Arweave permanence, notaire-held key fragments,
+open-source reconstruction tools, and constituting a *fonds de dotation* before
+€1M annual revenue. A pricing-review decision proposes going further: a fixed
+slice of each vault/product sale (~€12) visibly set aside to fund the decades of
+waiting, described to customers with escrow-like language.
+
+**Questions.**
+1. Which legal vehicle can actually hold per-sale provisions for a 30+ year
+   service obligation — *compte séquestre* with a third party, *fiducie-sûreté*,
+   dedicated *fonds de dotation*, insurer-backed guarantee, or simple accounting
+   provision? What does each cost to run at our scale?
+2. What may we lawfully **say** on a marketing page about it? Is «séquestré» /
+   "escrowed" an actionable misrepresentation (pratique commerciale trompeuse,
+   Code de la consommation) if the vehicle is a mere internal provision?
+3. Does a contractual wind-down clause (hand-off of custody duties to notaires /
+   the fonds if RA ceases) need specific drafting to be enforceable by consumers?
+
+**Unblocks.** Any «X € provisionné/séquestré» line on the pricing pages. Until
+answered, pages keep only the existing FAQ commitments.
+
+### E3 — Concierge prepayment + revalorisation clause (added 2026-07-07)
+
+**Facts.** Concierge is a €149 add-on pre-paid at vault creation and executed at
+death — potentially decades later. A pricing-review proposal adds a
+*revalorisation* clause (the prepaid amount tracks costs over time) and,
+eventually, insurer underwriting of the obligation.
+
+**Questions.**
+1. Does a prepaid-at-death service with a revalorisation clause fall within (or
+   adjacent to) the regulated regime for *contrats obsèques* / formules de
+   financement d'obsèques (loi Sueur, Code des assurances L.2223-33-1 et seq.)?
+   If yes, does RA need an insurer partner or ORIAS intermediary registration
+   before selling it?
+2. Absent revalorisation, is the current plain €149 prepayment safely outside
+   that regime? What consumer-law treatment applies to a prepayment RA may hold
+   for 30+ years (prescription, dormancy, refund on rétractation)?
+
+**Unblocks.** Adding the revalorisation clause and any insurer-underwriting
+language. The plain €149 prepaid Concierge as currently sold is presumed OK but
+confirm under question 2.
+
+### E4 — Found-assets success commission (added 2026-07-07; cross-ref A2, E1)
+
+**Facts.** A pricing-review proposal adds a contracted, capped success fee on
+dormant assets RA's coordination actually recovers for heirs (AGIRA / Ciclade
+paths) — "paid from what we find, never from what they owned." Ciclade is free
+by design and the Caisse des Dépôts publicly warns against paid intermediaries;
+*généalogistes successoraux* operate a court-tested revelation-contract model
+that is the closest legal analogue.
+
+**Questions.**
+1. Is a capped contingency fee on recovered dormant assets lawful for a
+   non-généalogiste commercial operator acting under notaire authority? Which
+   contract form (contrat de révélation analogue, mandat) and which caps/percentages
+   are defensible?
+2. Does charging a success fee tied to Ciclade/AGIRA recoveries create consumer-law
+   or reputational-regulatory exposure given CDC's free-service positioning —
+   and does it jeopardise any future CDC/AGIRA partnership?
+3. Interaction with A2 (recovery-fee classification) and E1 (asset-discovery
+   scope): does the success fee change RA's regulatory characterisation?
+
+**Unblocks.** The found-assets commission line in the pricing ladder (currently
+parked with Phase 4c / Session 19+ gates; nothing built).
+
 ---
 
 ## What we will NOT build until answered
@@ -285,6 +352,9 @@ later sessions, not the immediate custody refactor).
 | Notaire onboarding (identity-bound pubkey) | **C2** signed instrument | step 3 |
 | Stripe Connect Plénitude payout | **B1** | — |
 | First live recovery case + invoice | **A2, A3, D1** | — |
+| «Provisionné/séquestré» funding language on pricing pages | **E2** | — |
+| Concierge revalorisation clause / insurer underwriting | **E3** | — |
+| Found-assets success commission (pricing-ladder line) | **E4** (+ A2, E1) | — |
 
 **Not gated on counsel (engineering-owned, still required before onboard):**
 B1 notaire-pubkey identity binding, B5 client-integrity (SRI/CSP/signed builds),
