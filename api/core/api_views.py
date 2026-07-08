@@ -22,7 +22,7 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.flags import FLAGS, get_flag
-from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration, Document, Identity, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, Vault, VaultOwnership
+from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration, Document, Identity, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, MJPMSubscription, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, Vault, VaultOwnership
 from core.services import shard_custody
 from core.services.arweave import upload_document as _arweave_upload
 from core.services.recovery import can_release_shard_c
@@ -48,6 +48,7 @@ from core.serializers import (
     MeSerializer,
     MJPMDashboardMeasureSerializer,
     MJPMRegisterSerializer,
+    MJPMWardCreateSerializer,
     NotaireDashboardVaultSerializer,
     NotaireDirectorySerializer,
     NotaireRegisterSerializer,
@@ -689,6 +690,19 @@ def _stripe_publishable_key() -> str:
     return key
 
 
+def _stripe_price_mjpm_ward_fee() -> str:
+    """
+    Pre-created Stripe recurring Price (€2,50/mois, per_unit) for the MJPM
+    ward fee. Required because adding a NEW item to an EXISTING subscription
+    (POST /v1/subscription_items) needs a real price ID — unlike Checkout
+    Session line items, it does not accept inline price_data.
+    """
+    price_id = os.environ.get("STRIPE_PRICE_MJPM_WARD_FEE", "")
+    if not price_id:
+        raise RuntimeError("STRIPE_PRICE_MJPM_WARD_FEE environment variable is not set.")
+    return price_id
+
+
 # ---------------------------------------------------------------------------
 # Session 10 — Notaire registration
 # ---------------------------------------------------------------------------
@@ -860,6 +874,9 @@ class StripeWebhookView(APIView):
 
         if event["type"] == "checkout.session.completed":
             return _route_checkout_completed(event, request)
+
+        if event["type"] in ("customer.subscription.updated", "customer.subscription.deleted"):
+            return _handle_mjpm_subscription_lifecycle_webhook(event, request)
 
         if event["type"] == "identity.verification_session.verified":
             return _handle_identity_verified(event, request)
@@ -1067,6 +1084,214 @@ class MJPMDashboardView(APIView):
                 "measures": serializer.data,
             }
         )
+
+
+def _sync_mjpm_ward_fee(org: MJPMOrganisation) -> None:
+    """
+    Recomputes org's active_ward_count and syncs the Stripe ward-fee
+    subscription item to match. Stripe subscription items cannot have
+    quantity=0, so when the count reaches 0 the item is deleted (not set to
+    quantity=0); when it rises from 0, the item is created fresh at the new
+    count. No-op if the org has no MJPMSubscription yet (registered but
+    checkout never completed) — nothing to sync against.
+
+    MUST be called from inside a `transaction.atomic()` block (both callers,
+    MJPMWardCreateView and MJPMWardCloseView, already wrap their ward
+    create/close in one). select_for_update() on the subscription row
+    serializes concurrent ward add/close calls for the same org — without
+    it, two concurrent requests could both read active_ward_count==0 and
+    both create a separate Stripe ward-fee item, silently double-billing.
+    The Stripe API call itself still isn't transactional with the DB write
+    (a mid-call crash can't be rolled back on Stripe's side) — that residual
+    risk is accepted here, matching every other Stripe integration in this
+    file (none of which implement saga/outbox durability either).
+    """
+    try:
+        sub = MJPMSubscription.objects.select_for_update().get(organisation=org)
+    except MJPMSubscription.DoesNotExist:
+        return
+
+    count = org.measures.filter(status=MJPMMeasure.MeasureStatus.ACTIVE).count()
+    stripe.api_key = _stripe_secret_key()
+
+    if count == 0:
+        if sub.ward_fee_stripe_item_id:
+            stripe.SubscriptionItem.delete(sub.ward_fee_stripe_item_id)
+            sub.ward_fee_stripe_item_id = ""
+    elif sub.ward_fee_stripe_item_id:
+        stripe.SubscriptionItem.modify(sub.ward_fee_stripe_item_id, quantity=count)
+    else:
+        item = stripe.SubscriptionItem.create(
+            subscription=sub.stripe_subscription_id,
+            price=_stripe_price_mjpm_ward_fee(),
+            quantity=count,
+        )
+        sub.ward_fee_stripe_item_id = item["id"]
+
+    sub.active_ward_count = count
+    sub.save(update_fields=["active_ward_count", "ward_fee_stripe_item_id", "updated_at"])
+
+
+class MJPMSubscriptionCheckoutView(APIView):
+    """
+    POST /api/v1/mjpm/subscription/checkout/
+
+    Creates a Stripe Checkout session (mode=subscription) for the MJPM
+    organisation's recurring billing: €25/mois flat org-access fee. The
+    per-ward €2,50/mois line item is added later, when the first ward is
+    registered (see MJPMWardCreateView / _sync_mjpm_ward_fee) — Stripe
+    subscription item quantity cannot be 0, so the ward-fee item does not
+    exist while active_ward_count is 0.
+
+    Permission: IsAuthenticated + IsMJPMPractitioner.
+    400 if the organisation already has an ACTIVE MJPMSubscription.
+    """
+
+    permission_classes = [IsAuthenticated, IsMJPMPractitioner]
+
+    def post(self, request: Request) -> Response:
+        org: MJPMOrganisation = request.user.mjpm_organisation
+
+        try:
+            existing = org.subscription
+            if existing.status == MJPMSubscription.Status.ACTIVE:
+                return Response(
+                    {"detail": "Cette organisation a déjà un abonnement actif."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        except MJPMSubscription.DoesNotExist:
+            pass
+
+        frontend_url = getattr(settings, "FRONTEND_URL", "https://app.restassured.fr")
+        stripe.api_key = _stripe_secret_key()
+        checkout_session = stripe.checkout.Session.create(
+            mode="subscription",
+            customer_email=request.user.email,
+            line_items=[
+                {
+                    "price_data": {
+                        "currency": "eur",
+                        "unit_amount": 2500,
+                        "recurring": {"interval": "month"},
+                        "product_data": {"name": "Accès mandataire RestAssured (€25/mois)"},
+                    },
+                    "quantity": 1,
+                }
+            ],
+            metadata={
+                "org_id": str(org.id),
+                "subscription_type": "mjpm_org",
+            },
+            success_url=f"{frontend_url}/mjpm/success?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{frontend_url}/mjpm/checkout",
+        )
+        return Response({"checkout_url": checkout_session["url"]})
+
+
+class MJPMWardCreateView(APIView):
+    """
+    POST /api/v1/mjpm/wards/
+
+    Creates a Guardian vault (vault_type=MJPM) + the linked MJPMMeasure for
+    a new ward, then syncs the org's Stripe ward-fee subscription item
+    (creates it at quantity=1 if this is the organisation's first active
+    ward, otherwise increments the existing item's quantity).
+
+    Body: {"ward_name": str, "mandate_type": one of MJPMMeasure.MandateType}
+    Security: IsAuthenticated + IsActiveMJPM (ward-mutation gate — requires
+    organisation.is_active, not just the practitioner role).
+    """
+
+    permission_classes = [IsAuthenticated, IsActiveMJPM]
+
+    def post(self, request: Request) -> Response:
+        org: MJPMOrganisation = request.user.mjpm_organisation
+        serializer = MJPMWardCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        with transaction.atomic():
+            vault = Vault.objects.create(
+                vault_type=Vault.VaultType.MJPM,
+                owner=request.user,
+                ward_name=serializer.validated_data["ward_name"],
+                mjpm_organisation=org,
+            )
+            measure = MJPMMeasure.objects.create(
+                organisation=org,
+                vault=vault,
+                mandate_type=serializer.validated_data["mandate_type"],
+            )
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.MJPM_WARD_ADDED,
+                metadata={"measure_id": str(measure.id), "mandate_type": measure.mandate_type},
+                ip_address=_get_client_ip(request),
+            )
+            _sync_mjpm_ward_fee(org)
+
+        return Response(
+            {"measure_id": str(measure.id), "vault_id": str(vault.id)},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class MJPMWardCloseView(APIView):
+    """
+    POST /api/v1/mjpm/wards/{measure_id}/close/
+
+    Transitions an MJPMMeasure from ACTIVE to one of the CLOSED_* statuses
+    and syncs the org's Stripe ward-fee quantity down (or deletes the item
+    entirely if this was the organisation's last active ward).
+
+    Body: {"reason": "death" | "recovery" | "other"}
+    404 (never 403) for measures belonging to another organisation.
+    Security: IsAuthenticated + IsActiveMJPM.
+    """
+
+    permission_classes = [IsAuthenticated, IsActiveMJPM]
+
+    REASON_TO_STATUS = {
+        "death": MJPMMeasure.MeasureStatus.CLOSED_DEATH,
+        "recovery": MJPMMeasure.MeasureStatus.CLOSED_RECOVERY,
+        "other": MJPMMeasure.MeasureStatus.CLOSED_OTHER,
+    }
+
+    def post(self, request: Request, measure_id) -> Response:
+        org: MJPMOrganisation = request.user.mjpm_organisation
+        try:
+            measure = MJPMMeasure.objects.get(id=measure_id, organisation=org)
+        except (MJPMMeasure.DoesNotExist, ValueError):
+            raise Http404
+
+        if measure.status != MJPMMeasure.MeasureStatus.ACTIVE:
+            return Response(
+                {"detail": "Cette mesure n'est pas active."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        reason = request.data.get("reason", "")
+        new_status = self.REASON_TO_STATUS.get(reason)
+        if new_status is None:
+            return Response(
+                {"detail": "reason doit être 'death', 'recovery' ou 'other'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            measure.status = new_status
+            measure.closed_at = timezone.now()
+            measure.save(update_fields=["status", "closed_at", "updated_at"])
+            AuditLog.objects.create(
+                vault=measure.vault,
+                actor=request.user,
+                action=AuditLog.Action.MJPM_WARD_CLOSED,
+                metadata={"measure_id": str(measure.id), "reason": reason},
+                ip_address=_get_client_ip(request),
+            )
+            _sync_mjpm_ward_fee(org)
+
+        return Response({"measure_id": str(measure.id), "status": measure.status})
 
 
 # ---------------------------------------------------------------------------
@@ -1765,9 +1990,10 @@ def _route_checkout_completed(event: dict, request: Request) -> Response:
       1. recovery_case_id present → recovery fee payment
       2. vault_type present       → vault purchase (Session 19)
       3. subscription_type=maintenance → maintenance sub (Session 19)
-      4. no match                 → silently return 200
+      4. subscription_type=mjpm_org    → MJPM org subscription
+      5. no match                 → silently return 200
 
-    Do NOT include recovery_case_id in vault/maintenance checkout metadata.
+    Do NOT include recovery_case_id in vault/maintenance/mjpm checkout metadata.
     """
     metadata = event.get("data", {}).get("object", {}).get("metadata", {})
     if metadata.get("recovery_case_id"):
@@ -1776,6 +2002,8 @@ def _route_checkout_completed(event: dict, request: Request) -> Response:
         return _handle_vault_purchase_webhook(event, request)
     if metadata.get("subscription_type") == "maintenance":
         return _handle_maintenance_webhook(event, request)
+    if metadata.get("subscription_type") == "mjpm_org":
+        return _handle_mjpm_subscription_webhook(event, request)
     return Response(status=status.HTTP_200_OK)
 
 
@@ -1872,6 +2100,134 @@ def _handle_maintenance_webhook(event: dict, request: Request) -> Response:
             actor=None,
             action=AuditLog.Action.MAINTENANCE_SUBSCRIPTION_CREATED,
             metadata={"vault_id": str(vault.id), "stripe_session_id": stripe_session_id},
+            ip_address=_get_client_ip(request),
+        )
+
+    return Response(status=status.HTTP_200_OK)
+
+
+def _handle_mjpm_subscription_webhook(event: dict, request: Request) -> Response:
+    """
+    Handle checkout.session.completed where metadata contains
+    subscription_type=mjpm_org. Creates the org's MJPMSubscription with the
+    Stripe subscription/customer/org-fee-item IDs. The ward-fee item does
+    not exist yet at this point — it's added by _sync_mjpm_ward_fee() when
+    the first ward is registered.
+
+    Only sets status=ACTIVE when creating the row for the first time. Stripe
+    does not guarantee webhook delivery order — if a customer.subscription
+    event (handled by _handle_mjpm_subscription_lifecycle_webhook) already
+    set a terminal status like CANCELLED, a late/redelivered
+    checkout.session.completed for the same org must not stomp it back to
+    ACTIVE. Status changes after creation are the lifecycle webhook's job
+    only.
+    """
+    session_obj = event.get("data", {}).get("object", {})
+    metadata = session_obj.get("metadata", {})
+    org_id = metadata.get("org_id", "")
+    stripe_subscription_id = session_obj.get("subscription", "")
+    stripe_customer_id = session_obj.get("customer", "")
+
+    try:
+        org = MJPMOrganisation.objects.get(id=org_id)
+    except (MJPMOrganisation.DoesNotExist, ValueError):
+        return Response(status=status.HTTP_200_OK)
+
+    org_fee_item_id = ""
+    if stripe_subscription_id:
+        stripe.api_key = _stripe_secret_key()
+        try:
+            stripe_sub = stripe.Subscription.retrieve(stripe_subscription_id)
+            items = stripe_sub.get("items", {}).get("data", [])
+            if items:
+                org_fee_item_id = items[0]["id"]
+        except stripe.error.StripeError:
+            # Non-fatal: the subscription is still created/updated below with
+            # org_fee_item_id left blank rather than failing the whole webhook
+            # (Stripe will not retry a 200, so failing here would permanently
+            # lose the subscription record over a transient lookup error).
+            pass
+
+    with transaction.atomic():
+        existing = MJPMSubscription.objects.filter(organisation=org).first()
+        if existing is None:
+            MJPMSubscription.objects.create(
+                organisation=org,
+                status=MJPMSubscription.Status.ACTIVE,
+                stripe_subscription_id=stripe_subscription_id or "",
+                stripe_customer_id=stripe_customer_id or "",
+                org_fee_stripe_item_id=org_fee_item_id,
+            )
+        else:
+            existing.stripe_subscription_id = stripe_subscription_id or existing.stripe_subscription_id
+            existing.stripe_customer_id = stripe_customer_id or existing.stripe_customer_id
+            existing.org_fee_stripe_item_id = org_fee_item_id or existing.org_fee_stripe_item_id
+            existing.save(update_fields=[
+                "stripe_subscription_id", "stripe_customer_id", "org_fee_stripe_item_id", "updated_at",
+            ])
+        AuditLog.objects.create(
+            vault=None,
+            actor=None,
+            action=AuditLog.Action.MJPM_SUBSCRIPTION_CREATED,
+            metadata={"org_id": str(org.id)},
+            ip_address=_get_client_ip(request),
+        )
+
+    return Response(status=status.HTTP_200_OK)
+
+
+_STRIPE_STATUS_TO_MJPM_STATUS = {
+    "active": MJPMSubscription.Status.ACTIVE,
+    "past_due": MJPMSubscription.Status.PAST_DUE,
+    "trialing": MJPMSubscription.Status.TRIALING,
+    "canceled": MJPMSubscription.Status.CANCELLED,
+    "unpaid": MJPMSubscription.Status.PAST_DUE,
+    "incomplete_expired": MJPMSubscription.Status.CANCELLED,
+}
+
+
+def _handle_mjpm_subscription_lifecycle_webhook(event: dict, request: Request) -> Response:
+    """
+    Handle customer.subscription.updated / customer.subscription.deleted for
+    an MJPM org's subscription. Matched by stripe_subscription_id — silently
+    ignored if no MJPMSubscription has that ID (e.g. the event belongs to a
+    MaintenanceSubscription instead, which this handler never touches).
+    """
+    sub_obj = event.get("data", {}).get("object", {})
+    stripe_subscription_id = sub_obj.get("id", "")
+
+    try:
+        mjpm_sub = MJPMSubscription.objects.get(stripe_subscription_id=stripe_subscription_id)
+    except (MJPMSubscription.DoesNotExist, ValueError):
+        return Response(status=status.HTTP_200_OK)
+
+    if event["type"] == "customer.subscription.deleted":
+        new_status = MJPMSubscription.Status.CANCELLED
+    else:
+        new_status = _STRIPE_STATUS_TO_MJPM_STATUS.get(
+            sub_obj.get("status", ""), mjpm_sub.status
+        )
+
+    if new_status == mjpm_sub.status:
+        return Response(status=status.HTTP_200_OK)
+
+    with transaction.atomic():
+        prev_status = mjpm_sub.status
+        mjpm_sub.status = new_status
+        if new_status == MJPMSubscription.Status.CANCELLED:
+            mjpm_sub.cancelled_at = timezone.now()
+            mjpm_sub.save(update_fields=["status", "cancelled_at", "updated_at"])
+        else:
+            mjpm_sub.save(update_fields=["status", "updated_at"])
+        AuditLog.objects.create(
+            vault=None,
+            actor=None,
+            action=AuditLog.Action.MJPM_SUBSCRIPTION_STATUS_CHANGED,
+            metadata={
+                "org_id": str(mjpm_sub.organisation_id),
+                "from": prev_status,
+                "to": new_status,
+            },
             ip_address=_get_client_ip(request),
         )
 

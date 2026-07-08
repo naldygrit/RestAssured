@@ -16,6 +16,7 @@ from core.models import (
     MaintenanceSubscription,
     MJPMMeasure,
     MJPMOrganisation,
+    MJPMSubscription,
     NotairePartner,
     PlenitudePurchase,
     ShareEscrow,
@@ -292,7 +293,15 @@ class SolanaEventAdmin(admin.ModelAdmin):
 
 @admin.register(MJPMMeasure)
 class MJPMMeasureAdmin(admin.ModelAdmin):
-    list_display = ("organisation", "mandate_type", "status", "closed_at", "closure_invoice_sent")
-    list_filter = ("mandate_type", "status", "closure_invoice_sent")
+    list_display = ("organisation", "mandate_type", "status", "closed_at")
+    list_filter = ("mandate_type", "status")
+    search_fields = ("organisation__name",)
+    readonly_fields = ("id", "created_at", "updated_at")
+
+
+@admin.register(MJPMSubscription)
+class MJPMSubscriptionAdmin(admin.ModelAdmin):
+    list_display = ("organisation", "status", "active_ward_count", "current_period_end")
+    list_filter = ("status",)
     search_fields = ("organisation__name",)
     readonly_fields = ("id", "created_at", "updated_at")

@@ -22,6 +22,9 @@ from core.api_views import (
     MaintenanceCheckoutView,
     MJPMDashboardView,
     MJPMRegisterView,
+    MJPMSubscriptionCheckoutView,
+    MJPMWardCloseView,
+    MJPMWardCreateView,
     NotaireDashboardView,
     NotaireDirectoryView,
     NotaireRegisterView,
@@ -90,6 +93,10 @@ urlpatterns = [
     # Session 11 — MJPM dashboard
     path("mjpm/register/", MJPMRegisterView.as_view(), name="mjpm-register"),
     path("mjpm/dashboard/", MJPMDashboardView.as_view(), name="mjpm-dashboard"),
+    # MJPM recurring billing
+    path("mjpm/subscription/checkout/", MJPMSubscriptionCheckoutView.as_view(), name="mjpm-subscription-checkout"),
+    path("mjpm/wards/", MJPMWardCreateView.as_view(), name="mjpm-ward-create"),
+    path("mjpm/wards/<uuid:measure_id>/close/", MJPMWardCloseView.as_view(), name="mjpm-ward-close"),
     # Session 19 — Notaire directory + client invite + vault checkout
     path("notaires/directory/", NotaireDirectoryView.as_view(), name="notaire-directory"),
     path("notaires/clients/invite/", ClientInviteView.as_view(), name="notaire-client-invite"),
