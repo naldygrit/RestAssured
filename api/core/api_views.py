@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 import os
+from datetime import timedelta
 from pathlib import Path
 
 import stripe
@@ -10,6 +11,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import status
@@ -2517,20 +2519,58 @@ class VaultCheckoutView(APIView):
             })
             # TODO: Stripe Connect transfer after CSN clearance (deontologie notariale)
 
+        # Kit credit: reserve the oldest live credit BEFORE creating the Stripe
+        # session — the discount is decided here, so the race guard must be
+        # here, not (only) at webhook time. See spec §3.
+        kit_credit = None
+        now = timezone.now()
+        with transaction.atomic():
+            kit_credit = (
+                KitPurchase.objects.select_for_update()
+                .filter(
+                    user=request.user,
+                    redeemed_at__isnull=True,
+                    purchased_at__gte=now - timedelta(days=365),
+                )
+                .filter(Q(reserved_until__isnull=True) | Q(reserved_until__lt=now))
+                .order_by("purchased_at")
+                .first()
+            )
+            if kit_credit is not None:
+                # Must outlast the Stripe session (expires_at below) — never narrow.
+                kit_credit.reserved_until = now + timedelta(minutes=40)
+                kit_credit.save(update_fields=["reserved_until"])
+
+        metadata = {
+            "vault_type": vault_type,
+            "user_id": str(request.user.id),
+            "plenitude": str(plenitude).lower(),
+            "notaire_id": str(notaire.id) if notaire else "",
+        }
+        session_kwargs = {}
+        if kit_credit is not None:
+            line_items[0]["price_data"]["unit_amount"] = base_cents - _KIT_PRICE_CENTS
+            metadata["kit_purchase_id"] = str(kit_credit.id)
+            # Stripe floor is 30 min; 35 keeps latency from tripping it.
+            session_kwargs["expires_at"] = int((now + timedelta(minutes=35)).timestamp())
+
         frontend_url = getattr(settings, "FRONTEND_URL", "https://app.restassured.fr")
         stripe.api_key = _stripe_secret_key()
-        checkout_session = stripe.checkout.Session.create(
-            mode="payment",
-            line_items=line_items,
-            metadata={
-                "vault_type": vault_type,
-                "user_id": str(request.user.id),
-                "plenitude": str(plenitude).lower(),
-                "notaire_id": str(notaire.id) if notaire else "",
-            },
-            success_url=f"{frontend_url}/vault/success?session_id={{CHECKOUT_SESSION_ID}}",
-            cancel_url=f"{frontend_url}/vault/checkout",
-        )
+        try:
+            checkout_session = stripe.checkout.Session.create(
+                mode="payment",
+                line_items=line_items,
+                metadata=metadata,
+                success_url=f"{frontend_url}/vault/success?session_id={{CHECKOUT_SESSION_ID}}",
+                cancel_url=f"{frontend_url}/vault/checkout",
+                **session_kwargs,
+            )
+        except Exception:
+            # A dangling reservation would silently cost the buyer their credit
+            # on retry for 40 minutes.
+            if kit_credit is not None:
+                KitPurchase.objects.filter(id=kit_credit.id).update(reserved_until=None)
+            raise
 
         return Response({"checkout_url": checkout_session["url"]})
 

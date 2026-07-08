@@ -6872,3 +6872,123 @@ class KitPurchaseWebhookTest(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(KitPurchase.objects.filter(stripe_session_id="cs_kit_noid").exists())
         mock_email.assert_not_called()
+
+
+class KitCreditReservationTest(TestCase):
+    """VaultCheckoutView applies the oldest live Kit credit, race-safely."""
+
+    def _make_family_user(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(
+            user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True
+        )
+        return user
+
+    def _make_kit(self, user, session_suffix, **overrides):
+        kit = KitPurchase.objects.create(
+            user=user, stripe_session_id=f"cs_kit_res_{session_suffix}"
+        )
+        if overrides:
+            KitPurchase.objects.filter(id=kit.id).update(**overrides)
+            kit.refresh_from_db()
+        return kit
+
+    def _checkout(self, user, mock_create):
+        mock_create.return_value = {"url": "https://checkout.stripe.com/v_test"}
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client.post("/api/v1/vaults/checkout/", {"vault_type": "solo"}, format="json")
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_unredeemed_kit_discounts_vault_price(self, mock_create, mock_key):
+        user = self._make_family_user("kit_disc@test.fr")
+        kit = self._make_kit(user, "disc")
+        resp = self._checkout(user, mock_create)
+        self.assertEqual(resp.status_code, 200)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 10000)  # 17900-7900
+        self.assertEqual(kwargs["metadata"]["kit_purchase_id"], str(kit.id))
+        self.assertIn("expires_at", kwargs)
+        kit.refresh_from_db()
+        self.assertIsNotNone(kit.reserved_until)
+        self.assertGreater(kit.reserved_until, timezone.now() + timedelta(minutes=35))
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_no_kit_full_price_unchanged(self, mock_create, mock_key):
+        user = self._make_family_user("kit_none@test.fr")
+        resp = self._checkout(user, mock_create)
+        self.assertEqual(resp.status_code, 200)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 17900)
+        self.assertNotIn("kit_purchase_id", kwargs["metadata"])
+        self.assertNotIn("expires_at", kwargs)
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_oldest_kit_wins_fifo(self, mock_create, mock_key):
+        user = self._make_family_user("kit_fifo@test.fr")
+        older = self._make_kit(
+            user, "older", purchased_at=timezone.now() - timedelta(days=200)
+        )
+        self._make_kit(user, "newer", purchased_at=timezone.now() - timedelta(days=10))
+        self._checkout(user, mock_create)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["metadata"]["kit_purchase_id"], str(older.id))
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_credit_older_than_12_months_not_used(self, mock_create, mock_key):
+        user = self._make_family_user("kit_old@test.fr")
+        self._make_kit(user, "old", purchased_at=timezone.now() - timedelta(days=400))
+        self._checkout(user, mock_create)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 17900)
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_redeemed_credit_not_reused(self, mock_create, mock_key):
+        user = self._make_family_user("kit_red@test.fr")
+        self._make_kit(user, "red", redeemed_at=timezone.now())
+        self._checkout(user, mock_create)
+        self.assertEqual(
+            mock_create.call_args.kwargs["line_items"][0]["price_data"]["unit_amount"], 17900
+        )
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_second_checkout_while_reserved_gets_full_price(self, mock_create, mock_key):
+        # The double-discount race, end to end: first checkout reserves the
+        # credit; a second concurrent-ish checkout must NOT get the discount.
+        user = self._make_family_user("kit_race@test.fr")
+        self._make_kit(user, "race")
+        self._checkout(user, mock_create)
+        self._checkout(user, mock_create)
+        second_kwargs = mock_create.call_args.kwargs
+        self.assertEqual(second_kwargs["line_items"][0]["price_data"]["unit_amount"], 17900)
+        self.assertNotIn("kit_purchase_id", second_kwargs["metadata"])
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_lapsed_reservation_is_selectable_again(self, mock_create, mock_key):
+        user = self._make_family_user("kit_lapse@test.fr")
+        kit = self._make_kit(
+            user, "lapse", reserved_until=timezone.now() - timedelta(minutes=5)
+        )
+        self._checkout(user, mock_create)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["metadata"]["kit_purchase_id"], str(kit.id))
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_stripe_failure_clears_reservation(self, mock_create, mock_key):
+        user = self._make_family_user("kit_fail@test.fr")
+        kit = self._make_kit(user, "fail")
+        mock_create.side_effect = stripe.error.APIError("stripe down")
+        client = APIClient()
+        client.force_authenticate(user=user)
+        with self.assertRaises(stripe.error.APIError):
+            client.post("/api/v1/vaults/checkout/", {"vault_type": "solo"}, format="json")
+        kit.refresh_from_db()
+        self.assertIsNone(kit.reserved_until)  # no dangling 40-min credit lockout
