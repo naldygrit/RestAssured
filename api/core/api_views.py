@@ -9,6 +9,7 @@ import stripe
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -1795,8 +1796,8 @@ def _route_checkout_completed(event: dict, request: Request) -> Response:
 
 def _handle_vault_purchase_webhook(event: dict, request: Request) -> Response:
     """
-    Handle checkout.session.completed where metadata contains vault_type.
-    Creates Vault, VaultOwnership, and AuditLog records for the purchaser.
+    Creates Vault, VaultOwnership, and AuditLog records for the purchaser; redeems the
+    reserved Kit credit (metadata.kit_purchase_id) exactly once.
     """
     session_obj = event.get("data", {}).get("object", {})
     metadata = session_obj.get("metadata", {})
@@ -1852,6 +1853,28 @@ def _handle_vault_purchase_webhook(event: dict, request: Request) -> Response:
                 metadata={"notaire_id": str(notaire.id), "etude_name": notaire.etude_name},
                 ip_address=_get_client_ip(request),
             )
+        kit_purchase_id = metadata.get("kit_purchase_id", "")
+        if kit_purchase_id:
+            try:
+                kit = KitPurchase.objects.select_for_update().get(
+                    id=kit_purchase_id, user=user
+                )
+            except (KitPurchase.DoesNotExist, ValidationError, ValueError):
+                kit = None
+            if kit is not None and kit.redeemed_at is None:
+                kit.redeemed_at = timezone.now()
+                kit.redeemed_vault = vault
+                kit.save(update_fields=["redeemed_at", "redeemed_vault"])
+                AuditLog.objects.create(
+                    vault=vault,
+                    actor=user,
+                    action=AuditLog.Action.KIT_CREDIT_REDEEMED,
+                    metadata={
+                        "kit_purchase_id": kit_purchase_id,
+                        "discount_cents": _KIT_PRICE_CENTS,
+                    },
+                    ip_address=_get_client_ip(request),
+                )
 
     return Response(status=status.HTTP_200_OK)
 

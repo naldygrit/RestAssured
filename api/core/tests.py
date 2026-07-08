@@ -6992,3 +6992,98 @@ class KitCreditReservationTest(TestCase):
             client.post("/api/v1/vaults/checkout/", {"vault_type": "solo"}, format="json")
         kit.refresh_from_db()
         self.assertIsNone(kit.reserved_until)  # no dangling 40-min credit lockout
+
+
+class KitRedemptionWebhookTest(TestCase):
+    """Vault-purchase webhook redeems the reserved kit credit exactly once."""
+
+    def _post_event(self, event_payload):
+        import json
+        return APIClient().post(
+            "/api/v1/notaires/stripe/webhook/",
+            data=json.dumps(event_payload),
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="valid_sig",
+        )
+
+    def _make_family_user(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(
+            user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True
+        )
+        return user
+
+    def _vault_event(self, user, kit_purchase_id="", session_id="cs_vault_kit"):
+        md = {
+            "vault_type": "solo",
+            "user_id": str(user.id),
+            "plenitude": "false",
+            "notaire_id": "",
+        }
+        if kit_purchase_id:
+            md["kit_purchase_id"] = kit_purchase_id
+        return {
+            "type": "checkout.session.completed",
+            "data": {"object": {"id": session_id, "metadata": md}},
+        }
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_vault_webhook_redeems_kit(self, mock_construct, mock_key, mock_secret):
+        user = self._make_family_user("kit_redeem@test.fr")
+        kit = KitPurchase.objects.create(user=user, stripe_session_id="cs_kit_rdm")
+        event = self._vault_event(user, kit_purchase_id=str(kit.id))
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        kit.refresh_from_db()
+        vault = Vault.objects.get(owner=user)
+        self.assertIsNotNone(kit.redeemed_at)
+        self.assertEqual(kit.redeemed_vault, vault)
+        log = AuditLog.objects.get(action=AuditLog.Action.KIT_CREDIT_REDEEMED)
+        self.assertEqual(log.vault, vault)
+        self.assertEqual(log.metadata["discount_cents"], 7900)
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_retry_does_not_double_redeem(self, mock_construct, mock_key, mock_secret):
+        user = self._make_family_user("kit_retry2@test.fr")
+        kit = KitPurchase.objects.create(user=user, stripe_session_id="cs_kit_rt2")
+        event = self._vault_event(user, kit_purchase_id=str(kit.id))
+        mock_construct.return_value = event
+        self._post_event(event)
+        first_vault = Vault.objects.get(owner=user)
+        self._post_event(event)  # Stripe redelivery
+        kit.refresh_from_db()
+        self.assertEqual(kit.redeemed_vault, first_vault)  # still the FIRST vault
+        self.assertEqual(
+            AuditLog.objects.filter(action=AuditLog.Action.KIT_CREDIT_REDEEMED).count(), 1
+        )
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_other_users_kit_not_redeemed(self, mock_construct, mock_key, mock_secret):
+        buyer = self._make_family_user("kit_a_user@test.fr")
+        other = self._make_family_user("kit_b_user@test.fr")
+        others_kit = KitPurchase.objects.create(user=other, stripe_session_id="cs_kit_oth")
+        event = self._vault_event(buyer, kit_purchase_id=str(others_kit.id))
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        others_kit.refresh_from_db()
+        self.assertIsNone(others_kit.redeemed_at)  # untouched
+        self.assertTrue(Vault.objects.filter(owner=buyer).exists())  # vault still created
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_garbage_kit_id_ignored(self, mock_construct, mock_key, mock_secret):
+        user = self._make_family_user("kit_junk@test.fr")
+        event = self._vault_event(user, kit_purchase_id="not-a-uuid")
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(Vault.objects.filter(owner=user).exists())
