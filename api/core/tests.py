@@ -1218,14 +1218,18 @@ class CeremonyResetTest(TestCase):
 class ShardBReleaseGateTest(TestCase):
     """
     P0 security gate — ShardBReleaseView must refuse to release Shard B unless
-    the vault is FULLY_TRIGGERED (death confirmed) AND can_release_shard_c(vault)
-    is True (RecoveryCase exists + RecoveryFee.paid + status PAID/RELEASED).
+    can_release_shard_c(vault) is True: the vault is FULLY_TRIGGERED (death
+    confirmed) AND the RecoveryCase has reached heir verification (status
+    APPROVED or later). GATE-1: RecoveryFee.paid is never part of the gate —
+    payment is a commercial step collected after verification, never the
+    unlock condition (counsel brief A1, the "pay-to-grieve" issue).
 
-    Without this gate, an assigned notaire — who already holds Shard C — could
-    obtain Shard B on a LIVE owner's vault, reconstructing the 2-of-3 Shamir
-    threshold against a living person with no death and no payment. The assigned
-    notaire is authorised to know the vault exists, so a blocked release returns
-    403 (not 404): it is "not releasable yet", not "does not exist".
+    Without the death+approval half of this gate, an assigned notaire — who
+    already holds Shard C — could obtain Shard B on a LIVE owner's vault,
+    reconstructing the 2-of-3 Shamir threshold against a living person with no
+    death and no heir verification. The assigned notaire is authorised to know
+    the vault exists, so a blocked release returns 403 (not 404): it is "not
+    releasable yet", not "does not exist".
     """
 
     URL = "/api/v1/vaults/{}/shards/B/release/"
@@ -1323,17 +1327,18 @@ class ShardBReleaseGateTest(TestCase):
         self.assertEqual(resp.status_code, 403)
         self.assertNotIn("shard_b64", resp.data)
 
-    def test_blocks_release_when_recovery_fee_unpaid(self):
-        owner = self._make_family_user("gate_unpaid_o@test.fr")
-        notaire_user, partner = self._make_notaire_user("gate_unpaid_n@test.fr")
+    def test_blocks_release_when_case_not_yet_approved(self):
+        """GATE-1: heir verification (RecoveryCase.status reaching APPROVED) is
+        the unlock condition, not payment. A case still awaiting docs — i.e.
+        not yet approved — must still block release, fee aside entirely.
+        """
+        owner = self._make_family_user("gate_unapproved_o@test.fr")
+        notaire_user, partner = self._make_notaire_user("gate_unapproved_n@test.fr")
         vault = self._vault_with_notaire(owner, partner)
         self._escrow_shard_b(vault)
         self._set_trigger_state(vault, Vault.TriggerState.FULLY_TRIGGERED)
-        rc = RecoveryCase.objects.create(
-            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.PAYMENT_PENDING,
-        )
-        RecoveryFee.objects.create(
-            recovery_case=rc, estate_value=Decimal("100000"), fee_amount=Decimal("1500"), paid=False,
+        RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.AWAITING_DOCS,
         )
 
         resp = self._post_release(notaire_user, vault)
@@ -1341,7 +1346,35 @@ class ShardBReleaseGateTest(TestCase):
         self.assertEqual(resp.status_code, 403)
         self.assertNotIn("shard_b64", resp.data)
 
-    def test_allows_release_when_triggered_and_fee_paid(self):
+    def test_allows_release_when_approved_even_if_fee_unpaid(self):
+        """GATE-1: death confirmed + heir verification (RecoveryCase APPROVED)
+        must be sufficient on their own — RecoveryFee.paid is never the unlock
+        condition (counsel brief A1: payment must not gate a bereaved family's
+        access, the "pay-to-grieve" issue). No RecoveryFee record exists at
+        all here, proving the predicate doesn't require one.
+        """
+        owner = self._make_family_user("gate_unpaid_o@test.fr")
+        notaire_user, partner = self._make_notaire_user("gate_unpaid_n@test.fr")
+        vault = self._vault_with_notaire(owner, partner)
+        self._escrow_shard_b(vault)
+        self._set_trigger_state(vault, Vault.TriggerState.FULLY_TRIGGERED)
+        RecoveryCase.objects.create(
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.APPROVED,
+        )
+
+        resp = self._post_release(notaire_user, vault)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(base64.b64decode(resp.data["shard_b64"]), self.SHARD)
+        self.assertTrue(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.KEY_RECONSTRUCTED).exists()
+        )
+
+    def test_allows_release_when_triggered_and_case_paid(self):
+        """A case that has progressed past APPROVED into payment/paid remains
+        releasable — reaching PAID implies APPROVED already happened upstream;
+        payment progressing further doesn't revoke the unlock.
+        """
         owner = self._make_family_user("gate_ok_o@test.fr")
         notaire_user, partner = self._make_notaire_user("gate_ok_n@test.fr")
         vault = self._vault_with_notaire(owner, partner)
@@ -4028,7 +4061,11 @@ class RecoveryWebhookTest(RecoveryCaseTestBase):
     @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
     @patch("core.api_views._stripe_secret_key", return_value="sk_test")
     @patch("stripe.Webhook.construct_event")
-    def test_creates_recovery_fee_paid_and_shard_release_unlocked_audit_logs(self, mock_construct, mock_key, mock_secret):
+    def test_creates_recovery_fee_paid_audit_log_only(self, mock_construct, mock_key, mock_secret):
+        """GATE-1: the webhook creates RECOVERY_FEE_PAID but must NOT create
+        SHARD_RELEASE_UNLOCKED — payment does not unlock release, so emitting
+        that action here would misrepresent the audit trail.
+        """
         vault, rc, rf, _ = self._make_paid_setup()
         event = self._checkout_completed_event(rc.id, vault.id)
         mock_construct.return_value = event
@@ -4036,21 +4073,27 @@ class RecoveryWebhookTest(RecoveryCaseTestBase):
         self.assertTrue(
             AuditLog.objects.filter(vault=vault, action=AuditLog.Action.RECOVERY_FEE_PAID).exists()
         )
-        self.assertTrue(
+        self.assertFalse(
             AuditLog.objects.filter(vault=vault, action=AuditLog.Action.SHARD_RELEASE_UNLOCKED).exists()
         )
 
     @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
     @patch("core.api_views._stripe_secret_key", return_value="sk_test")
     @patch("stripe.Webhook.construct_event")
-    def test_can_release_shard_c_true_after_webhook(self, mock_construct, mock_key, mock_secret):
+    def test_paid_webhook_does_not_unlock_release_alone(self, mock_construct, mock_key, mock_secret):
+        """GATE-1: the fee webhook transitions RecoveryCase to PAID, but that
+        alone does not unlock release — death confirmation (trigger_state ==
+        FULLY_TRIGGERED) is a separate, still-required condition the webhook
+        never sets. See CanReleaseShardCTest for the death+approval-only
+        unlock proof (no payment involved at all).
+        """
         vault, rc, rf, _ = self._make_paid_setup()
         self.assertFalse(can_release_shard_c(vault))
         event = self._checkout_completed_event(rc.id, vault.id)
         mock_construct.return_value = event
         self._post_event(event)
         vault.refresh_from_db()
-        self.assertTrue(can_release_shard_c(vault))
+        self.assertFalse(can_release_shard_c(vault))
 
     @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
     @patch("core.api_views._stripe_secret_key", return_value="sk_test")
@@ -4081,56 +4124,96 @@ class RecoveryWebhookTest(RecoveryCaseTestBase):
 
 
 class CanReleaseShardCTest(RecoveryCaseTestBase):
-    """can_release_shard_c() helper — billing-status-independent gate."""
+    """can_release_shard_c() helper — GATE-1: gated on death confirmation +
+    heir verification (RecoveryCase status APPROVED or later), never on
+    RecoveryFee.paid or any billing/subscription status.
+    """
+
+    def _trigger(self, vault) -> None:
+        vault.trigger_state = Vault.TriggerState.FULLY_TRIGGERED
+        vault.save(update_fields=["trigger_state"])
+
+    def test_returns_false_when_vault_not_triggered(self):
+        """Death confirmation is still required — an APPROVED case on a LIVE
+        vault must not be releasable."""
+        owner = self._make_family_user("live_crs@test.fr")
+        notaire_user, partner = self._make_active_notaire("live_crs_n@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        RecoveryCase.objects.create(vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.APPROVED)
+        self.assertFalse(can_release_shard_c(vault))
 
     def test_returns_false_when_no_recovery_case(self):
         owner = self._make_family_user("norc_crs@test.fr")
         _, partner = self._make_active_notaire("norc_crs_n@test.fr")
         vault = self._make_vault(owner, notaire=partner)
+        self._trigger(vault)
         self.assertFalse(can_release_shard_c(vault))
 
-    def test_returns_false_when_recovery_case_exists_but_no_fee(self):
+    def test_returns_false_when_case_not_yet_approved(self):
         owner = self._make_family_user("nofee_crs@test.fr")
         notaire_user, partner = self._make_active_notaire("nofee_crs_n@test.fr")
         vault = self._make_vault(owner, notaire=partner)
-        RecoveryCase.objects.create(vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.APPROVED)
+        self._trigger(vault)
+        RecoveryCase.objects.create(vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.AWAITING_DOCS)
         self.assertFalse(can_release_shard_c(vault))
 
-    def test_returns_false_when_fee_not_paid(self):
+    def test_returns_true_when_approved_even_without_fee(self):
+        """GATE-1: no RecoveryFee record exists at all here — proves payment
+        is not part of the predicate."""
         owner = self._make_family_user("notpaid_crs@test.fr")
         notaire_user, partner = self._make_active_notaire("notpaid_crs_n@test.fr")
         vault = self._make_vault(owner, notaire=partner)
-        rc = RecoveryCase.objects.create(
-            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.PAYMENT_PENDING,
-        )
-        RecoveryFee.objects.create(
-            recovery_case=rc, estate_value=Decimal("100000"), fee_amount=Decimal("1500"), paid=False,
-        )
-        self.assertFalse(can_release_shard_c(vault))
+        self._trigger(vault)
+        RecoveryCase.objects.create(vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.APPROVED)
+        self.assertTrue(can_release_shard_c(vault))
 
-    def test_returns_true_when_fee_paid_and_status_paid(self):
+    def test_returns_true_when_status_paid(self):
         owner = self._make_family_user("paid_crs@test.fr")
         notaire_user, partner = self._make_active_notaire("paid_crs_n@test.fr")
         vault = self._make_vault(owner, notaire=partner)
-        rc = RecoveryCase.objects.create(
-            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.PAID,
-        )
-        RecoveryFee.objects.create(
-            recovery_case=rc, estate_value=Decimal("100000"), fee_amount=Decimal("1500"), paid=True,
-        )
+        self._trigger(vault)
+        RecoveryCase.objects.create(vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.PAID)
         self.assertTrue(can_release_shard_c(vault))
 
-    def test_returns_true_when_fee_paid_and_status_released(self):
+    def test_returns_true_when_status_released(self):
         owner = self._make_family_user("released_crs@test.fr")
         notaire_user, partner = self._make_active_notaire("released_crs_n@test.fr")
         vault = self._make_vault(owner, notaire=partner)
+        self._trigger(vault)
+        RecoveryCase.objects.create(vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.RELEASED)
+        self.assertTrue(can_release_shard_c(vault))
+
+    def test_returns_false_when_closed(self):
+        """CLOSED is deliberately excluded from the unlock set — it is
+        post-release archival, not a state this predicate re-derives release
+        from. Nothing in the codebase transitions to CLOSED today; this test
+        documents the boundary is intentional so a future change that adds a
+        closure flow doesn't silently assume CLOSED is also releasable."""
+        owner = self._make_family_user("closed_crs@test.fr")
+        notaire_user, partner = self._make_active_notaire("closed_crs_n@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        self._trigger(vault)
+        RecoveryCase.objects.create(vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.CLOSED)
+        self.assertFalse(can_release_shard_c(vault))
+
+    def test_returns_false_when_fee_paid_before_case_approved(self):
+        """Adversarial: a RecoveryFee can only be created against an existing
+        RecoveryCase (see RecoveryFeeView), but nothing prevents someone from
+        marking it paid (e.g. a race with the Stripe webhook) while the case
+        itself is still AWAITING_DOCS. Proves payment can never shortcut
+        approval, regardless of ordering.
+        """
+        owner = self._make_family_user("racefee_crs@test.fr")
+        notaire_user, partner = self._make_active_notaire("racefee_crs_n@test.fr")
+        vault = self._make_vault(owner, notaire=partner)
+        self._trigger(vault)
         rc = RecoveryCase.objects.create(
-            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.RELEASED,
+            vault=vault, initiated_by=notaire_user, status=RecoveryCase.Status.AWAITING_DOCS,
         )
         RecoveryFee.objects.create(
             recovery_case=rc, estate_value=Decimal("100000"), fee_amount=Decimal("1500"), paid=True,
         )
-        self.assertTrue(can_release_shard_c(vault))
+        self.assertFalse(can_release_shard_c(vault))
 
 
 # ---------------------------------------------------------------------------

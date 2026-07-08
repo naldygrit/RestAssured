@@ -1521,9 +1521,10 @@ class RecoveryFee(models.Model):
     Stripe payment record for the 1.5% recovery fee.
 
     Fee: 1.5% of estate_value, floor €300, cap €5,000. Computed by compute_fee()
-    and set automatically in save(). The paid flag is the sole unlock condition
-    for shard C release — see PRODUCT.md and can_release_shard_c() in
-    services/recovery.py.
+    and set automatically in save(). GATE-1: the paid flag is NEVER part of the
+    shard C release gate — see PRODUCT.md active-at-death policy and
+    can_release_shard_c() in services/recovery.py, which gates on death
+    confirmation + RecoveryCase heir-verification status only.
     """
 
     recovery_case = models.OneToOneField(

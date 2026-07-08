@@ -506,20 +506,16 @@ class ShardBReleaseView(APIView):
             raise Http404
 
         # P0 release gate. Shard B + the notaire's Shard C reconstruct the 2-of-3
-        # threshold, so releasing B to the notaire is permitted ONLY when both:
-        #   1. the vault is FULLY_TRIGGERED — a death has been declared/confirmed
-        #   2. can_release_shard_c(vault) — a paid RecoveryCase exists (PAID/RELEASED)
-        # Without this, an assigned notaire could reconstruct a LIVE owner's vault
-        # on demand. The assigned notaire may know the vault exists, so a blocked
-        # release is 403 ("not releasable yet"), not 404. A single generic message
-        # avoids leaking which precondition failed.
-        # NOTE (council finding B3): RecoveryFee.paid is NOT sufficient for
-        # production — acte de décès / dévolution verification layers on top in the
-        # remediation pass. Wiring the existing gate here closes the bypass now.
-        if (
-            vault.trigger_state != Vault.TriggerState.FULLY_TRIGGERED
-            or not can_release_shard_c(vault)
-        ):
+        # threshold, so releasing B to the notaire is permitted only once
+        # can_release_shard_c(vault) is True — death confirmed (FULLY_TRIGGERED)
+        # AND heir verification reached (RecoveryCase.status APPROVED or later).
+        # Both conditions live inside the predicate itself (GATE-1) so there is
+        # exactly one place this decision is made. Without this, an assigned
+        # notaire could reconstruct a LIVE owner's vault on demand. The assigned
+        # notaire may know the vault exists, so a blocked release is 403 ("not
+        # releasable yet"), not 404. A single generic message avoids leaking
+        # which precondition failed.
+        if not can_release_shard_c(vault):
             return Response(
                 {"detail": "Shard B is not releasable for this vault."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -1881,8 +1877,11 @@ def _handle_maintenance_webhook(event: dict, request: Request) -> Response:
 def _handle_recovery_fee_webhook(event: dict, request: Request) -> Response:
     """
     Handle checkout.session.completed where metadata contains recovery_case_id.
-    Sets RecoveryFee.paid = True, transitions RecoveryCase → PAID, creates audit logs.
-    This is the sole shard C release unlock — not subscription status. See PRODUCT.md.
+    Sets RecoveryFee.paid = True, transitions RecoveryCase → PAID, creates an audit
+    log. GATE-1: this does NOT unlock Shard C release — release is gated solely by
+    can_release_shard_c() (death confirmed + RecoveryCase reaching APPROVED or
+    later), which this webhook has no bearing on. See PRODUCT.md and
+    services/recovery.py.
     """
     session_obj = event.get("data", {}).get("object", {})
     metadata = session_obj.get("metadata", {})
@@ -1927,13 +1926,9 @@ def _handle_recovery_fee_webhook(event: dict, request: Request) -> Response:
             },
             ip_address=_get_client_ip(request),
         )
-        AuditLog.objects.create(
-            vault=rc.vault,
-            actor=None,
-            action=AuditLog.Action.SHARD_RELEASE_UNLOCKED,
-            metadata={"recovery_case_id": str(rc.id)},
-            ip_address=_get_client_ip(request),
-        )
+        # GATE-1: no SHARD_RELEASE_UNLOCKED entry here — payment does not unlock
+        # release (can_release_shard_c() is independent of RecoveryFee.paid), so
+        # that audit action would misrepresent this event as the unlock signal.
 
     return Response(status=status.HTTP_200_OK)
 

@@ -22,7 +22,7 @@ The notaire performs the legal acts of succession under French law. RestAssured 
 
 Transmission is included in the lifetime vault purchase. Three optional enhancers — Maintenance du coffre, Memory Capsule, and Asset Recovery — make the transmission more accurate, richer, and more financially valuable.
 
-**[ASPIRATIONAL, NOT YET TRUE IN CODE — `api/core/services/recovery.py:can_release_shard_c()` currently gates Shard C release on `RecoveryFee.paid`, contradicting this sentence. See `docs/gate-1-recoveryfee-shard-c-gating.md` Part 6 for the resolution (W1–W5) in progress. Do not ship "heirs never pay" marketing language until that work lands.]**
+**[RESOLVED (GATE-1) — `api/core/services/recovery.py:can_release_shard_c()` no longer gates on `RecoveryFee.paid`. It gates on `Vault.trigger_state == FULLY_TRIGGERED` (death confirmed) and `RecoveryCase.status` reaching `APPROVED` or later (heir verification), per PRODUCT.md's active-at-death policy. "Heirs never pay to access the transmission" is now true in code — the recovery fee remains a separate, non-blocking commercial step. RecoveryFee itself is still a flat 1.5% fee (see the marker below); that pricing model is unchanged by this fix.]**
 
 **Identity:**
 - Technically: a cryptographic protocol with WebCrypto envelope encryption + Shamir 2-of-3 Secret Sharing + ERC-4337 account abstraction for heir access + Arweave encrypted document storage + ZK commitments for inventory and beneficiary integrity + L2 hash anchoring for audit trail + Arweave permanent archive at closure. All v1.
@@ -161,7 +161,7 @@ A user purchases a Smart Will Vault during their lifetime. The purchase includes
 
 **The transmission is included.** Buying the vault buys the transmission. There are no surprise charges to the family at death for the core promise.
 
-**[ASPIRATIONAL, NOT YET TRUE IN CODE — same GATE-1 gap as §1 above. `RecoveryFee` is currently a flat 1.5% of gross estate value (floor €300/cap €5,000, `models.py:1519-1560`), and it unconditionally gates Shard C release. Track resolution in `docs/gate-1-recoveryfee-shard-c-gating.md`.]**
+**[PARTIALLY RESOLVED (GATE-1) — the gating half of this marker is fixed: `RecoveryFee` no longer unconditionally gates Shard C release (see the §1 marker above). `RecoveryFee` itself is still a flat 1.5% of gross estate value (floor €300/cap €5,000, `models.py:1519-1560`) — that pricing/fee-structure question is untouched by this fix and remains open if it needs revisiting.]**
 
 ### 3.2 Dual-entry onboarding
 
