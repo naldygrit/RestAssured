@@ -6739,3 +6739,136 @@ class KitCheckoutTest(TestCase):
     def test_throttle_is_wired(self):
         # Security-checklist fitness gate: anonymous endpoint must be throttled.
         self.assertIn(StripeSessionThrottle, KitCheckoutView.throttle_classes)
+
+
+class KitPurchaseWebhookTest(TestCase):
+    """checkout.session.completed with metadata.purchase_type == 'kit'."""
+
+    def _post_event(self, event_payload):
+        import json
+        return APIClient().post(
+            "/api/v1/notaires/stripe/webhook/",
+            data=json.dumps(event_payload),
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="valid_sig",
+        )
+
+    def _kit_event(self, email="kit_buyer@test.fr", user_id="", session_id="cs_kit_wh_1"):
+        md = {"purchase_type": "kit"}
+        if user_id:
+            md["user_id"] = user_id
+        return {
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "id": session_id,
+                    "metadata": md,
+                    "customer_details": {"email": email},
+                }
+            },
+        }
+
+    @patch("core.api_views._send_email")
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_guest_purchase_creates_account_and_credit(
+        self, mock_construct, mock_key, mock_secret, mock_email
+    ):
+        event = self._kit_event()
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        user = User.objects.get(email="kit_buyer@test.fr")
+        self.assertFalse(user.has_usable_password())
+        profile = UserProfile.objects.get(user=user)
+        self.assertEqual(profile.role, UserProfile.Role.FAMILY_USER)
+        self.assertTrue(profile.email_verified)
+        self.assertTrue(
+            KitPurchase.objects.filter(user=user, stripe_session_id="cs_kit_wh_1").exists()
+        )
+        self.assertTrue(
+            AuditLog.objects.filter(
+                actor=user, action=AuditLog.Action.KIT_PURCHASE_CREATED
+            ).exists()
+        )
+        mock_email.assert_called_once()
+        self.assertIn("Bienvenue", mock_email.call_args.kwargs["subject"])
+        self.assertIn("valable 1 h", mock_email.call_args.kwargs["html"])
+
+    @patch("core.api_views._send_email")
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_webhook_retry_is_idempotent(
+        self, mock_construct, mock_key, mock_secret, mock_email
+    ):
+        event = self._kit_event(session_id="cs_kit_retry")
+        mock_construct.return_value = event
+        self._post_event(event)
+        self._post_event(event)  # Stripe at-least-once redelivery
+        self.assertEqual(User.objects.filter(email="kit_buyer@test.fr").count(), 1)
+        self.assertEqual(
+            KitPurchase.objects.filter(stripe_session_id="cs_kit_retry").count(), 1
+        )
+        self.assertEqual(
+            AuditLog.objects.filter(action=AuditLog.Action.KIT_PURCHASE_CREATED).count(), 1
+        )
+        mock_email.assert_called_once()
+
+    @patch("core.api_views._send_email")
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_existing_email_links_without_new_account_or_email(
+        self, mock_construct, mock_key, mock_secret, mock_email
+    ):
+        existing = User.objects.create_user(
+            username="kit_exist@test.fr", email="kit_exist@test.fr", password="pass!"
+        )
+        UserProfile.objects.create(
+            user=existing, role=UserProfile.Role.FAMILY_USER, email_verified=True
+        )
+        event = self._kit_event(email="KIT_EXIST@test.fr", session_id="cs_kit_link")
+        mock_construct.return_value = event
+        self._post_event(event)
+        self.assertEqual(User.objects.filter(email__iexact="kit_exist@test.fr").count(), 1)
+        kit = KitPurchase.objects.get(stripe_session_id="cs_kit_link")
+        self.assertEqual(kit.user, existing)
+        mock_email.assert_not_called()  # account existed — no password-set send
+
+    @patch("core.api_views._send_email")
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_authenticated_user_id_wins_over_email(
+        self, mock_construct, mock_key, mock_secret, mock_email
+    ):
+        buyer = User.objects.create_user(
+            username="kit_uid@test.fr", email="kit_uid@test.fr", password="pass!"
+        )
+        UserProfile.objects.create(
+            user=buyer, role=UserProfile.Role.FAMILY_USER, email_verified=True
+        )
+        event = self._kit_event(
+            email="gift_recipient@test.fr", user_id=str(buyer.id), session_id="cs_kit_uid"
+        )
+        mock_construct.return_value = event
+        self._post_event(event)
+        kit = KitPurchase.objects.get(stripe_session_id="cs_kit_uid")
+        self.assertEqual(kit.user, buyer)
+        self.assertFalse(User.objects.filter(email="gift_recipient@test.fr").exists())
+
+    @patch("core.api_views._send_email")
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_no_email_no_user_id_is_noop_200(
+        self, mock_construct, mock_key, mock_secret, mock_email
+    ):
+        event = self._kit_event(email=None, session_id="cs_kit_noid")
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(KitPurchase.objects.filter(stripe_session_id="cs_kit_noid").exists())
+        mock_email.assert_not_called()

@@ -22,7 +22,7 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.flags import FLAGS, get_flag
-from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration, Document, Identity, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, Vault, VaultOwnership
+from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration, Document, Identity, KitPurchase, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services import shard_custody
 from core.services.arweave import upload_document as _arweave_upload
 from core.services.recovery import can_release_shard_c
@@ -62,6 +62,8 @@ from core.serializers import (
     VaultCheckoutSerializer,
     VaultCreateSerializer,
     VaultSummarySerializer,
+    _send_email,
+    generate_password_set_token,
 )
 
 
@@ -1772,7 +1774,8 @@ def _route_checkout_completed(event: dict, request: Request) -> Response:
       1. recovery_case_id present → recovery fee payment
       2. vault_type present       → vault purchase (Session 19)
       3. subscription_type=maintenance → maintenance sub (Session 19)
-      4. no match                 → silently return 200
+      4. purchase_type=kit        → Kit Testament €79
+      5. no match                 → silently return 200
 
     Do NOT include recovery_case_id in vault/maintenance checkout metadata.
     """
@@ -1783,6 +1786,8 @@ def _route_checkout_completed(event: dict, request: Request) -> Response:
         return _handle_vault_purchase_webhook(event, request)
     if metadata.get("subscription_type") == "maintenance":
         return _handle_maintenance_webhook(event, request)
+    if metadata.get("purchase_type") == "kit":
+        return _handle_kit_purchase_webhook(event, request)
     return Response(status=status.HTTP_200_OK)
 
 
@@ -1880,6 +1885,84 @@ def _handle_maintenance_webhook(event: dict, request: Request) -> Response:
             action=AuditLog.Action.MAINTENANCE_SUBSCRIPTION_CREATED,
             metadata={"vault_id": str(vault.id), "stripe_session_id": stripe_session_id},
             ip_address=_get_client_ip(request),
+        )
+
+    return Response(status=status.HTTP_200_OK)
+
+
+def _handle_kit_purchase_webhook(event: dict, request: Request) -> Response:
+    """
+    Handle checkout.session.completed where metadata.purchase_type == "kit".
+
+    Creates the KitPurchase credit and, for guest checkouts, the buyer's
+    account (User + UserProfile(role=FAMILY_USER, email_verified=True)) —
+    all in one transaction. Idempotent on stripe_session_id: Stripe delivers
+    webhooks at-least-once; a retry must not mint a second purchase or user.
+    The welcome email (password-set link, 1 h) is sent only on first
+    delivery, after the transaction commits — a send failure triggers a
+    Stripe retry that lands on the idempotent path, and the buyer can always
+    recover via « Mot de passe oublié ».
+    """
+    session_obj = event.get("data", {}).get("object", {})
+    metadata = session_obj.get("metadata", {})
+    session_id = session_obj.get("id", "")
+    email = ((session_obj.get("customer_details") or {}).get("email") or "").lower()
+    user_id = metadata.get("user_id", "")
+
+    if not session_id:
+        return Response(status=status.HTTP_200_OK)
+
+    User = get_user_model()
+    user = None
+    if user_id:
+        try:
+            user = User.objects.get(id=user_id)
+        except (User.DoesNotExist, ValueError):
+            user = None
+
+    account_created = False
+    with transaction.atomic():
+        if user is None:
+            if not email:
+                return Response(status=status.HTTP_200_OK)
+            user = User.objects.filter(email__iexact=email).first()
+            if user is None:
+                user = User.objects.create_user(username=email, email=email, password=None)
+                UserProfile.objects.create(
+                    user=user,
+                    role=UserProfile.Role.FAMILY_USER,
+                    # Stripe payment to this email + the password-set link sent to
+                    # it is at least as strong a proof as the verification-link flow.
+                    email_verified=True,
+                )
+                account_created = True
+        kit, kit_created = KitPurchase.objects.get_or_create(
+            stripe_session_id=session_id,
+            defaults={"user": user},
+        )
+        if kit_created:
+            AuditLog.objects.create(
+                vault=None,
+                actor=user,
+                action=AuditLog.Action.KIT_PURCHASE_CREATED,
+                metadata={"stripe_session_id": session_id, "account_created": account_created},
+                ip_address=_get_client_ip(request),
+            )
+
+    if kit_created and account_created:
+        site_url = getattr(settings, "SITE_URL", "http://localhost:8000")
+        token = generate_password_set_token(user)
+        set_url = f"{site_url}/api/v1/auth/password-reset/confirm/?token={token}"
+        _send_email(
+            to=user.email,
+            subject="Bienvenue — activez votre compte RestAssured",
+            html=(
+                f"<p>Bonjour,</p>"
+                f"<p>Votre Kit Testament est payé. Définissez votre mot de passe pour "
+                f"accéder à votre compte (lien valable 1 h) :</p>"
+                f"<p><a href='{set_url}'>{set_url}</a></p>"
+                f"<p>Lien expiré ? Utilisez « Mot de passe oublié » avec cette adresse e-mail.</p>"
+            ),
         )
 
     return Response(status=status.HTTP_200_OK)
