@@ -2091,3 +2091,38 @@ table extended accordingly.
 - Stripe wiring for yr-1 Maintenance bundle (deferred-revenue treatment).
 - E2–E4 counsel dispatch alongside existing A–E sections.
 - Charity channel: prospect Testament Solidaire members only after Kit ships.
+
+## graphify full-repo pass — stale pricing fix + IsFamilyUserOnly extraction (2026-07-08)
+
+Ran `/graphify` on the whole monorepo (4,519 nodes, 13,353 edges, 312
+communities, 12 parallel extraction subagents). Two real findings surfaced,
+both verified against source before acting — the graph's raw numbers (e.g.
+`UserProfile`'s 232 edges) turned out to be mostly chunking-artifact noise
+from one subagent's coarse scan of `tests.py`, not signal on their own. Its
+value was pointing at the right neighborhood, not the verdict itself.
+
+**Found + fixed:**
+- `apps/app/src/components/vault/VaultTypeSelector.tsx` still showed
+  pre-2026-06-15 prices (149/250/320 €) vs the canonical 179/299/349 already
+  live everywhere else — caught independently by two separate extraction
+  chunks with no shared context. Fixed to match `commencer/page.tsx`'s
+  `PRICES` constant.
+- `NotaireDirectoryView.get()` gated NOTAIRE/MJPM access with an inline
+  `profile.role in ("notaire", "mjpm_practitioner")` check — raw strings,
+  not the `UserProfile.Role` enum, and not routed through `permissions.py`
+  like every sibling view (`IsFamilyUser`, `IsNotaire`, `IsActiveNotaire`,
+  etc). Same shape as GATE-1's shard-release check living outside its shared
+  predicate, much lower stakes. Extracted `IsFamilyUserOnly` (enum-driven,
+  preserves the French 403 message via DRF's `message` attr). TDD: 6
+  existing `NotaireDirectoryTest` cases passed unchanged before/after; full
+  core suite 460/460 green; added a regression test asserting the enum is
+  referenced (not raw strings) — proved it actually catches the regression
+  by reintroducing the string-literal version, watching it fail RED, then
+  reverting to GREEN — plus a second test asserting the check lives in
+  `permission_classes`, not back in the view body.
+
+**Calibration for next `/graphify` run on this repo:** treat its god-nodes/
+edge-counts as leads, not verdicts — confirm against source before acting,
+same as both findings above.
+
+**Open:** none from this pass; standalone, doesn't touch GATE-1 or MJPM scope.
