@@ -6858,6 +6858,7 @@ class KitPurchaseWebhookTest(TestCase):
         kit = KitPurchase.objects.get(stripe_session_id="cs_kit_uid")
         self.assertEqual(kit.user, buyer)
         self.assertFalse(User.objects.filter(email="gift_recipient@test.fr").exists())
+        mock_email.assert_not_called()
 
     @patch("core.api_views._send_email")
     @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")

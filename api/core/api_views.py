@@ -1942,7 +1942,7 @@ def _handle_kit_purchase_webhook(event: dict, request: Request) -> Response:
     if user_id:
         try:
             user = User.objects.get(id=user_id)
-        except (User.DoesNotExist, ValueError):
+        except (User.DoesNotExist, ValidationError, ValueError):
             user = None
 
     account_created = False
