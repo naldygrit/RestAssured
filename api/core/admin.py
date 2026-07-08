@@ -13,6 +13,7 @@ from core.models import (
     Document,
     Identity,
     JurisdictionConfig,
+    KitPurchase,
     MaintenanceSubscription,
     MJPMMeasure,
     MJPMOrganisation,
@@ -160,6 +161,14 @@ class MaintenanceSubscriptionAdmin(admin.ModelAdmin):
     list_filter = ("plan", "status")
     search_fields = ("vault__owner__email", "stripe_subscription_id")
     readonly_fields = ("id", "created_at")
+
+
+@admin.register(KitPurchase)
+class KitPurchaseAdmin(admin.ModelAdmin):
+    list_display = ("user", "purchased_at", "reserved_until", "redeemed_at", "redeemed_vault")
+    list_filter = (("redeemed_at", admin.EmptyFieldListFilter),)
+    search_fields = ("user__email", "stripe_session_id")
+    readonly_fields = ("stripe_session_id", "purchased_at", "updated_at")
 
 
 @admin.register(Document)

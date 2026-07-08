@@ -18,6 +18,7 @@ import stripe
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.db import IntegrityError
 from django.http import JsonResponse
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import path, reverse
@@ -28,7 +29,7 @@ from rest_framework.settings import api_settings
 from core.admin_invite import create_and_send_invite
 from core.api_views import LoginThrottle, _get_client_ip
 from restassured_api.settings import _require_arweave_counsel_clearance
-from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
+from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, KitPurchase, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services.recovery import can_release_shard_c
 from core.middleware import JurisdictionMiddleware
 from core.utils.jurisdiction import (
@@ -6629,3 +6630,20 @@ class VaultListTest(TestCase):
         self.assertTrue(row["milestones"]["beneficiariesDesignated"])
         self.assertEqual(row["assets"][0]["category"], "property")
         self.assertEqual(row["documents"][0]["status"], "secured")
+
+
+# ---------------------------------------------------------------------------
+# Kit Testament €79 — commerce spine
+# ---------------------------------------------------------------------------
+
+
+class KitPurchaseModelTest(TestCase):
+    """stripe_session_id is the idempotency key — the DB must enforce it."""
+
+    def test_stripe_session_id_is_unique(self):
+        user = User.objects.create_user(
+            username="kit_model@test.fr", email="kit_model@test.fr", password="pass!"
+        )
+        KitPurchase.objects.create(user=user, stripe_session_id="cs_kit_dup")
+        with self.assertRaises(IntegrityError):
+            KitPurchase.objects.create(user=user, stripe_session_id="cs_kit_dup")
