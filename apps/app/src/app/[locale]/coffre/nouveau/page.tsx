@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useForm, FormProvider, useFormContext, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -37,6 +37,9 @@ const wizardSchema = z.object({
   co_owner_email: z.string().optional(),
   mandate_type: z.string().optional(),
   preferred_department: z.string().max(3).optional(),
+  notaire_mode: z.enum(["directory", "own"]).optional(),
+  notaire_id: z.string().optional(),
+  own_notaire_email: z.string().optional(),
   beneficiaries: z.array(beneficiarySchema),
 });
 
@@ -45,7 +48,7 @@ type WizardValues = z.infer<typeof wizardSchema>;
 const STEP_FIELDS: Record<number, (keyof WizardValues)[]> = {
   1: ["vault_type"],
   2: ["co_owner_email", "mandate_type"],
-  3: ["preferred_department"],
+  3: ["preferred_department", "notaire_mode", "notaire_id", "own_notaire_email"],
   4: [],
   5: ["beneficiaries"],
 };
@@ -382,6 +385,147 @@ function AddOnToggle({
 
 // ─── Step 3: Notaire ──────────────────────────────────────────────────────────
 
+type DirectoryNotaire = {
+  id: string;
+  display_name: string;
+  city: string;
+  departement: string;
+  is_plenitude_capable: boolean;
+};
+
+// Notaire selection — powers BOTH seed funnels: pick a partner from the neutral
+// directory (D2C), or bring your own notaire (which onboards a new notaire).
+function NotairePicker() {
+  const t = useTranslations("wizard");
+  const { watch, setValue, register, formState } = useFormContext<WizardValues>();
+  const mode = watch("notaire_mode") ?? "directory";
+  const modeError = formState.errors.notaire_mode?.message;
+  const selectedId = watch("notaire_id");
+  const [list, setList] = useState<DirectoryNotaire[]>([]);
+  const [city, setCity] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (mode !== "directory") return;
+    let cancelled = false;
+    // Debounce: the city filter updates per keystroke, so wait for a pause
+    // before hitting the directory API (avoids a request per character).
+    const handle = setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      const url = `${API_BASE}/api/v1/notaires/directory/${city ? `?city=${encodeURIComponent(city)}` : ""}`;
+      apiFetch(url)
+        .then(async (res) => {
+          if (!res.ok) throw new Error(String(res.status));
+          const data = (await res.json()) as { results?: DirectoryNotaire[] };
+          if (!cancelled) setList(data.results ?? []);
+        })
+        .catch(() => {
+          if (!cancelled) setError(t("step3.notaire.loadError"));
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
+    // `t` is intentionally excluded: it is only used for a static error string
+    // and must not re-trigger the directory fetch on re-render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, city]);
+
+  const modeBtn = (m: "directory" | "own", label: string) => (
+    <button
+      type="button"
+      onClick={() => {
+        setValue("notaire_mode", m);
+        if (m !== "directory") setValue("notaire_id", "");
+      }}
+      className="rounded-sm px-3 py-1.5 text-xs font-semibold"
+      style={{
+        border: "0.5px solid rgba(196,160,80,0.4)",
+        background: mode === m ? "#0f1a0a" : "#fff",
+        color: mode === m ? "#e8d9b0" : "#0f1a0a",
+      }}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div>
+      <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-slate-400">
+        {t("step3.notaire.label")}
+      </span>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {modeBtn("directory", t("step3.notaire.modeDirectory"))}
+        {modeBtn("own", t("step3.notaire.modeOwn"))}
+      </div>
+      {modeError && <p className="mb-2 text-xs text-red-500">{modeError}</p>}
+
+      {mode === "directory" && (
+        <div className="space-y-2">
+          <input
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder={t("step3.notaire.cityPlaceholder")}
+            className="w-full rounded-sm border px-3 py-2 text-sm outline-none focus:border-ra-amber"
+            style={{ border: "0.5px solid rgba(196,160,80,0.3)", background: "#fff" }}
+          />
+          {loading && <p className="text-xs text-slate-400">{t("step3.notaire.loading")}</p>}
+          {error && <p className="text-xs text-red-500">{error}</p>}
+          {!loading && !error && list.length === 0 && (
+            <p className="text-xs text-slate-400">{t("step3.notaire.empty")}</p>
+          )}
+          <div className="max-h-56 space-y-2 overflow-y-auto">
+            {list.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => {
+                  setValue("notaire_id", n.id);
+                  setValue("notaire_mode", "directory");
+                }}
+                className="block w-full rounded-sm p-3 text-left text-sm"
+                style={{
+                  border: `0.5px solid ${selectedId === n.id ? "#0f1a0a" : "rgba(196,160,80,0.3)"}`,
+                  background: selectedId === n.id ? "#f0f9f0" : "#fff",
+                }}
+              >
+                <span className="font-semibold text-ra-forest">{n.display_name}</span>
+                <span className="ml-2 text-xs text-slate-400">
+                  {n.city} · {n.departement}
+                </span>
+                {n.is_plenitude_capable && (
+                  <span className="ml-2 text-xs" style={{ color: "#c4a050" }}>
+                    Plénitude
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {mode === "own" && (
+        <div>
+          <input
+            type="email"
+            {...register("own_notaire_email")}
+            placeholder={t("step3.notaire.ownPlaceholder")}
+            className="w-full rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
+            style={{ border: "0.5px solid rgba(196,160,80,0.3)", background: "#fff" }}
+          />
+          <p className="mt-1 text-xs text-slate-400">{t("step3.notaire.ownHint")}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Step3({
   plenitude,
   onPlenitudeChange,
@@ -394,7 +538,7 @@ function Step3({
   onConciergeChange: (v: boolean) => void;
 }) {
   const t = useTranslations("wizard");
-  const { register, watch } = useFormContext<WizardValues>();
+  const { watch } = useFormContext<WizardValues>();
   const vaultType = watch("vault_type");
   const isProche = vaultType === "proche";
   // Proche protégé requires notarial support from the start — Plénitude is forced on.
@@ -481,22 +625,7 @@ function Step3({
         </div>
       </div>
 
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
-          {t("step3.departmentLabel")}
-        </span>
-        <input
-          type="text"
-          {...register("preferred_department")}
-          placeholder="75"
-          maxLength={3}
-          className="w-24 rounded-sm border px-3 py-2.5 text-sm outline-none focus:border-ra-amber"
-          style={{
-            border: "0.5px solid rgba(196,160,80,0.3)",
-            background: "#fff",
-          }}
-        />
-      </label>
+      <NotairePicker />
     </div>
   );
 }
@@ -926,13 +1055,17 @@ function Step5({
   confirm,
   onConfirmChange,
   passwordError,
+  shardCB64,
+  onHandoffConfirmed,
 }: {
-  ceremonyState: "idle" | "running" | "done" | "error";
+  ceremonyState: "idle" | "running" | "done" | "handoff" | "error";
   password: string;
   onPasswordChange: (v: string) => void;
   confirm: string;
   onConfirmChange: (v: string) => void;
   passwordError: string | null;
+  shardCB64: string | null;
+  onHandoffConfirmed: () => void;
 }) {
   const t = useTranslations("wizard");
   const inputStyle = {
@@ -1026,6 +1159,58 @@ function Step5({
           {t("step5.done")}
         </div>
       )}
+
+      {ceremonyState === "handoff" && shardCB64 && (
+        <div className="space-y-4">
+          <div
+            className="rounded-sm p-3 text-xs leading-relaxed"
+            style={{
+              background: "#fdf8ef",
+              border: "0.5px solid rgba(196,160,80,0.45)",
+              color: "#64480a",
+            }}
+          >
+            {t("step5.handoffWarning")}
+          </div>
+          <div>
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-400">
+              {t("step5.handoffKeyLabel")}
+            </span>
+            <code
+              className="block w-full break-all rounded-sm p-3 text-xs"
+              style={{ background: "#f8fafc", border: "0.5px solid rgba(196,160,80,0.3)" }}
+            >
+              {shardCB64}
+            </code>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => navigator.clipboard?.writeText(shardCB64)}
+              className="rounded-sm px-4 py-2 text-sm font-semibold"
+              style={{ border: "0.5px solid rgba(15,26,10,0.25)", color: "#0f1a0a" }}
+            >
+              {t("step5.handoffCopy")}
+            </button>
+            <a
+              href={`data:text/plain;charset=utf-8,${encodeURIComponent(shardCB64)}`}
+              download="restassured-cle-notaire.txt"
+              className="rounded-sm px-4 py-2 text-sm font-semibold"
+              style={{ border: "0.5px solid rgba(15,26,10,0.25)", color: "#0f1a0a" }}
+            >
+              {t("step5.handoffDownload")}
+            </a>
+          </div>
+          <button
+            type="button"
+            onClick={onHandoffConfirmed}
+            className="w-full rounded-sm px-4 py-3 text-sm font-semibold"
+            style={{ background: "#0f1a0a", color: "#e8d9b0" }}
+          >
+            {t("step5.handoffConfirm")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -1036,12 +1221,21 @@ function VaultWizard() {
   const t = useTranslations("wizard");
   const searchParams = useSearchParams();
   const router = useRouter();
-  const [step, setStep] = useState(1);
+  // Re-key re-entry: the owner dashboard resets an abandoned Shard C hand-off
+  // (ceremony/reset) then routes here with ?regenerate=<vaultId>. We skip vault
+  // creation + the wizard steps (the vault + its notaire already exist) and jump
+  // straight to the key ceremony for that vault.
+  const regenerateVaultId = searchParams.get("regenerate");
+  const isRegen = Boolean(regenerateVaultId);
+  const [step, setStep] = useState(isRegen ? 6 : 1);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [vaultId, setVaultId] = useState<string | null>(null);
-  const [ceremonyState, setCeremonyState] = useState<"idle" | "running" | "done" | "error">("idle");
+  const [vaultId, setVaultId] = useState<string | null>(regenerateVaultId);
+  const [ceremonyState, setCeremonyState] = useState<"idle" | "running" | "done" | "handoff" | "error">("idle");
+  // Shard C (base64) surfaced ONCE for out-of-band delivery to the notaire.
+  // Never sent to RA; cleared as soon as the owner confirms hand-off.
+  const [shardCB64, setShardCB64] = useState<string | null>(null);
   const [ceremonyPassword, setCeremonyPassword] = useState("");
   const [ceremonyConfirm, setCeremonyConfirm] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -1089,7 +1283,7 @@ function VaultWizard() {
     },
   });
 
-  const { trigger, getValues, setError } = methods;
+  const { trigger, getValues, setError, clearErrors } = methods;
 
   async function goNext() {
     if (step === 6) {
@@ -1119,6 +1313,26 @@ function VaultWizard() {
       return;
     }
 
+    if (step === 3) {
+      // Require a notaire — the 2-of-3 model needs a shard-C custodian, so it
+      // cannot be deferred: either pick from the directory or invite your own.
+      const mode = getValues("notaire_mode") ?? "directory";
+      const missing =
+        (mode === "directory" && !getValues("notaire_id")) ||
+        (mode === "own" && !getValues("own_notaire_email"));
+      if (missing) {
+        setError("notaire_mode", {
+          type: "manual",
+          message: t("errors.notaireRequired"),
+        });
+        return;
+      }
+      clearErrors("notaire_mode");
+      setDirection(1);
+      setStep((s) => s + 1);
+      return;
+    }
+
     const fieldsToValidate = STEP_FIELDS[step];
     const valid =
       fieldsToValidate.length === 0 || (await trigger(fieldsToValidate));
@@ -1142,6 +1356,14 @@ function VaultWizard() {
       const payload: Record<string, unknown> = {
         vault_type: values.vault_type,
       };
+      // Notaire selection (both seed funnels). Directory pick → notaire_id is
+      // assigned server-side. "Own" captures the email for hand-brokered notaire
+      // onboarding (pilot). A notaire is required — no deferral.
+      if (values.notaire_mode) payload.notaire_mode = values.notaire_mode;
+      if (values.notaire_id) payload.notaire_id = values.notaire_id;
+      if (values.notaire_mode === "own" && values.own_notaire_email) {
+        payload.own_notaire_email = values.own_notaire_email;
+      }
       if (values.beneficiaries?.length) {
         payload.beneficiaries = values.beneficiaries.map((b) => ({
           name: b.name,
@@ -1181,7 +1403,7 @@ function VaultWizard() {
     setCeremonyState("running");
     try {
       const salt = randomBytes(16);
-      await runKeyCeremony({
+      const result = await runKeyCeremony({
         vaultId,
         dak: { kind: "argon2id", password: ceremonyPassword, salt },
         apiBase: `${API_BASE}/api/v1`,
@@ -1190,18 +1412,30 @@ function VaultWizard() {
       setCeremonyPassword("");
       setCeremonyConfirm("");
 
-      const res = await apiFetch(
-        `${API_BASE}/api/v1/vaults/${vaultId}/ceremony/complete/`,
-        { method: "POST" }
-      );
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(
-          (body as { detail?: string }).detail ?? t("errors.httpStatus", { status: res.status })
-        );
+      // Crypto is done: shard B and the C-hash are already escrowed inside
+      // runKeyCeremony. Surface Shard C for out-of-band hand-off to the notaire
+      // (SPEC §3.4) IMMEDIATELY — RA never held it, and it exists only in this
+      // browser, so it must be shown before anything else can fail and lose it.
+      setShardCB64(result.shardCB64);
+      setCeremonyState("handoff");
+
+      // Fire the attestation (emits the MEK_GENERATED / SHARD_A_STORED audit
+      // events). It is idempotent and audit-only, so a failure must NOT discard
+      // shard C or block the hand-off. There is NO server-side reconciliation
+      // yet, so retry briefly rather than swallow a permanent audit gap.
+      // TODO(backend): reconcile a missing ceremony attestation on dashboard load.
+      let attested = false;
+      for (let attempt = 0; attempt < 3 && !attested; attempt++) {
+        try {
+          const done = await apiFetch(
+            `${API_BASE}/api/v1/vaults/${vaultId}/ceremony/complete/`,
+            { method: "POST" }
+          );
+          attested = done.ok;
+        } catch {
+          /* transient network error — retry */
+        }
       }
-      setCeremonyState("done");
-      router.replace("/dashboard");
     } catch (err: unknown) {
       setCeremonyState("error");
       setSubmitError(
@@ -1210,6 +1444,13 @@ function VaultWizard() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function handleHandoffConfirmed() {
+    // Discard the local Shard C copy and finish — RA never had it.
+    setShardCB64(null);
+    setCeremonyState("done");
+    router.replace("/dashboard");
   }
 
   const slideVariants = {
@@ -1243,13 +1484,14 @@ function VaultWizard() {
             className="text-xs"
             style={{ color: "rgba(232,217,176,0.4)" }}
           >
-            {t("nav.stepCounter", { step })}
+            {isRegen ? t("nav.rekeyLabel") : t("nav.stepCounter", { step })}
           </span>
           <LangToggle tone="dark" />
         </div>
       </header>
 
-      {/* Progress bar */}
+      {/* Progress bar + step pills — hidden in re-key mode (single-step re-entry) */}
+      {!isRegen && (
       <div
         className="h-0.5 w-full"
         style={{ background: "rgba(196,160,80,0.15)" }}
@@ -1259,8 +1501,10 @@ function VaultWizard() {
           style={{ width: `${(step / 6) * 100}%`, background: "#c4a050" }}
         />
       </div>
+      )}
 
       {/* Step pills */}
+      {!isRegen && (
       <div className="mx-auto w-full max-w-2xl px-4 pt-6 sm:px-6">
         <div className="flex items-center gap-2">
           {(t.raw("stepLabels") as string[]).map((label, i) => {
@@ -1316,6 +1560,19 @@ function VaultWizard() {
           })}
         </div>
       </div>
+      )}
+
+      {/* Re-key context banner */}
+      {isRegen && (
+        <div className="mx-auto w-full max-w-2xl px-4 pt-8 sm:px-6">
+          <div
+            className="rounded-sm px-4 py-3 text-xs leading-relaxed"
+            style={{ background: "rgba(196,160,80,0.1)", border: "0.5px solid rgba(196,160,80,0.3)", color: "#0f1a0a" }}
+          >
+            {t("rekey.banner")}
+          </div>
+        </div>
+      )}
 
       {/* Step content */}
       <FormProvider {...methods}>
@@ -1354,6 +1611,8 @@ function VaultWizard() {
                     confirm={ceremonyConfirm}
                     onConfirmChange={setCeremonyConfirm}
                     passwordError={passwordError}
+                    shardCB64={shardCB64}
+                    onHandoffConfirmed={handleHandoffConfirmed}
                   />
                 )}
               </motion.div>
@@ -1373,7 +1632,7 @@ function VaultWizard() {
 
             {/* Navigation */}
             <div className="mt-8 flex items-center justify-between gap-4">
-              {step > 1 ? (
+              {step > 1 && !isRegen ? (
                 <button
                   type="button"
                   onClick={goBack}
@@ -1382,6 +1641,16 @@ function VaultWizard() {
                   style={{ color: "#64748b" }}
                 >
                   {t("nav.back")}
+                </button>
+              ) : isRegen && ceremonyState === "idle" ? (
+                <button
+                  type="button"
+                  onClick={() => router.replace("/dashboard")}
+                  disabled={submitting}
+                  className="text-sm font-medium transition-opacity hover:opacity-70 disabled:opacity-40"
+                  style={{ color: "#64748b" }}
+                >
+                  {t("nav.cancel")}
                 </button>
               ) : (
                 <div />

@@ -128,6 +128,13 @@
     "incomplete": "incomplet",
     "pending": "En attente",
     "handedOver": "Remis",
+    "shardCAbsent": "Aucun fragment",
+    "confirmCustody": "Confirmer la réception de la clé",
+    "confirmingCustody": "Confirmation…",
+    "confirmCustodyError": "Échec de la confirmation. Réessayez.",
+    "fingerprintLabel": "Empreinte du fragment C",
+    "fingerprintCompare": "Comparez-la avec la clé (QR/fichier) reçue du titulaire avant de confirmer.",
+    "fingerprintVerified": "J'ai vérifié que l'empreinte correspond",
     "stubDeathDeclarationLabel": "Déclaration de décès",
     "stubDeathDeclarationDetail": "Transmission — Session 13",
     "stubPlenitudeLabel": "Rendez-vous Plénitude",
@@ -193,6 +200,14 @@
     "fieldHolder": "Détenteur",
     "fragmentHeld": "Détenu · custody confirmée",
     "fragmentPending": "En attente",
+    "regenTitle": "Le notaire n'a pas encore reçu sa clé",
+    "regenExplain": "Si la remise de la clé au notaire a été abandonnée, vous pouvez régénérer la clé de ce coffre. L'ancienne clé est définitivement écartée. Possible uniquement tant que le coffre est vide.",
+    "regenAction": "Régénérer la clé",
+    "regenConfirmPrompt": "Confirmer la régénération ? L'ancienne clé sera définitivement écartée.",
+    "regenConfirmAction": "Oui, régénérer",
+    "regenCancel": "Annuler",
+    "regenBusy": "Réinitialisation…",
+    "regenError": "La régénération a échoué. Réessayez.",
     "addThisDocument": "Ajouter ce document",
     "assetDrawerNote": "Élément de votre patrimoine, dérivé des documents que vous avez ajoutés.",
     "beneficiaryDrawerNote": "Personne que vous désignez pour recevoir une part de ce que vous transmettez.",
@@ -207,17 +222,23 @@
     "stepLabels": ["Type de coffre", "Informations", "Notaire", "Actes", "Bénéficiaires", "Sécurité"],
     "nav": {
       "stepCounter": "Étape {step} / 6",
+      "rekeyLabel": "Régénération de la clé",
       "back": "← Retour",
+      "cancel": "Annuler",
       "continue": "Continuer →",
       "createVault": "Créer mon coffre →",
       "secureVault": "Sécuriser mon coffre →",
       "creating": "Création en cours…",
       "generatingKeys": "Génération des clés…"
     },
+    "rekey": {
+      "banner": "Vous régénérez la clé de ce coffre. Une nouvelle clé maître est créée et l'ancienne, jamais remise au notaire, est écartée. Vous devrez remettre le nouveau fragment à votre notaire."
+    },
     "errors": {
       "passwordTooShort": "Le mot de passe doit contenir au moins 12 caractères.",
       "passwordMismatch": "Les mots de passe ne correspondent pas.",
       "atLeastOneBeneficiary": "Ajoutez au moins un bénéficiaire",
+      "notaireRequired": "Choisissez votre notaire dans l'annuaire, ou invitez le vôtre.",
       "httpStatus": "Erreur {status}",
       "generic": "Une erreur est survenue."
     },
@@ -260,7 +281,7 @@
     "step3": {
       "title": "Votre notaire partenaire",
       "intro": "Votre notaire reçoit une clé cryptographique (Shard C) de votre coffre. Sans lui, personne ne peut ouvrir votre coffre après votre décès. Il orchestre aussi la transmission à vos bénéficiaires.",
-      "assignNote": "Nous vous assignons un notaire partenaire dans votre département sous 24 heures après la création du coffre. Vous pouvez indiquer votre département ci-dessous pour accélérer la correspondance.",
+      "assignNote": "Vous choisissez librement votre notaire dans notre annuaire, ou vous invitez le vôtre. Il conservera la clé (Shard C) de votre coffre.",
       "addOnsHeading": "Renforcez votre accompagnement",
       "addOnsNote": "Optionnel · rien n'est prélevé maintenant",
       "totalLabel": "Total estimé",
@@ -268,6 +289,17 @@
       "totalPlenitude": "+ Plénitude {price} € · avec votre notaire",
       "totalConcierge": "+ Concierge {price} €",
       "departmentLabel": "Département (optionnel)",
+      "notaire": {
+        "label": "Votre notaire",
+        "modeDirectory": "Choisir dans l'annuaire",
+        "modeOwn": "Inviter mon notaire",
+        "cityPlaceholder": "Filtrer par ville…",
+        "loading": "Chargement de l'annuaire…",
+        "loadError": "Impossible de charger l'annuaire. Réessayez.",
+        "empty": "Aucun notaire trouvé pour cette recherche.",
+        "ownPlaceholder": "email de votre notaire",
+        "ownHint": "Nous inviterons votre notaire à rejoindre RestAssured pour conserver votre clé."
+      },
       "plenitude": { "title": "Plénitude", "desc": "Votre notaire vous reçoit en étude, conduit un bilan patrimonial, génère votre clé en personne et valide votre transmission. La totalité est reversée à votre notaire.", "rec": "La validation en personne, en étude, et votre preuve certifiée", "recProche": "Accompagnement notarial requis pour ce coffre" },
       "concierge": { "title": "Concierge", "desc": "Vos lettres de clôture rédigées à l'avance et envoyées par La Poste au moment venu, sans rien demander à vos proches." }
     },
@@ -302,17 +334,30 @@
     "step5": {
       "title": "Sécurisez votre coffre",
       "intro": "Choisissez un mot de passe fort pour chiffrer votre clé maîtresse. Ce mot de passe n'est <strong>jamais</strong> transmis à nos serveurs — seul vous pouvez ouvrir votre coffre. Notez-le dans un endroit sûr.",
-      "recoveryWarning": "⚠ Si vous perdez ce mot de passe, vous aurez besoin de votre notaire et de votre héritier désigné pour reconstituer votre clé (protocole 2/3).",
+      "recoveryWarning": "⚠ Si vous perdez ce mot de passe, reconstituer votre clé nécessite une récupération encadrée par votre notaire, à partir de 2 de ses 3 fragments (votre appareil, RestAssured, votre notaire).",
       "passwordLabel": "Mot de passe du coffre",
       "passwordPlaceholder": "Minimum 12 caractères",
       "confirmLabel": "Confirmer le mot de passe",
       "confirmPlaceholder": "Répétez le mot de passe",
       "generating": "Génération des clés cryptographiques…",
       "done": "✓ Cérémonie terminée — redirection…",
-      "strengthAria": "Force du mot de passe : {label}"
+      "strengthAria": "Force du mot de passe : {label}",
+      "handoffWarning": "⚠ Voici la clé de votre notaire (Fragment C). RestAssured n'en conserve aucune copie — sans elle, personne, pas même nous, ne peut ouvrir votre coffre. Transmettez-la à votre notaire, qui la conservera dans son étude.",
+      "handoffKeyLabel": "Fragment C — à remettre à votre notaire",
+      "handoffCopy": "Copier",
+      "handoffDownload": "Télécharger le fichier",
+      "handoffConfirm": "J'ai transmis la clé à mon notaire — Continuer"
     }
   },
   "landing": {
     "tagline": "Espace coffre-fort — interface construite à partir de la Session 5."
+  },
+  "errors": {
+    "notFoundTitle": "Page introuvable",
+    "notFoundBody": "Cette page n'existe pas ou plus. Vérifiez l'adresse, ou retournez à votre tableau de bord.",
+    "errorTitle": "Une erreur est survenue",
+    "errorBody": "Quelque chose s'est mal passé de notre côté. Vous pouvez réessayer, ou revenir à votre tableau de bord.",
+    "retry": "Réessayer",
+    "backHome": "Retour au tableau de bord"
   }
 }

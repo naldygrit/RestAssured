@@ -345,6 +345,24 @@ class NotairePartner(models.Model):
         db_index=True,
         help_text="ISO 3166 jurisdiction code. Matches JurisdictionConfig.code.",
     )
+    # In-app Shard C delivery (WKD pattern, dormant behind flag
+    # NOTAIRE_INAPP_C_DELIVERY). The notaire's X25519 PUBLIC key only — the
+    # private key never reaches RA (device + étude-held password-wrapped export,
+    # GATE-0 custody). key_domain is the notaire's own official domain the client
+    # fetches the key from so RA cannot substitute it; key_fingerprint (SHA-256
+    # hex of the pubkey) is pinned here for out-of-band binding.
+    notaire_public_key = models.CharField(
+        max_length=64, blank=True, default="",
+        help_text="base64 X25519 public key (32 bytes). Public only — never the private key.",
+    )
+    notaire_key_fingerprint = models.CharField(
+        max_length=64, blank=True, default="",
+        help_text="SHA-256 hex of the public key, pinned for out-of-band binding.",
+    )
+    notaire_key_domain = models.CharField(
+        max_length=253, blank=True, default="",
+        help_text="Notaire's official domain hosting the public key (WKD fetch anchor).",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -872,6 +890,14 @@ class ShareEscrow(models.Model):
     shard_hash = models.CharField(max_length=64)
     delivered_at = models.DateTimeField(null=True, blank=True)
     delivery_method = models.CharField(max_length=50, blank=True)
+    # In-app Shard C delivery (WKD pattern, dormant behind flag
+    # NOTAIRE_INAPP_C_DELIVERY). For a NOTAIRE escrow, the OPAQUE sealed blob:
+    # Shard C sealed to the notaire's X25519 public key (libsodium crypto_box_seal).
+    # RA relays it and CANNOT open it — only the notaire's private key can. Empty
+    # in the out-of-band flow (RA holds only shard_hash). Never the plaintext shard.
+    sealed_c = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = "Share Escrow"
@@ -944,6 +970,7 @@ class AuditLog(models.Model):
         SHARD_A_STORED = "shard_a_stored", "Shard A stocké (appareil)"
         SHARD_B_ESCROWED = "shard_b_escrowed", "Shard B en dépôt (serveur)"
         SHARD_C_TRANSMITTED = "shard_c_transmitted", "Shard C transmis (notaire)"
+        SHARD_C_CUSTODY_CONFIRMED = "shard_c_custody_confirmed", "Custody Shard C confirmée (notaire)"
         # Session 10 — notaire onboarding
         NOTAIRE_REGISTERED = "notaire_registered", "Notaire inscrit"
         NOTAIRE_ASSIGNED = "notaire_assigned", "Notaire assigné au coffre"
@@ -957,6 +984,7 @@ class AuditLog(models.Model):
         KYC_INITIATED = "kyc_initiated", "KYC initié"
         KYC_COMPLETED = "kyc_completed", "KYC validé"
         CEREMONY_STARTED = "ceremony_started", "Cérémonie de clés démarrée"
+        CEREMONY_RESET = "ceremony_reset", "Cérémonie de clés réinitialisée (avant remise Shard C)"
         # Session 13 — death trigger + closure letters
         TRIGGER_STATE_CHANGED = "trigger_state_changed", "État de déclenchement modifié"
         INSEE_MATCH_FLAGGED = "insee_match_flagged", "Correspondance INSEE signalée (audit)"
@@ -972,6 +1000,7 @@ class AuditLog(models.Model):
         SHARD_RELEASE_UNLOCKED = "shard_release_unlocked", "Libération du Shard C déverrouillée"
         # Session 19 — Notaire directory + client invite
         NOTAIRE_CLIENT_INVITED = "notaire_client_invited", "Client invité par notaire"
+        NOTAIRE_OWN_INVITED = "notaire_own_invited", "Notaire personnel invité par le client"
         VAULT_PURCHASE_COMPLETED = "vault_purchase_completed", "Achat de coffre complété (Stripe)"
         MAINTENANCE_SUBSCRIPTION_CREATED = "maintenance_subscription_created", "Abonnement maintenance créé"
 

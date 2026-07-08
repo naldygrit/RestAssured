@@ -5,6 +5,7 @@ import { useLocale } from "next-intl";
 
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
+import { Button } from "@restassured/ui";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { APP_URL } from "@/lib/appUrl";
 
@@ -19,6 +20,8 @@ const NAV_LINKS = [
 export function Nav() {
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const hamburgerRef = useRef<HTMLButtonElement>(null);
   const locale = useLocale();
   const isEn = locale === "en";
 
@@ -35,6 +38,34 @@ export function Nav() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  // Mobile disclosure menu — dismiss + focus behavior. This is a disclosure
+  // dropdown, NOT a modal dialog: no focus trap / scroll lock / backdrop.
+  // Escape and outside pointer close it; focus moves to the first item on open
+  // and back to the toggle on Escape. (See onBlur below for focus-out close.)
+  useEffect(() => {
+    if (!open) return;
+    menuRef.current?.querySelector<HTMLElement>("a, button")?.focus();
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        hamburgerRef.current?.focus();
+      }
+    }
+    function onPointerDown(e: PointerEvent) {
+      const target = e.target as Node;
+      if (!menuRef.current?.contains(target) && !hamburgerRef.current?.contains(target)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open]);
 
   const ctaLabel = isEn ? "Prepare my estate" : "Préparer ma transmission";
   const signInLabel = isEn ? "Sign in" : "Se connecter";
@@ -85,22 +116,20 @@ export function Nav() {
         >
           {signInLabel}
         </a>
-        <a
-          href={`${APP_URL}/commencer`}
-          className="rounded-full bg-ra-sky px-4 py-2.5 text-sm font-semibold text-white tracking-wide transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
-          style={{ letterSpacing: "0.04em" }}
-        >
+        <Button as="a" href={`${APP_URL}/commencer`} tone="sky" size="md" radius="full" className="px-4 focus-visible:ring-offset-[#0f1a0a]">
           {ctaLabel}
-        </a>
+        </Button>
       </div>
 
       {/* Below lg: locale switcher + hamburger (toggle stays outside burger) */}
       <div className="ml-auto pointer-events-auto flex items-center gap-2 lg:hidden">
         <LocaleSwitcher />
         <button
+          ref={hamburgerRef}
           onClick={() => setOpen((v) => !v)}
           aria-label={open ? (isEn ? "Close menu" : "Fermer le menu") : (isEn ? "Open menu" : "Ouvrir le menu")}
           aria-expanded={open}
+          aria-controls="mobile-menu"
           className="flex h-8 w-8 flex-col items-center justify-center gap-1.5 rounded focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
         >
           <span className="block h-0.5 w-5 transition-[transform,opacity] duration-200"
@@ -116,6 +145,11 @@ export function Nav() {
       <AnimatePresence>
         {open && (
           <motion.div
+            ref={menuRef}
+            id="mobile-menu"
+            onBlur={(e) => {
+              if (!menuRef.current?.contains(e.relatedTarget as Node)) setOpen(false);
+            }}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -143,13 +177,9 @@ export function Nav() {
               >
                 {signInLabel}
               </a>
-              <a
-                href={`${APP_URL}/commencer`}
-                onClick={() => setOpen(false)}
-                className="mt-1 rounded-xl bg-ra-sky px-4 py-2.5 text-center text-sm font-semibold text-white transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1a0a]"
-              >
+              <Button as="a" href={`${APP_URL}/commencer`} onClick={() => setOpen(false)} tone="sky" size="md" radius="lg" className="mt-1 px-4 text-center focus-visible:ring-offset-[#0f1a0a]">
                 {ctaLabel}
-              </a>
+              </Button>
             </nav>
           </motion.div>
         )}

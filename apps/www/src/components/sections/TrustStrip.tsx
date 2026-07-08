@@ -5,12 +5,14 @@
  * Pauses on hover (animation-play-state: paused).
  */
 
-const CHIPS = [
+// Fallback (FR) if no chips are passed — real labels come from the locale's
+// `home.trustChips` so the strip reads in the visitor's language.
+const FALLBACK_CHIPS = [
   "FCDDV · Fichier Central",
   "Paris & Co Incubateur 2026",
   "Acte notarié",
   "Arweave 200 ans",
-  "Sécurité auditée Q3",
+  "Audit sécurité · Q3",
   "SAS RestAssured · Paris",
 ];
 
@@ -29,9 +31,10 @@ function Chip({ label }: { label: string }) {
   );
 }
 
-export function TrustStrip() {
+export function TrustStrip({ chips }: { chips?: string[] }) {
+  const source = chips && chips.length > 0 ? chips : FALLBACK_CHIPS;
   // Duplicate chips so the translateX(-50%) loop is seamless
-  const all = [...CHIPS, ...CHIPS];
+  const all = [...source, ...source];
 
   return (
     <div

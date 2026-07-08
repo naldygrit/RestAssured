@@ -103,6 +103,9 @@ class VaultCreateSerializer(serializers.Serializer):
     )
     beneficiaries = BeneficiaryInputSerializer(many=True, required=False, default=list)
     notaire_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    # Finding #2: capture the "I'll invite my own notaire" intent so it is not
+    # silently dropped. We persist it as an audit record (no email automation).
+    own_notaire_email = serializers.EmailField(required=False, allow_blank=True, default="")
 
     def validate_vault_type(self, value: str) -> str:
         if value not in self.ALLOWED_TYPES:
@@ -120,10 +123,44 @@ class VaultCreateSerializer(serializers.Serializer):
             )
         return partner
 
+    def validate_own_notaire_email(self, value: str) -> str:
+        if not value:
+            return value
+        # own_notaire_email is for a notaire NOT already in the directory —
+        # if the email belongs to an existing active partner, the user meant
+        # to pick them via notaire_id (the directory flow, which routes
+        # correctly and doesn't misfile the AuditLog trail under
+        # NOTAIRE_OWN_INVITED). This is a format/directory-membership check
+        # only, not a consent gate — NOTAIRE_INAPP_C_DELIVERY is dormant
+        # (no email automation exists yet), so there is no live path today
+        # where an arbitrary email actually gets contacted.
+        if NotairePartner.objects.filter(user__email__iexact=value, is_active_partner=True).exists():
+            raise serializers.ValidationError(
+                "Ce notaire est déjà partenaire — choisissez-le dans l'annuaire "
+                "plutôt que de l'inviter."
+            )
+        return value
+
+    def validate(self, data: dict) -> dict:
+        # Notaire choice is mandatory at vault creation — pick an existing
+        # partner (notaire_id) or invite your own (own_notaire_email). Without
+        # this, a vault can complete the full Shamir ceremony with no notaire
+        # ever attached, and its Shard C custody confirmation can then never
+        # close (there is no notaire to confirm it). The wizard UI already
+        # enforces this client-side; this is the server-side backstop for any
+        # other caller (direct API use, a future client, a stale bundle).
+        if data.get("notaire_id") is None and not data.get("own_notaire_email"):
+            raise serializers.ValidationError(
+                "Un notaire est requis : choisissez un notaire partenaire "
+                "ou indiquez l'e-mail du vôtre."
+            )
+        return data
+
     def create(self, validated_data: dict) -> Vault:
         user = self.context["request"].user
         beneficiaries_data = validated_data.pop("beneficiaries", [])
         notaire = validated_data.pop("notaire_id", None)
+        own_notaire_email = validated_data.pop("own_notaire_email", "")
         default_condition = _default_condition(validated_data["vault_type"])
 
         with transaction.atomic():
@@ -153,6 +190,16 @@ class VaultCreateSerializer(serializers.Serializer):
                     actor=user,
                     action=AuditLog.Action.NOTAIRE_ASSIGNED,
                     metadata={"notaire_id": str(notaire.id), "etude_name": notaire.etude_name},
+                )
+            if own_notaire_email:
+                # Finding #2: the owner wants to invite their OWN notaire. Persist
+                # the intent (no email automation yet) under a distinct action so
+                # it is never conflated with the notaire-invites-client flow.
+                AuditLog.objects.create(
+                    vault=vault,
+                    actor=user,
+                    action=AuditLog.Action.NOTAIRE_OWN_INVITED,
+                    metadata={"own_notaire_email": own_notaire_email},
                 )
         return vault
 
@@ -260,6 +307,28 @@ class ShardCustodySerializer(serializers.Serializer):
         return data
 
 
+class ShardCHashSerializer(serializers.Serializer):
+    """
+    POST /api/v1/vaults/{vault_id}/shards/C/
+
+    Shard C is the NOTAIRE's shard (SPEC §3.4 — "Notaire physical custody").
+    RestAssured must NEVER receive or store the C bytes: holding a decryptable
+    B *and* C would give RA a 2-of-3 quorum and break the "neither party alone
+    can access your documents" guarantee. So this endpoint accepts the SHA-256
+    hash ONLY — an integrity anchor used to verify the notaire's shard at
+    post-mortem reconstruction. The shard itself is delivered to the notaire
+    out-of-band (QR/file hand-off) and never transits RA.
+    """
+
+    shard_hash = serializers.RegexField(
+        r"^[0-9a-f]{64}$",
+        min_length=64,
+        max_length=64,
+        help_text="Lowercase hex SHA-256 digest (64 chars) of Shard C. The shard "
+        "bytes are NOT sent to RestAssured.",
+    )
+
+
 # ─── Session 10 — Notaire registration ───────────────────────────────────────
 
 class NotaireRegisterSerializer(serializers.Serializer):
@@ -314,13 +383,14 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
 
     Derives family_complexity from vault_type + beneficiary count without a
     new model field. Derives document_summary via prefetch. Derives
-    shard_c_pending from ShareEscrow without a separate query per vault.
+    shard_c_status from ShareEscrow without a separate query per vault.
     """
 
     owner_name = serializers.SerializerMethodField()
     family_complexity = serializers.SerializerMethodField()
     document_summary = serializers.SerializerMethodField()
-    shard_c_pending = serializers.SerializerMethodField()
+    shard_c_status = serializers.SerializerMethodField()
+    shard_c_fingerprint = serializers.SerializerMethodField()
 
     class Meta:
         model = Vault
@@ -331,7 +401,8 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
             "created_at",
             "family_complexity",
             "document_summary",
-            "shard_c_pending",
+            "shard_c_status",
+            "shard_c_fingerprint",
         ]
 
     def get_owner_name(self, vault: Vault) -> str:
@@ -359,12 +430,37 @@ class NotaireDashboardVaultSerializer(serializers.ModelSerializer):
             "missing_categories": sorted(missing),
         }
 
-    def get_shard_c_pending(self, vault: Vault) -> bool:
-        return ShareEscrow.objects.filter(
-            vault=vault,
-            shard_holder=ShareEscrow.ShardHolder.NOTAIRE,
-            delivered_at__isnull=True,
-        ).exists()
+    def get_shard_c_status(self, vault: Vault) -> str:
+        """Three states — absent must be distinguished from delivered.
+
+        - "absent":    no NOTAIRE escrow (ceremony not run, or reset). The notaire
+                       holds nothing; the dashboard must NOT render this as green.
+        - "pending":   escrow exists, awaiting out-of-band hand-off confirmation.
+        - "delivered": escrow exists, custody confirmed (delivered_at set).
+        """
+        # Iterate the prefetched share_escrows (NotaireDashboardView prefetches
+        # them) rather than a fresh per-vault query — no N+1. unique_together
+        # (vault, shard_holder) guarantees at most one NOTAIRE escrow.
+        escrow = next(
+            (e for e in vault.share_escrows.all()
+             if e.shard_holder == ShareEscrow.ShardHolder.NOTAIRE),
+            None,
+        )
+        if escrow is None:
+            return "absent"
+        return "delivered" if escrow.delivered_at is not None else "pending"
+
+    def get_shard_c_fingerprint(self, vault: Vault) -> str | None:
+        """The SHA-256 hash of Shard C (never the shard itself) so the notaire can
+        compare it against the QR/file they received out-of-band before confirming
+        receipt — turns the attestation from a rubber-stamp into a real check.
+        Null when no NOTAIRE escrow exists (absent state)."""
+        escrow = next(
+            (e for e in vault.share_escrows.all()
+             if e.shard_holder == ShareEscrow.ShardHolder.NOTAIRE),
+            None,
+        )
+        return escrow.shard_hash if escrow is not None else None
 
 
 # The asset-bearing subset of Document.Category — what Patrimoine is derived from

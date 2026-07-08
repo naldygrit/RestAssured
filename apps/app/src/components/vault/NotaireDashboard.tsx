@@ -8,6 +8,7 @@ import {
 } from "@stripe/react-connect-js";
 import { loadConnectAndInitialize } from "@stripe/connect-js";
 import { getAccessToken } from "@/providers/AuthContext";
+import { apiFetch } from "@/lib/api";
 import { LangToggle } from "@/components/LangToggle";
 
 // ---------------------------------------------------------------------------
@@ -28,7 +29,8 @@ interface DossierVault {
   created_at: string;
   family_complexity: "simple" | "modérée" | "élevée";
   document_summary: DocumentSummary;
-  shard_c_pending: boolean;
+  shard_c_status: "absent" | "pending" | "delivered";
+  shard_c_fingerprint: string | null;
 }
 
 interface DashboardData {
@@ -71,6 +73,14 @@ const COMPLEXITY_STYLE: Record<string, { bg: string; labelKey: string }> = {
   "élevée": { bg: "rgba(160,40,40,0.14)", labelKey: "complexityHigh" },
 };
 
+// Fragment C custody — three states. "absent" (no escrow / post-reset) must read
+// as neutral, never as the green "delivered" state (review finding #3).
+const SHARD_C_STYLE: Record<string, { bg: string; color: string; dot: string; labelKey: string }> = {
+  absent: { bg: "rgba(15,26,10,0.05)", color: "#5b6552", dot: "#9aa694", labelKey: "shardCAbsent" },
+  pending: { bg: "rgba(196,160,80,0.18)", color: "#7a6020", dot: "#c4a050", labelKey: "pending" },
+  delivered: { bg: "rgba(34,97,34,0.12)", color: "#1a5c1a", dot: "#1a5c1a", labelKey: "handedOver" },
+};
+
 function ComplexityBadge({ level }: { level: string }) {
   const t = useTranslations("notaire");
   const style = COMPLEXITY_STYLE[level] ?? COMPLEXITY_STYLE["simple"];
@@ -89,6 +99,89 @@ function ComplexityBadge({ level }: { level: string }) {
 }
 
 // ---------------------------------------------------------------------------
+// Confirm Shard C custody — closes the notaire loop (flips delivered_at)
+// ---------------------------------------------------------------------------
+
+function ConfirmCustodyButton({
+  vaultId,
+  fingerprint,
+  onConfirmed,
+}: {
+  vaultId: string;
+  fingerprint: string | null;
+  onConfirmed: () => void;
+}) {
+  const t = useTranslations("notaire");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // The notaire must actively compare the Shard C fingerprint against the QR/file
+  // received out-of-band before confirming — otherwise "confirm receipt" is a
+  // rubber-stamp. Gate the confirm on this explicit check.
+  const [verified, setVerified] = useState(false);
+
+  async function handleConfirm() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      // apiFetch handles Bearer injection + silent-refresh-on-401 retry; a raw
+      // fetch would report "failed" on an expired token for this trust-critical
+      // custody confirmation instead of transparently refreshing.
+      const res = await apiFetch(
+        `/api/v1/notaires/vaults/${vaultId}/shards/C/confirm-custody/`,
+        { method: "POST" },
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      onConfirmed();
+    } catch {
+      // Surface the failure — confirming key receipt is trust-critical; the
+      // notaire must know if it did not go through.
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="inline-flex flex-col gap-1.5">
+      {fingerprint && (
+        <span className="inline-flex flex-col gap-1 rounded-sm px-2 py-1.5" style={{ background: "rgba(196,160,80,0.06)", border: "0.5px solid rgba(196,160,80,0.2)" }}>
+          <span className="text-[9px] uppercase tracking-widest" style={{ color: "rgba(15,26,10,0.5)", fontFamily: MONO }}>
+            {t("fingerprintLabel")}
+          </span>
+          <span className="break-all text-[10px] leading-snug" style={{ color: "#0f1a0a", fontFamily: MONO }}>
+            {fingerprint}
+          </span>
+          <span className="text-[9px] leading-snug" style={{ color: "rgba(15,26,10,0.55)" }}>
+            {t("fingerprintCompare")}
+          </span>
+          <label className="mt-0.5 inline-flex cursor-pointer items-center gap-1.5 text-[10px]" style={{ color: "#0f1a0a" }}>
+            <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} className="h-3 w-3 flex-shrink-0" />
+            {t("fingerprintVerified")}
+          </label>
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={handleConfirm}
+        disabled={busy || (fingerprint !== null && !verified)}
+        className="inline-flex w-fit items-center rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest disabled:opacity-40"
+        style={{
+          background: "rgba(34,97,34,0.12)",
+          color: "#1a5c1a",
+          border: "0.5px solid rgba(34,97,34,0.3)",
+          fontFamily: "var(--font-jetbrains-mono), ui-monospace, monospace",
+        }}
+      >
+        {busy ? t("confirmingCustody") : t("confirmCustody")}
+      </button>
+      {failed && (
+        <span className="text-[10px]" style={{ color: "#8b1a1a" }}>{t("confirmCustodyError")}</span>
+      )}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Vault row
 // ---------------------------------------------------------------------------
 
@@ -100,7 +193,7 @@ const VAULT_TYPE_LABEL: Record<string, string> = {
   gardien_mjpm: "Gardien (MJPM)",
 };
 
-function VaultRow({ vault }: { vault: DossierVault }) {
+function VaultRow({ vault, onConfirmed }: { vault: DossierVault; onConfirmed: () => void }) {
   const t = useTranslations("notaire");
   const dateStr = new Date(vault.created_at).toLocaleDateString("fr-FR", {
     day: "2-digit",
@@ -160,8 +253,8 @@ function VaultRow({ vault }: { vault: DossierVault }) {
           {vault.document_summary.completeness_flag ? t("dossierComplete") : t("dossierIncomplete")}
         </span>
 
-        {/* Shard C pending badge */}
-        {vault.shard_c_pending && (
+        {/* Shard C pending badge — only the pending state needs the notaire's action */}
+        {vault.shard_c_status === "pending" && (
           <span
             className="inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest"
             style={{
@@ -173,6 +266,11 @@ function VaultRow({ vault }: { vault: DossierVault }) {
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#c4a050" }} />
             {t("awaitingHandover")}
           </span>
+        )}
+
+        {/* Confirm Shard C custody — notaire loop completion */}
+        {vault.shard_c_status === "pending" && (
+          <ConfirmCustodyButton vaultId={vault.id} fingerprint={vault.shard_c_fingerprint} onConfirmed={onConfirmed} />
         )}
 
         {/* Document count */}
@@ -219,7 +317,7 @@ export function NotaireDashboard() {
 
   // At-a-glance counts, derived from the assigned coffres (no extra request).
   const vaults = data?.vaults ?? [];
-  const pendingFragments = vaults.filter((v) => v.shard_c_pending).length;
+  const pendingFragments = vaults.filter((v) => v.shard_c_status === "pending").length;
   const incompleteCount = vaults.filter((v) => !v.document_summary.completeness_flag).length;
 
   return (
@@ -339,14 +437,22 @@ export function NotaireDashboard() {
                     <DossierTableHeader />
                     <div className="flex flex-col gap-2">
                       {data.vaults.map((v) => (
-                        <DossierTableRow key={v.id} vault={v} />
+                        <DossierTableRow
+                          key={v.id}
+                          vault={v}
+                          onConfirmed={() => setRefreshKey((k) => k + 1)}
+                        />
                       ))}
                     </div>
                   </div>
                   {/* Mobile — stacked cards */}
                   <div className="flex flex-col gap-3 sm:hidden">
                     {data.vaults.map((v) => (
-                      <VaultRow key={v.id} vault={v} />
+                      <VaultRow
+                        key={v.id}
+                        vault={v}
+                        onConfirmed={() => setRefreshKey((k) => k + 1)}
+                      />
                     ))}
                   </div>
                 </>
@@ -407,7 +513,7 @@ function DossierTableHeader() {
   );
 }
 
-function DossierTableRow({ vault }: { vault: DossierVault }) {
+function DossierTableRow({ vault, onConfirmed }: { vault: DossierVault; onConfirmed: () => void }) {
   const t = useTranslations("notaire");
   const complete = vault.document_summary.completeness_flag;
   const docCount = vault.document_summary.total_documents;
@@ -453,21 +559,24 @@ function DossierTableRow({ vault }: { vault: DossierVault }) {
         </span>
       </div>
 
-      {/* Fragment C */}
-      <span
-        className="inline-flex w-fit items-center gap-1.5 rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest"
-        style={{
-          background: vault.shard_c_pending ? "rgba(196,160,80,0.18)" : "rgba(34,97,34,0.12)",
-          color: vault.shard_c_pending ? "#7a6020" : "#1a5c1a",
-          fontFamily: MONO,
-        }}
-      >
-        <span
-          className="h-1.5 w-1.5 rounded-full"
-          style={{ background: vault.shard_c_pending ? "#c4a050" : "#1a5c1a" }}
-        />
-        {vault.shard_c_pending ? t("pending") : t("handedOver")}
-      </span>
+      {/* Fragment C — three states; absent is neutral, never false-green */}
+      <div className="flex flex-col items-start gap-1.5">
+        {(() => {
+          const sc = SHARD_C_STYLE[vault.shard_c_status] ?? SHARD_C_STYLE.absent;
+          return (
+            <span
+              className="inline-flex w-fit items-center gap-1.5 rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest"
+              style={{ background: sc.bg, color: sc.color, fontFamily: MONO }}
+            >
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: sc.dot }} />
+              {t(sc.labelKey)}
+            </span>
+          );
+        })()}
+        {vault.shard_c_status === "pending" && (
+          <ConfirmCustodyButton vaultId={vault.id} fingerprint={vault.shard_c_fingerprint} onConfirmed={onConfirmed} />
+        )}
+      </div>
     </div>
   );
 }

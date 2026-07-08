@@ -1,5 +1,6 @@
 "use client";
 import { motion, useReducedMotion } from "motion/react";
+import { Button } from "@restassured/ui";
 import { APP_URL } from "@/lib/appUrl";
 import { useTranslations } from "next-intl";
 import { CheckIcon } from "@phosphor-icons/react";
@@ -108,16 +109,17 @@ export function VaultCardsSection({ vaults, cols = 4, teaser = false }: { vaults
                 ? <div className="space-y-1">{addOns.map((line) => <p key={line} className="text-xs text-ra-ivory/50">{line}</p>)}</div>
                 : extra && <p className="text-xs text-ra-ivory/50">{extra}</p>
               }
-              <a href={isMjpm ? "/partenaires/mjpm" : teaser ? "/coffres" : `${APP_URL}/commencer`}
-                className="mt-4 block rounded text-center py-2 text-xs font-semibold tracking-wide transition-[transform,colors] duration-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ra-amber focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a2410]"
-                style={
-                  isMjpm
-                    ? { border: "0.5px solid rgba(196,160,80,0.4)", color: "rgba(232,217,176,0.65)" }
-                    : { border: "0.5px solid rgba(196,160,80,0.4)", color: "#e8d9b0" }
-                }
+              <Button
+                as="a"
+                href={isMjpm ? "/partenaires/mjpm" : teaser ? "/coffres" : `${APP_URL}/commencer`}
+                variant="bordered"
+                tone="amber"
+                size="sm"
+                fullWidth
+                className="mt-4 text-center focus-visible:ring-offset-[#1a2410]"
               >
                 {isMjpm ? t("mjpmCta") : (cta ?? t("vaultChoose", { name }))}
-              </a>
+              </Button>
             </div>
           </motion.div>
         ))}

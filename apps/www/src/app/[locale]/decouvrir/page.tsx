@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { APP_URL } from "@/lib/appUrl";
+import { Button } from "@restassured/ui";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -34,14 +35,12 @@ export default async function DecouvrirPage({ params }: { params: Promise<{ loca
             {t("sub")}
           </p>
           <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-            <a href={`${APP_URL}/commencer`}
-              className="rounded bg-ra-amber px-8 py-3.5 text-sm font-semibold text-ra-forest transition-opacity hover:opacity-90">
+            <Button as="a" href={`${APP_URL}/commencer`} tone="amber" size="xl" className="focus-visible:ring-offset-ra-forest">
               {t("cta1")}
-            </a>
-            <a href="#situations" className="rounded border px-8 py-3.5 text-sm font-semibold transition-colors"
-              style={{ borderColor: "rgba(232,217,176,0.2)", color: "rgba(232,217,176,0.6)" }}>
+            </Button>
+            <Button as="a" href="#situations" variant="bordered" tone="ivory" size="xl" className="focus-visible:ring-offset-ra-forest">
               {t("cta2")}
-            </a>
+            </Button>
           </div>
         </div>
       </section>
@@ -123,10 +122,9 @@ export default async function DecouvrirPage({ params }: { params: Promise<{ loca
             {t("ctaTitle")}
           </h2>
           <p className="mt-4" style={{ color: "rgba(232,217,176,0.65)" }}>{t("ctaSub")}</p>
-          <a href={t("ctaHref")}
-            className="mt-8 inline-block rounded bg-ra-amber px-8 py-3.5 text-sm font-semibold text-ra-forest transition-opacity hover:opacity-90">
+          <Button as="a" href={t("ctaHref")} tone="amber" size="xl" className="mt-8 focus-visible:ring-offset-ra-forest">
             {t("ctaButton")}
-          </a>
+          </Button>
         </div>
       </section>
     </>

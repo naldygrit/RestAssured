@@ -17,14 +17,17 @@ import stripe
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.http import JsonResponse
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import path, reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
+from rest_framework.settings import api_settings
 
 from core.admin_invite import create_and_send_invite
+from core.api_views import LoginThrottle, _get_client_ip
+from restassured_api.settings import _require_arweave_counsel_clearance
 from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services.recovery import can_release_shard_c
 from core.middleware import JurisdictionMiddleware
@@ -52,6 +55,10 @@ class CookieAuthTest(TestCase):
     """
 
     def setUp(self):
+        # Clear DRF throttle cache — LoginThrottle now keys the login endpoint by
+        # IP, and throttle history persists across test methods via the cache.
+        from django.core.cache import cache
+        cache.clear()
         self.client = APIClient()
         self.user = User.objects.create_user(
             username="alice@restassured.fr",
@@ -80,6 +87,87 @@ class CookieAuthTest(TestCase):
         self.assertIn("refresh_token", resp.cookies)
         cookie = resp.cookies["refresh_token"]
         self.assertTrue(cookie["httponly"], "refresh_token cookie must be HttpOnly")
+        self.assertEqual(
+            cookie["samesite"], "Lax",
+            "refresh cookie must be SameSite=Lax so email/external links keep the session",
+        )
+
+
+class LoginThrottleTest(TestCase):
+    """B3 — the login endpoint is rate-limited per trusted-hop IP as a
+    brute-force / credential-stuffing guard. The throttle runs before the view,
+    so every POST counts whether the credentials are valid or not — an attacker
+    spraying wrong passwords is stopped exactly like one guessing right."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.client = APIClient()
+        self.url = reverse("token-obtain")
+
+    def test_login_throttled_after_limit(self):
+        creds = {"username": "nobody@restassured.fr", "password": "wrong"}
+        # Squeeze the rate to 2/min so the 3rd attempt trips the limit.
+        with patch.dict(LoginThrottle.THROTTLE_RATES, {"auth_login": "2/minute"}):
+            r1 = self.client.post(self.url, creds, format="json")
+            r2 = self.client.post(self.url, creds, format="json")
+            r3 = self.client.post(self.url, creds, format="json")
+        self.assertEqual(r1.status_code, 401)
+        self.assertEqual(r2.status_code, 401)
+        self.assertEqual(
+            r3.status_code, 429,
+            "3rd login within the 2/min window must be throttled",
+        )
+
+
+class ClientIpHopTest(TestCase):
+    """B3 — _get_client_ip must read the trusted NUM_PROXIES-th hop from the
+    RIGHT of X-Forwarded-For, not the client-supplied leftmost value. This is
+    the same code path DRF uses for the throttle key, so proving it here proves
+    an attacker cannot spoof either the audit-log IP or the throttle bucket."""
+
+    def _ip(self, xff, remote="10.0.0.1"):
+        req = RequestFactory().get("/", HTTP_X_FORWARDED_FOR=xff, REMOTE_ADDR=remote)
+        return _get_client_ip(req)
+
+    def test_num_proxies_1_takes_trusted_hop_not_spoofed_prefix(self):
+        # Attacker prepends 9.9.9.9; the single trusted proxy appends the real
+        # client (203.0.113.7). With NUM_PROXIES=1 the trusted hop wins.
+        with patch.object(api_settings, "NUM_PROXIES", 1):
+            self.assertEqual(self._ip("9.9.9.9, 203.0.113.7"), "203.0.113.7")
+
+    def test_num_proxies_0_ignores_xff_uses_remote_addr(self):
+        # No trusted proxy → X-Forwarded-For is untrusted noise; use REMOTE_ADDR.
+        with patch.object(api_settings, "NUM_PROXIES", 0):
+            self.assertEqual(self._ip("9.9.9.9, 203.0.113.7"), "10.0.0.1")
+
+
+class ArweaveCounselGateTest(TestCase):
+    """G1 — the boot guard refuses to start a production server with an Arweave
+    sidecar configured (real, immutable, public uploads) until counsel has
+    cleared the GDPR-erasure conflict. Tested as a pure predicate so all four
+    config combinations stay cheap to verify without reloading settings."""
+
+    def test_configured_prod_without_clearance_refuses_boot(self):
+        with self.assertRaises(ImproperlyConfigured):
+            _require_arweave_counsel_clearance(
+                "http://sidecar:4000", debug=False, counsel_cleared=False
+            )
+
+    def test_configured_prod_with_clearance_boots(self):
+        _require_arweave_counsel_clearance(
+            "http://sidecar:4000", debug=False, counsel_cleared=True
+        )  # no raise
+
+    def test_configured_debug_boots(self):
+        # Local dev against a sidecar is not blocked.
+        _require_arweave_counsel_clearance(
+            "http://sidecar:4000", debug=True, counsel_cleared=False
+        )  # no raise
+
+    def test_unconfigured_boots(self):
+        # Mock mode (no sidecar URL) — the default state — always boots.
+        _require_arweave_counsel_clearance(None, debug=False, counsel_cleared=False)  # no raise
 
 
 class InviteHijackTest(TestCase):
@@ -199,10 +287,19 @@ class VaultCreateTest(TestCase):
         client.force_authenticate(user=user)
         return client
 
+    def _make_active_notaire(self, email: str) -> NotairePartner:
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        return NotairePartner.objects.create(
+            user=user, etude_name="Étude Existante", is_active_partner=True,
+        )
+
     def test_returns_201_with_vault_id(self):
         user = self._make_family_user("eve@restassured.fr")
         resp = self._auth_client(user).post(
-            self.URL, {"vault_type": "solo"}, format="json"
+            self.URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
         )
         self.assertEqual(resp.status_code, 201)
         self.assertIn("id", resp.data)
@@ -210,12 +307,20 @@ class VaultCreateTest(TestCase):
 
     def test_vault_record_created(self):
         user = self._make_family_user("frank@restassured.fr")
-        self._auth_client(user).post(self.URL, {"vault_type": "a_deux"}, format="json")
+        self._auth_client(user).post(
+            self.URL,
+            {"vault_type": "a_deux", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         self.assertTrue(Vault.objects.filter(owner=user, vault_type="a_deux").exists())
 
     def test_primary_vault_ownership_created(self):
         user = self._make_family_user("grace@restassured.fr")
-        self._auth_client(user).post(self.URL, {"vault_type": "solo"}, format="json")
+        self._auth_client(user).post(
+            self.URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         vault = Vault.objects.get(owner=user)
         self.assertTrue(
             VaultOwnership.objects.filter(
@@ -225,7 +330,11 @@ class VaultCreateTest(TestCase):
 
     def test_audit_log_created(self):
         user = self._make_family_user("hana@restassured.fr")
-        self._auth_client(user).post(self.URL, {"vault_type": "solo"}, format="json")
+        self._auth_client(user).post(
+            self.URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         vault = Vault.objects.get(owner=user)
         self.assertTrue(
             AuditLog.objects.filter(
@@ -237,6 +346,7 @@ class VaultCreateTest(TestCase):
         user = self._make_family_user("ivan@restassured.fr")
         payload = {
             "vault_type": "solo",
+            "own_notaire_email": "notaire@example.fr",
             "beneficiaries": [
                 {"name": "Marie Dupont", "email": "marie@ex.fr", "beneficiary_type": "heir"},
                 {"name": "Pierre Martin", "beneficiary_type": "universal_legatee"},
@@ -254,7 +364,7 @@ class VaultCreateTest(TestCase):
         # Even if someone injects owner in the body, the API ignores it
         self._auth_client(user).post(
             self.URL,
-            {"vault_type": "solo", "owner": other.pk},
+            {"vault_type": "solo", "owner": other.pk, "own_notaire_email": "notaire@example.fr"},
             format="json",
         )
         self.assertFalse(Vault.objects.filter(owner=other).exists())
@@ -271,6 +381,19 @@ class VaultCreateTest(TestCase):
         resp = APIClient().post(self.URL, {"vault_type": "solo"}, format="json")
         self.assertEqual(resp.status_code, 401)
 
+    def test_rejects_vault_with_no_notaire_and_no_invite(self):
+        """Notaire choice is mandatory at vault creation — pick an existing
+        notaire (notaire_id) or invite your own (own_notaire_email). Neither
+        supplied must be rejected, not silently create a notaire-less vault
+        whose Shard C can never be confirmed by anyone.
+        """
+        user = self._make_family_user("no_notaire@restassured.fr")
+        resp = self._auth_client(user).post(
+            self.URL, {"vault_type": "solo"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(Vault.objects.filter(owner=user).exists())
+
     def test_requires_family_user_role(self):
         user = User.objects.create_user(
             username="notaire@restassured.fr",
@@ -283,10 +406,48 @@ class VaultCreateTest(TestCase):
         )
         self.assertEqual(resp.status_code, 403)
 
+    def test_own_notaire_email_persisted_as_audit(self):
+        # Finding #2: the "invite my own notaire" intent must not be silently
+        # dropped — it is recorded under the distinct NOTAIRE_OWN_INVITED action
+        # (never conflated with the notaire-invites-client flow).
+        user = self._make_family_user("own_notaire@restassured.fr")
+        resp = self._auth_client(user).post(
+            self.URL,
+            {
+                "vault_type": "solo",
+                "own_notaire_email": "maitre@etude.fr",
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201)
+        vault = Vault.objects.get(owner=user)
+        entry = AuditLog.objects.filter(
+            vault=vault, action=AuditLog.Action.NOTAIRE_OWN_INVITED
+        ).first()
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.metadata["own_notaire_email"], "maitre@etude.fr")
+
+    def test_rejects_own_notaire_email_already_an_active_partner(self):
+        """own_notaire_email is for a notaire NOT already in the directory —
+        if the email matches an existing active NotairePartner, the caller
+        should pick them via notaire_id instead. Case-insensitive, matching
+        this codebase's existing email-comparison convention.
+        """
+        self._make_active_notaire("maitre.existant@etude.fr")
+        user = self._make_family_user("own_notaire_dup@restassured.fr")
+        resp = self._auth_client(user).post(
+            self.URL,
+            {"vault_type": "solo", "own_notaire_email": "Maitre.Existant@Etude.fr"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(Vault.objects.filter(owner=user).exists())
+
     def test_conditional_permission_created_with_default_for_solo(self):
         user = self._make_family_user("solo_cp@restassured.fr")
         payload = {
             "vault_type": "solo",
+            "own_notaire_email": "notaire@example.fr",
             "beneficiaries": [{"name": "Alice", "beneficiary_type": "heir"}],
         }
         self._auth_client(user).post(self.URL, payload, format="json")
@@ -299,6 +460,7 @@ class VaultCreateTest(TestCase):
         user = self._make_family_user("adeux_cp@restassured.fr")
         payload = {
             "vault_type": "a_deux",
+            "own_notaire_email": "notaire@example.fr",
             "beneficiaries": [{"name": "Bob", "beneficiary_type": "heir"}],
         }
         self._auth_client(user).post(self.URL, payload, format="json")
@@ -311,6 +473,7 @@ class VaultCreateTest(TestCase):
         user = self._make_family_user("gardien_cp@restassured.fr")
         payload = {
             "vault_type": "proche",
+            "own_notaire_email": "notaire@example.fr",
             "beneficiaries": [{"name": "Charlie", "beneficiary_type": "heir"}],
         }
         self._auth_client(user).post(self.URL, payload, format="json")
@@ -323,6 +486,7 @@ class VaultCreateTest(TestCase):
         user = self._make_family_user("override_cp@restassured.fr")
         payload = {
             "vault_type": "a_deux",
+            "own_notaire_email": "notaire@example.fr",
             "beneficiaries": [
                 {
                     "name": "Dana",
@@ -360,7 +524,11 @@ class BeneficiaryEndpointTest(TestCase):
 
     def _create_vault(self, user, vault_type: str = "solo") -> Vault:
         client = self._auth_client(user)
-        resp = client.post(self.VAULT_URL, {"vault_type": vault_type}, format="json")
+        resp = client.post(
+            self.VAULT_URL,
+            {"vault_type": vault_type, "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         self.assertEqual(resp.status_code, 201)
         return Vault.objects.get(id=resp.data["id"])
 
@@ -496,7 +664,11 @@ class ShardBCustodyTest(TestCase):
         return client
 
     def _create_vault(self, user) -> Vault:
-        resp = self._auth_client(user).post(self.VAULT_URL, {"vault_type": "solo"}, format="json")
+        resp = self._auth_client(user).post(
+            self.VAULT_URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         self.assertEqual(resp.status_code, 201)
         return Vault.objects.get(id=resp.data["id"])
 
@@ -608,36 +780,60 @@ class ShardCCustodyTest(TestCase):
         return client
 
     def _create_vault(self, user) -> Vault:
-        resp = self._auth_client(user).post(self.VAULT_URL, {"vault_type": "solo"}, format="json")
+        resp = self._auth_client(user).post(
+            self.VAULT_URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         self.assertEqual(resp.status_code, 201)
         return Vault.objects.get(id=resp.data["id"])
 
-    def test_returns_201_pending_notaire_push(self):
+    def test_returns_201_notaire_out_of_band(self):
         user = self._make_family_user("shard_c_ok@restassured.fr")
         vault = self._create_vault(user)
         content = b"\xab\xcd" * 16
+        # SPEC §3.4: the client sends the HASH ONLY — the C bytes never transit RA.
+        payload = {"shard_hash": hashlib.sha256(content).hexdigest()}
+        resp = self._auth_client(user).post(f"/api/v1/vaults/{vault.id}/shards/C/", payload, format="json")
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["status"], "notaire_out_of_band")
+        escrow = ShareEscrow.objects.get(vault=vault, shard_holder="C")
+        self.assertEqual(escrow.delivery_method, "notaire_out_of_band")
+        self.assertEqual(escrow.shard_hash, payload["shard_hash"])
+        self.assertIsNone(escrow.delivered_at)
+
+    def test_shard_c_bytes_are_never_stored(self):
+        """Security regression guard: RA must NOT persist a decryptable Shard C
+        (holding decryptable B + C = a 2-of-3 quorum). The endpoint must never
+        call _store_shard for C, even if a client erroneously includes the bytes."""
+        user = self._make_family_user("shard_c_nostore@restassured.fr")
+        vault = self._create_vault(user)
+        content = b"\x99\x88" * 16
         payload = {
-            "shard_b64": base64.b64encode(content).decode(),
+            "shard_b64": base64.b64encode(content).decode(),  # should be ignored
             "shard_hash": hashlib.sha256(content).hexdigest(),
         }
-        with patch("core.api_views._store_shard"):
+        with patch("core.api_views._store_shard") as mock_store, \
+             patch("core.api_views._encrypt_shard") as mock_encrypt:
             resp = self._auth_client(user).post(f"/api/v1/vaults/{vault.id}/shards/C/", payload, format="json")
         self.assertEqual(resp.status_code, 201)
-        self.assertEqual(resp.data["status"], "pending_notaire_push")
-        escrow = ShareEscrow.objects.get(vault=vault, shard_holder="C")
-        self.assertEqual(escrow.delivery_method, "pending_notaire_push")
-        self.assertIsNone(escrow.delivered_at)
+        mock_store.assert_not_called()
+        mock_encrypt.assert_not_called()
+
+    def test_rejects_malformed_hash(self):
+        user = self._make_family_user("shard_c_badhash@restassured.fr")
+        vault = self._create_vault(user)
+        resp = self._auth_client(user).post(
+            f"/api/v1/vaults/{vault.id}/shards/C/", {"shard_hash": "NOThex"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
 
     def test_audit_log_created(self):
         user = self._make_family_user("shard_c_audit@restassured.fr")
         vault = self._create_vault(user)
         content = b"\x11\x22" * 16
-        payload = {
-            "shard_b64": base64.b64encode(content).decode(),
-            "shard_hash": hashlib.sha256(content).hexdigest(),
-        }
-        with patch("core.api_views._store_shard"):
-            self._auth_client(user).post(f"/api/v1/vaults/{vault.id}/shards/C/", payload, format="json")
+        payload = {"shard_hash": hashlib.sha256(content).hexdigest()}
+        self._auth_client(user).post(f"/api/v1/vaults/{vault.id}/shards/C/", payload, format="json")
         self.assertTrue(
             AuditLog.objects.filter(vault=vault, action=AuditLog.Action.SHARD_C_TRANSMITTED).exists()
         )
@@ -676,12 +872,13 @@ class ShardBReleaseTest(TestCase):
         return client
 
     def _create_vault_with_notaire(self, owner, notaire_partner) -> Vault:
-        resp = self._auth_client(owner).post(self.VAULT_URL, {"vault_type": "solo"}, format="json")
+        resp = self._auth_client(owner).post(
+            self.VAULT_URL,
+            {"vault_type": "solo", "notaire_id": str(notaire_partner.id)},
+            format="json",
+        )
         self.assertEqual(resp.status_code, 201)
-        vault = Vault.objects.get(id=resp.data["id"])
-        vault.notaire = notaire_partner
-        vault.save()
-        return vault
+        return Vault.objects.get(id=resp.data["id"])
 
     def _escrow_shard_b(self, vault, shard_hash: str = "a" * 64) -> ShareEscrow:
         return ShareEscrow.objects.create(
@@ -828,6 +1025,273 @@ class ShardBReleaseTest(TestCase):
         self.assertEqual(base64.b64decode(resp.data["shard_b64"]), shard)
 
 
+class ShardCConfirmCustodyTest(TestCase):
+    """
+    Notaire loop completion —
+    POST /api/v1/notaires/vaults/{vault_id}/shards/C/confirm-custody/
+
+    Covers: assigned notaire confirms (delivered_at set + audit created), auth
+    required, wrong/non-assigned notaire → 404, idempotent (second call → 200,
+    no duplicate audit).
+    """
+
+    VAULT_URL = "/api/v1/vaults/"
+
+    def setUp(self) -> None:
+        from django.core.cache import cache
+        cache.clear()
+
+    def _make_family_user(self, email: str):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _make_notaire_user(self, email: str) -> tuple:
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        partner = NotairePartner.objects.create(
+            user=user, etude_name="Étude Test", is_active_partner=True
+        )
+        return user, partner
+
+    def _auth_client(self, user) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    def _create_vault_with_notaire(self, owner, notaire_partner) -> Vault:
+        resp = self._auth_client(owner).post(
+            self.VAULT_URL,
+            {"vault_type": "solo", "notaire_id": str(notaire_partner.id)},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201)
+        return Vault.objects.get(id=resp.data["id"])
+
+    def _escrow_shard_c(self, vault) -> ShareEscrow:
+        return ShareEscrow.objects.create(
+            vault=vault,
+            shard_holder=ShareEscrow.ShardHolder.NOTAIRE,
+            shard_hash="a" * 64,
+            delivered_at=None,
+            delivery_method="notaire_out_of_band",
+        )
+
+    def _url(self, vault) -> str:
+        return f"/api/v1/notaires/vaults/{vault.id}/shards/C/confirm-custody/"
+
+    def test_assigned_notaire_confirms_custody(self):
+        owner = self._make_family_user("confirm_owner@restassured.fr")
+        notaire_user, partner = self._make_notaire_user("confirm_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        escrow = self._escrow_shard_c(vault)
+
+        resp = self._auth_client(notaire_user).post(self._url(vault))
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["status"], "custody_confirmed")
+        escrow.refresh_from_db()
+        self.assertIsNotNone(escrow.delivered_at)
+        self.assertTrue(
+            AuditLog.objects.filter(
+                vault=vault, action=AuditLog.Action.SHARD_C_CUSTODY_CONFIRMED
+            ).exists()
+        )
+
+    def test_requires_authentication(self):
+        owner = self._make_family_user("confirm_unauth_owner@restassured.fr")
+        _, partner = self._make_notaire_user("confirm_unauth_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        self._escrow_shard_c(vault)
+        resp = APIClient().post(self._url(vault))
+        self.assertIn(resp.status_code, (401, 403))
+
+    def test_wrong_notaire_gets_404(self):
+        owner = self._make_family_user("confirm_wrong_owner@restassured.fr")
+        _, partner = self._make_notaire_user("confirm_right_notaire@restassured.fr")
+        wrong_user, _ = self._make_notaire_user("confirm_wrong_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        self._escrow_shard_c(vault)
+        resp = self._auth_client(wrong_user).post(self._url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_missing_escrow_returns_404(self):
+        owner = self._make_family_user("confirm_noescrow_owner@restassured.fr")
+        notaire_user, partner = self._make_notaire_user("confirm_noescrow_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)  # no Shard C escrow
+        resp = self._auth_client(notaire_user).post(self._url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_idempotent_second_call_no_duplicate_audit(self):
+        owner = self._make_family_user("confirm_idem_owner@restassured.fr")
+        notaire_user, partner = self._make_notaire_user("confirm_idem_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        self._escrow_shard_c(vault)
+
+        first = self._auth_client(notaire_user).post(self._url(vault))
+        self.assertEqual(first.status_code, 200)
+        second = self._auth_client(notaire_user).post(self._url(vault))
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(
+            AuditLog.objects.filter(
+                vault=vault, action=AuditLog.Action.SHARD_C_CUSTODY_CONFIRMED
+            ).count(),
+            1,
+        )
+
+    def test_deactivated_notaire_cannot_confirm(self):
+        # Review finding #2: a terminated partner (is_active_partner=False) is
+        # rejected by every other notaire endpoint; it must not be able to attest
+        # custody or 409-lock the owner's re-key. IsActiveNotaire → 403.
+        owner = self._make_family_user("confirm_deact_owner@restassured.fr")
+        notaire_user, partner = self._make_notaire_user("confirm_deact_notaire@restassured.fr")
+        vault = self._create_vault_with_notaire(owner, partner)
+        escrow = self._escrow_shard_c(vault)
+        partner.is_active_partner = False
+        partner.save(update_fields=["is_active_partner"])
+
+        resp = self._auth_client(notaire_user).post(self._url(vault))
+
+        self.assertEqual(resp.status_code, 403)
+        escrow.refresh_from_db()
+        self.assertIsNone(escrow.delivered_at)
+        self.assertFalse(
+            AuditLog.objects.filter(
+                vault=vault, action=AuditLog.Action.SHARD_C_CUSTODY_CONFIRMED
+            ).exists()
+        )
+
+
+class CeremonyResetTest(TestCase):
+    """
+    Shard-C recovery (review finding #4) — POST /api/v1/vaults/{id}/ceremony/reset/
+
+    Owner resets an abandoned hand-off (escrows deleted + CEREMONY_RESET audit)
+    when Shard C is undelivered and the vault is empty; refused (409) if C custody
+    is confirmed or the vault has documents; owner-only (404); auth required.
+    """
+
+    def setUp(self) -> None:
+        from django.core.cache import cache
+        cache.clear()
+
+    def _make_family_user(self, email: str):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _auth_client(self, user) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    def _vault_with_escrows(self, owner, c_delivered=False) -> Vault:
+        resp = self._auth_client(owner).post(
+            "/api/v1/vaults/",
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
+        vault = Vault.objects.get(id=resp.data["id"])
+        ShareEscrow.objects.create(
+            vault=vault, shard_holder=ShareEscrow.ShardHolder.RESTASSURED,
+            shard_hash="b" * 64, delivered_at=timezone.now(), delivery_method="server_escrow",
+        )
+        ShareEscrow.objects.create(
+            vault=vault, shard_holder=ShareEscrow.ShardHolder.NOTAIRE,
+            shard_hash="c" * 64,
+            delivered_at=timezone.now() if c_delivered else None,
+            delivery_method="notaire_out_of_band",
+        )
+        return vault
+
+    def _url(self, vault) -> str:
+        return f"/api/v1/vaults/{vault.id}/ceremony/reset/"
+
+    def test_resets_when_c_undelivered_and_empty(self):
+        user = self._make_family_user("reset_ok@ra.fr")
+        vault = self._vault_with_escrows(user, c_delivered=False)
+        resp = self._auth_client(user).post(self._url(vault))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(ShareEscrow.objects.filter(vault=vault).count(), 0)
+        self.assertTrue(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.CEREMONY_RESET).exists()
+        )
+
+    def test_refuses_when_c_delivered(self):
+        user = self._make_family_user("reset_delivered@ra.fr")
+        vault = self._vault_with_escrows(user, c_delivered=True)
+        resp = self._auth_client(user).post(self._url(vault))
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(ShareEscrow.objects.filter(vault=vault).count(), 2)
+
+    def test_refuses_when_vault_has_documents(self):
+        user = self._make_family_user("reset_docs@ra.fr")
+        vault = self._vault_with_escrows(user, c_delivered=False)
+        Document.objects.create(
+            vault=vault, uploaded_by=user, name="id.pdf", mime_type="application/pdf",
+            size_bytes=1000, category="identity", encryption_key_id="k1", encrypted_storage_ref="r1",
+        )
+        resp = self._auth_client(user).post(self._url(vault))
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(ShareEscrow.objects.filter(vault=vault).count(), 2)
+
+    def test_requires_ownership(self):
+        owner = self._make_family_user("reset_owner@ra.fr")
+        other = self._make_family_user("reset_other@ra.fr")
+        vault = self._vault_with_escrows(owner, c_delivered=False)
+        resp = self._auth_client(other).post(self._url(vault))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_requires_authentication(self):
+        owner = self._make_family_user("reset_auth@ra.fr")
+        vault = self._vault_with_escrows(owner, c_delivered=False)
+        resp = APIClient().post(self._url(vault))
+        self.assertIn(resp.status_code, (401, 403))
+
+    def test_reescrow_succeeds_after_reset(self):
+        # The whole point of reset: the owner can re-run the ceremony (re-escrow
+        # B + C) with no lingering 409 from the deleted escrows.
+        user = self._make_family_user("reset_rerun@ra.fr")
+        vault = self._vault_with_escrows(user, c_delivered=False)
+        self.assertEqual(self._auth_client(user).post(self._url(vault)).status_code, 200)
+
+        content = b"\x01\x02" * 16
+        with patch("core.api_views._store_shard"):
+            resp_b = self._auth_client(user).post(
+                f"/api/v1/vaults/{vault.id}/shards/B/",
+                {
+                    "shard_b64": base64.b64encode(content).decode(),
+                    "shard_hash": hashlib.sha256(content).hexdigest(),
+                },
+                format="json",
+            )
+        self.assertEqual(resp_b.status_code, 201)
+        resp_c = self._auth_client(user).post(
+            f"/api/v1/vaults/{vault.id}/shards/C/",
+            {"shard_hash": hashlib.sha256(b"fresh-c").hexdigest()},
+            format="json",
+        )
+        self.assertEqual(resp_c.status_code, 201)
+
+    def test_noop_reset_writes_no_audit_row(self):
+        # Review finding #5: reset on a vault with no escrows must not pollute the
+        # append-only trail with a CEREMONY_RESET that reset nothing (this also
+        # keeps the generation counter CeremonyCompleteView relies on in sync).
+        user = self._make_family_user("reset_noop@ra.fr")
+        resp = self._auth_client(user).post(
+            "/api/v1/vaults/",
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
+        vault = Vault.objects.get(id=resp.data["id"])  # no escrows
+        reset = self._auth_client(user).post(self._url(vault))
+        self.assertEqual(reset.status_code, 200)
+        self.assertEqual(reset.data["status"], "nothing_to_reset")
+        self.assertFalse(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.CEREMONY_RESET).exists()
+        )
+
+
 class ShardBReleaseGateTest(TestCase):
     """
     P0 security gate — ShardBReleaseView must refuse to release Shard B unless
@@ -868,13 +1332,12 @@ class ShardBReleaseGateTest(TestCase):
 
     def _vault_with_notaire(self, owner, partner) -> Vault:
         resp = self._auth_client(owner).post(
-            "/api/v1/vaults/", {"vault_type": "solo"}, format="json"
+            "/api/v1/vaults/",
+            {"vault_type": "solo", "notaire_id": str(partner.id)},
+            format="json",
         )
         self.assertEqual(resp.status_code, 201)
-        vault = Vault.objects.get(id=resp.data["id"])
-        vault.notaire = partner
-        vault.save()
-        return vault
+        return Vault.objects.get(id=resp.data["id"])
 
     def _escrow_shard_b(self, vault) -> None:
         ShareEscrow.objects.create(
@@ -974,6 +1437,62 @@ class ShardBReleaseGateTest(TestCase):
 # ---------------------------------------------------------------------------
 # Session 25 — Shard custody (KMS envelope encryption)
 # ---------------------------------------------------------------------------
+
+
+# --- Session 26 shard-custody test helpers -----------------------------------
+# Substitute the OKMS *network* calls with a local AES KEK, so the real
+# _OvhKmsBackend v3 envelope/AAD logic is exercised — only the HTTP is faked.
+
+_OKMS_TEST_ENV = {
+    "OKMS_BASE_URL": "https://test.okms.ovh.net",
+    "OKMS_ID": "okms-test-uuid",
+    "OKMS_KEY_ID": "test-okms-key-1",
+    "OKMS_CLIENT_CERT_FILE": "/tmp/okms-cert.pem",
+    "OKMS_CLIENT_KEY_FILE": "/tmp/okms-key.pem",
+}
+
+
+class _FakeOkms:
+    KEK = b"\x5a" * 32  # local stand-in for the HSM-held KEK
+
+    @staticmethod
+    def generate_dek(_self):
+        import os as _os
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        dek = _os.urandom(32)
+        nonce = _os.urandom(12)
+        wrapped = nonce + AESGCM(_FakeOkms.KEK).encrypt(nonce, dek, None)
+        return dek, wrapped
+
+    @staticmethod
+    def decrypt_dek(_self, wrapped):
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        return AESGCM(_FakeOkms.KEK).decrypt(wrapped[:12], wrapped[12:], None)
+
+
+def _okms_env():
+    """Context: OKMS env set + network stubbed with a local KEK (genuine
+    okms_configured() == True, real envelope logic, no HTTP)."""
+    import contextlib
+    from unittest.mock import patch
+    from core.services import shard_custody
+    stack = contextlib.ExitStack()
+    stack.enter_context(patch.dict("os.environ", _OKMS_TEST_ENV))
+    stack.enter_context(patch.object(shard_custody._OvhKmsBackend, "_generate_dek", _FakeOkms.generate_dek))
+    stack.enter_context(patch.object(shard_custody._OvhKmsBackend, "_decrypt_dek", _FakeOkms.decrypt_dek))
+    return stack
+
+
+def _no_okms_env():
+    """Context: all OKMS env removed → dev fallback. patch.dict restores on exit."""
+    import contextlib
+    import os as _os
+    from unittest.mock import patch
+    stack = contextlib.ExitStack()
+    stack.enter_context(patch.dict("os.environ", {}, clear=False))
+    for k in _OKMS_TEST_ENV:
+        _os.environ.pop(k, None)
+    return stack
 
 
 class ShardCustodyTest(TestCase):
@@ -1080,6 +1599,94 @@ class ShardCustodyTest(TestCase):
             backend = shard_custody.get_backend()
         self.assertIsInstance(backend, shard_custody._DevFallbackBackend)
 
+    # --- Session 26: provenance, prod fail-closed, tamper, unrecoverable -----
+
+    def test_new_writes_are_v3_with_dev_provenance(self):
+        from core.services import shard_custody
+        with _no_okms_env():
+            blob = shard_custody.encrypt_shard(b"\x11" * 32)
+        self.assertTrue(blob.startswith(shard_custody.MAGIC))  # v3
+        backend_id, _kek_id, *_ = shard_custody._unpack_v3(blob)
+        self.assertEqual(backend_id, shard_custody._BACKEND_DEV)
+
+    def test_get_backend_refuses_dev_kek_in_production(self):
+        from unittest.mock import patch
+        from core.services import shard_custody
+        with _no_okms_env():
+            # Simulate prod: DEBUG=False and NOT under the test-runner flag.
+            with patch.object(shard_custody, "_in_test", False), self.settings(DEBUG=False):
+                with self.assertRaises(shard_custody.ShardCustodyError):
+                    shard_custody.get_backend()
+                # --allow-dev-kek path (rewrap) may still opt in explicitly.
+                self.assertIsInstance(
+                    shard_custody.get_backend(allow_dev_fallback=True),
+                    shard_custody._DevFallbackBackend,
+                )
+
+    def test_partial_okms_still_fails_closed_even_in_production(self):
+        from unittest.mock import patch
+        from core.services import shard_custody
+        with patch.dict("os.environ", {"OKMS_BASE_URL": "https://x.okms.ovh.net"}):
+            for k in ("OKMS_ID", "OKMS_KEY_ID", "OKMS_CLIENT_CERT_FILE", "OKMS_CLIENT_KEY_FILE"):
+                __import__("os").environ.pop(k, None)
+            # Partial config raises regardless of allow_dev_fallback.
+            with self.assertRaises(shard_custody.ShardCustodyError):
+                shard_custody.get_backend(allow_dev_fallback=True)
+
+    def test_okms_round_trip_via_faked_network(self):
+        from core.services import shard_custody
+        shard = b"\x64" * 40
+        with _okms_env():
+            blob = shard_custody.encrypt_shard(shard)
+            backend_id, kek_id, *_ = shard_custody._unpack_v3(blob)
+            self.assertEqual(backend_id, shard_custody._BACKEND_OKMS)
+            self.assertEqual(kek_id, b"test-okms-key-1")  # plaintext OKMS_KEY_ID
+            self.assertEqual(shard_custody.decrypt_shard(blob), shard)
+
+    def test_v3_backend_relabel_is_rejected(self):
+        # Flip the stamped backend byte OKMS→DEV: the dev backend then finds a
+        # kek_id it never produced → unrecoverable, never a wrong-path decrypt.
+        from core.services import shard_custody
+        with _okms_env():
+            blob = bytearray(shard_custody.encrypt_shard(b"\x71" * 32))
+            blob[len(shard_custody.MAGIC)] = shard_custody._BACKEND_DEV
+            with self.assertRaises(shard_custody.ShardCustodyError):
+                shard_custody.decrypt_shard(bytes(blob))
+
+    def test_v3_header_bit_flip_fails_auth(self):
+        # Flip a kek_id byte (header, still OKMS backend): the AAD binding makes
+        # the payload GCM auth tag reject.
+        from core.services import shard_custody
+        with _okms_env():
+            blob = bytearray(shard_custody.encrypt_shard(b"\x72" * 32))
+            # kek_id starts at magic(6)+backend(1)+kek_id_len(2) = offset 9.
+            blob[len(shard_custody.MAGIC) + 3] ^= 0xFF
+            with self.assertRaises(Exception):
+                shard_custody.decrypt_shard(bytes(blob))
+
+    def test_dev_blob_under_rotated_secret_key_is_unrecoverable(self):
+        from core.services import shard_custody
+        shard = b"\x82" * 32
+        with _no_okms_env():
+            blob = shard_custody.encrypt_shard(shard)  # v3-dev, current SECRET_KEY
+        shard_custody._pbkdf2.cache_clear()
+        try:
+            with _no_okms_env(), self.settings(SECRET_KEY="rotated-secret-key-abc123"):
+                with self.assertRaises(shard_custody.ShardUnrecoverableError):
+                    shard_custody.decrypt_shard(blob)
+        finally:
+            shard_custody._pbkdf2.cache_clear()
+
+    def test_deploy_check_warns_when_okms_unset_in_production(self):
+        from core.checks import okms_configured_in_production
+        with _no_okms_env(), self.settings(DEBUG=False):
+            warnings = okms_configured_in_production(None)
+            self.assertTrue(any(w.id == "core.W_okms_unset" for w in warnings))
+        with _okms_env(), self.settings(DEBUG=False):
+            self.assertEqual(okms_configured_in_production(None), [])
+        with _no_okms_env(), self.settings(DEBUG=True):
+            self.assertEqual(okms_configured_in_production(None), [])
+
 
 class RewrapShardsCommandTest(TestCase):
     """manage.py rewrap_shards — legacy → envelope migration."""
@@ -1171,6 +1778,100 @@ class RewrapShardsCommandTest(TestCase):
 
         self.assertEqual(open(path, "rb").read(), before)
         self.assertTrue(shard_custody.is_legacy_blob(before))
+
+    # --- Session 26: cutover rescue path ------------------------------------
+
+    def _write_v2_dev(self, shard: bytes) -> str:
+        """Reproduce a Session-25 v2 dev-wrapped blob — the exact population that
+        exists in the wild today and that the old rewrap skipped."""
+        import os as _os
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        from core.services import shard_custody
+        dev = shard_custody._DevFallbackBackend()
+        kek = dev._kek()
+        dek = _os.urandom(32)
+        nonce_d = _os.urandom(12)
+        ct = AESGCM(dek).encrypt(nonce_d, shard, None)
+        nonce_k = _os.urandom(12)
+        wrapped = nonce_k + AESGCM(kek).encrypt(nonce_k, dek, None)
+        v2 = shard_custody._pack_envelope(wrapped, nonce_d, ct)
+        shard_hash = hashlib.sha256(shard).hexdigest()
+        with open(_os.path.join(self._dir, f"{shard_hash}.enc"), "wb") as fh:
+            fh.write(v2)
+        return shard_hash
+
+    def test_full_cutover_round_trip_moves_custody_off_dev_kek(self):
+        # THE headline test: a shard written in a mis-provisioned (dev) window is
+        # found and migrated by rewrap after the OKMS cutover — and custody has
+        # genuinely moved, proven by rotating SECRET_KEY and still decrypting.
+        import os as _os
+        from core.services import shard_custody
+
+        shard = b"\x3c" * 40
+        with _no_okms_env():
+            blob = shard_custody.encrypt_shard(shard)
+        self.assertEqual(shard_custody._unpack_v3(blob)[0], shard_custody._BACKEND_DEV)
+        shard_hash = hashlib.sha256(shard).hexdigest()
+        path = _os.path.join(self._dir, f"{shard_hash}.enc")
+        with open(path, "wb") as fh:
+            fh.write(blob)
+
+        with _okms_env(), self.settings(SHARD_STORAGE_DIR=self._dir):
+            call_command("rewrap_shards")
+            migrated = open(path, "rb").read()
+            self.assertEqual(shard_custody._unpack_v3(migrated)[0], shard_custody._BACKEND_OKMS)
+            self.assertEqual(shard_custody.decrypt_shard(migrated), shard)
+
+        # Custody actually moved: rotate SECRET_KEY, clear the KEK cache, decrypt
+        # again under OKMS — succeeds because the DEK is now OKMS-wrapped, not
+        # SECRET_KEY-derived. (Would fail if rewrap had only rewritten bytes.)
+        shard_custody._pbkdf2.cache_clear()
+        try:
+            with _okms_env(), self.settings(SECRET_KEY="totally-different-key-999"):
+                self.assertEqual(shard_custody.decrypt_shard(migrated), shard)
+        finally:
+            shard_custody._pbkdf2.cache_clear()
+
+    def test_rescues_historical_v2_dev_blob_to_okms(self):
+        import os as _os
+        from core.services import shard_custody
+        shard = b"\x93" * 32
+        shard_hash = self._write_v2_dev(shard)
+        path = _os.path.join(self._dir, f"{shard_hash}.enc")
+        with _okms_env(), self.settings(SHARD_STORAGE_DIR=self._dir):
+            call_command("rewrap_shards")
+            migrated = open(path, "rb").read()
+            self.assertEqual(shard_custody._unpack_v3(migrated)[0], shard_custody._BACKEND_OKMS)
+            self.assertEqual(shard_custody.decrypt_shard(migrated), shard)
+
+    def test_v2_okms_blob_not_falsely_dev_decrypted(self):
+        # A v2 blob wrapped by OKMS must NOT open under the dev KEK; the read path
+        # falls through to OKMS.
+        import os as _os
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        from core.services import shard_custody
+        shard = b"\xa4" * 32
+        with _okms_env():
+            be = shard_custody._OvhKmsBackend()
+            dek, wrapped = be._generate_dek()
+            nonce_d = _os.urandom(12)
+            ct = AESGCM(dek).encrypt(nonce_d, shard, None)
+            v2 = shard_custody._pack_envelope(wrapped, nonce_d, ct)
+            with self.assertRaises(Exception):
+                shard_custody._DevFallbackBackend().unwrap_v2(v2)
+            self.assertEqual(shard_custody.decrypt_shard(v2), shard)
+
+    def test_legacy_blob_rewraps_to_okms_v3(self):
+        import os as _os
+        from core.services import shard_custody
+        shard = b"\xb5" * 32
+        shard_hash = self._write_legacy(shard)
+        path = _os.path.join(self._dir, f"{shard_hash}.enc")
+        with _okms_env(), self.settings(SHARD_STORAGE_DIR=self._dir):
+            call_command("rewrap_shards")
+            migrated = open(path, "rb").read()
+            self.assertEqual(shard_custody._unpack_v3(migrated)[0], shard_custody._BACKEND_OKMS)
+            self.assertEqual(shard_custody.decrypt_shard(migrated), shard)
 
 
 # ---------------------------------------------------------------------------
@@ -1595,7 +2296,7 @@ class NotaireDashboardTest(TestCase):
         self.assertTrue(summary["completeness_flag"])
         self.assertEqual(summary["missing_categories"], [])
 
-    def test_shard_c_pending_badge(self):
+    def test_shard_c_status_pending(self):
         notaire_user, partner = self._make_notaire("dash_shardC@restassured.fr")
         owner = self._make_family_user("dash_shardC_owner@restassured.fr")
         vault = self._make_vault(owner, partner)
@@ -1604,9 +2305,11 @@ class NotaireDashboardTest(TestCase):
             shard_hash="a" * 64, delivered_at=None, delivery_method="pending_notaire_push",
         )
         resp = self._auth_client(notaire_user).get("/api/v1/notaires/dashboard/")
-        self.assertTrue(resp.data["vaults"][0]["shard_c_pending"])
+        self.assertEqual(resp.data["vaults"][0]["shard_c_status"], "pending")
+        # Fingerprint exposed so the notaire can compare before confirming receipt.
+        self.assertEqual(resp.data["vaults"][0]["shard_c_fingerprint"], "a" * 64)
 
-    def test_shard_c_not_pending_when_delivered(self):
+    def test_shard_c_status_delivered(self):
         notaire_user, partner = self._make_notaire("dash_shardC_done@restassured.fr")
         owner = self._make_family_user("dash_shardC_done_owner@restassured.fr")
         vault = self._make_vault(owner, partner)
@@ -1615,7 +2318,17 @@ class NotaireDashboardTest(TestCase):
             shard_hash="b" * 64, delivered_at=timezone.now(), delivery_method="delivered",
         )
         resp = self._auth_client(notaire_user).get("/api/v1/notaires/dashboard/")
-        self.assertFalse(resp.data["vaults"][0]["shard_c_pending"])
+        self.assertEqual(resp.data["vaults"][0]["shard_c_status"], "delivered")
+
+    def test_shard_c_status_absent_when_no_escrow(self):
+        # Review finding #3: no NOTAIRE escrow (ceremony not run, or post-reset)
+        # must read as "absent", NOT the green "delivered" state.
+        notaire_user, partner = self._make_notaire("dash_shardC_absent@restassured.fr")
+        owner = self._make_family_user("dash_shardC_absent_owner@restassured.fr")
+        self._make_vault(owner, partner)  # no Shard C escrow
+        resp = self._auth_client(notaire_user).get("/api/v1/notaires/dashboard/")
+        self.assertEqual(resp.data["vaults"][0]["shard_c_status"], "absent")
+        self.assertIsNone(resp.data["vaults"][0]["shard_c_fingerprint"])
 
     def test_only_own_vaults_returned(self):
         notaire_user1, partner1 = self._make_notaire("dash_own1@restassured.fr")
@@ -2075,7 +2788,11 @@ class VaultCreateEmailGateTest(TestCase):
         user = self._make_user(verified=True)
         client = APIClient()
         client.force_authenticate(user=user)
-        resp = client.post(self.URL, {"vault_type": "solo"}, format="json")
+        resp = client.post(
+            self.URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         self.assertEqual(resp.status_code, 201)
 
 
@@ -2086,6 +2803,13 @@ class CeremonyCompleteTest(TestCase):
     Covers: 200 when B+C escrowed, 400 when missing shards, 404 for non-owner,
     401 for unauthenticated, idempotent second call.
     """
+
+    def setUp(self) -> None:
+        # TestCase rolls back per test, reusing user PKs → the shared
+        # ShardCeremonyThrottle cache key collides across tests. Clear it (as the
+        # sibling ceremony test classes do) so counts don't leak between tests.
+        from django.core.cache import cache
+        cache.clear()
 
     def _make_family_user(self, email="ceremony@restassured.fr"):
         user = User.objects.create_user(username=email, email=email, password="pass1234!")
@@ -2169,6 +2893,62 @@ class CeremonyCompleteTest(TestCase):
         resp = client.post(self._url(vault))
         self.assertEqual(resp.status_code, 200)
         # Audit log should not be duplicated
+        self.assertEqual(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.MEK_GENERATED).count(), 1
+        )
+
+    def test_rekey_after_reset_is_attested(self):
+        # Review finding #1: idempotency is keyed on ceremony *generation*, not the
+        # existence of any historical MEK_GENERATED. After a reset invalidates the
+        # first MEK, re-running the ceremony must emit a FRESH attestation — else
+        # the audit log permanently records only the discarded first key.
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        self.assertEqual(client.post(self._url(vault)).status_code, 200)  # first ceremony
+
+        reset = client.post(f"/api/v1/vaults/{vault.id}/ceremony/reset/")
+        self.assertEqual(reset.status_code, 200)
+        self.assertEqual(reset.data["status"], "reset")
+
+        # Re-run: fresh B + C, then complete again.
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        second = client.post(self._url(vault))
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.data["status"], "complete")  # NOT already_complete
+
+        # The re-key is now on the record: two completions, one reset.
+        self.assertEqual(
+            AuditLog.objects.filter(vault=vault, action=AuditLog.Action.MEK_GENERATED).count(), 2
+        )
+
+    def test_idempotent_after_reset_before_any_completion(self):
+        # Edge of the generation-counter idempotency: if a reset happens BEFORE
+        # any completion (escrows escrowed, ceremony/complete never called),
+        # reset_count runs ahead of mek_count. A duplicate complete after the
+        # subsequent first completion must still be idempotent (exactly one new
+        # MEK_GENERATED), not emit a second.
+        user = self._make_family_user()
+        vault = self._create_vault(user)
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        # Escrow B+C but never complete; then reset (reset_count=1, mek_count=0).
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        self.assertEqual(client.post(f"/api/v1/vaults/{vault.id}/ceremony/reset/").status_code, 200)
+
+        # Re-escrow, complete, then a duplicate complete (network retry).
+        self._escrow(vault, ShareEscrow.ShardHolder.RESTASSURED)
+        self._escrow(vault, ShareEscrow.ShardHolder.NOTAIRE)
+        self.assertEqual(client.post(self._url(vault)).status_code, 200)
+        self.assertEqual(client.post(self._url(vault)).status_code, 200)
+
         self.assertEqual(
             AuditLog.objects.filter(vault=vault, action=AuditLog.Action.MEK_GENERATED).count(), 1
         )
@@ -3508,6 +4288,34 @@ class NotaireDirectoryTest(TestCase):
     def test_unauthenticated_returns_401(self):
         resp = APIClient().get(self.URL)
         self.assertIn(resp.status_code, [401, 403])
+
+    def test_permission_class_is_enum_driven_not_string_literals(self):
+        """Guards against regressing to a hardcoded `profile.role in ("notaire",
+        "mjpm_practitioner")` inline check (pre-IsFamilyUserOnly extraction),
+        which would silently stop matching if UserProfile.Role's string values
+        were ever renamed. The permission class must reference the enum members
+        directly, not their current string values.
+        """
+        import inspect
+        from core.permissions import IsFamilyUserOnly
+
+        source = inspect.getsource(IsFamilyUserOnly.has_permission)
+        self.assertIn("UserProfile.Role.NOTAIRE", source)
+        self.assertIn("UserProfile.Role.MJPM_PRACTITIONER", source)
+        self.assertNotIn('"notaire"', source)
+        self.assertNotIn("'notaire'", source)
+        self.assertNotIn('"mjpm_practitioner"', source)
+        self.assertNotIn("'mjpm_practitioner'", source)
+
+    def test_view_uses_dedicated_permission_class_not_inline_check(self):
+        """Guards against the role gate regressing back into the view body —
+        NotaireDirectoryView should declare the check via permission_classes,
+        not branch on request.user.profile.role inline in get().
+        """
+        from core.api_views import NotaireDirectoryView
+        from core.permissions import IsFamilyUserOnly
+
+        self.assertIn(IsFamilyUserOnly, NotaireDirectoryView.permission_classes)
 
 
 # ---------------------------------------------------------------------------

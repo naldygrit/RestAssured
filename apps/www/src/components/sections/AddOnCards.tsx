@@ -49,8 +49,8 @@ export function AddOnCards({
           return (
             <motion.div
               key={a.key}
-              className="flex flex-col rounded-xl border p-6"
-              style={{ borderColor: "rgba(196,160,80,0.2)", background: "#faf8f1" }}
+              className="flex flex-col rounded-xl border border-ra-amber/20 p-6 shadow-sm transition-colors hover:border-ra-amber/40"
+              style={{ background: "#faf8f1" }}
               initial={reducedMotion ? false : { opacity: 0, y: 24 }}
               whileInView={reducedMotion ? undefined : { opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}

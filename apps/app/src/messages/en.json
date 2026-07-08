@@ -128,6 +128,13 @@
     "incomplete": "incomplete",
     "pending": "Pending",
     "handedOver": "Handed over",
+    "shardCAbsent": "No fragment",
+    "confirmCustody": "Confirm key receipt",
+    "confirmingCustody": "Confirming…",
+    "confirmCustodyError": "Confirmation failed. Try again.",
+    "fingerprintLabel": "Fragment C fingerprint",
+    "fingerprintCompare": "Compare it with the key (QR/file) received from the owner before confirming.",
+    "fingerprintVerified": "I verified the fingerprint matches",
     "stubDeathDeclarationLabel": "Death declaration",
     "stubDeathDeclarationDetail": "Transmission — Session 13",
     "stubPlenitudeLabel": "Plénitude appointment",
@@ -193,6 +200,14 @@
     "fieldHolder": "Holder",
     "fragmentHeld": "Held · custody confirmed",
     "fragmentPending": "Pending",
+    "regenTitle": "The notaire hasn't received their key yet",
+    "regenExplain": "If the key hand-off to the notaire was abandoned, you can regenerate this vault's key. The old key is permanently discarded. Only possible while the vault is still empty.",
+    "regenAction": "Regenerate key",
+    "regenConfirmPrompt": "Confirm regeneration? The old key will be permanently discarded.",
+    "regenConfirmAction": "Yes, regenerate",
+    "regenCancel": "Cancel",
+    "regenBusy": "Resetting…",
+    "regenError": "Regeneration failed. Please try again.",
     "addThisDocument": "Add this document",
     "assetDrawerNote": "An item in your estate, derived from the documents you've added.",
     "beneficiaryDrawerNote": "A person you designate to receive a share of what you pass on.",
@@ -207,17 +222,23 @@
     "stepLabels": ["Vault type", "Details", "Notary", "Acts", "Beneficiaries", "Security"],
     "nav": {
       "stepCounter": "Step {step} / 6",
+      "rekeyLabel": "Key regeneration",
       "back": "← Back",
+      "cancel": "Cancel",
       "continue": "Continue →",
       "createVault": "Create my vault →",
       "secureVault": "Secure my vault →",
       "creating": "Creating…",
       "generatingKeys": "Generating keys…"
     },
+    "rekey": {
+      "banner": "You are regenerating this vault's key. A new master key is created and the old one — never handed to the notaire — is discarded. You'll need to hand the new fragment to your notaire."
+    },
     "errors": {
       "passwordTooShort": "The password must contain at least 12 characters.",
       "passwordMismatch": "The passwords do not match.",
       "atLeastOneBeneficiary": "Add at least one beneficiary",
+      "notaireRequired": "Choose your notaire from the directory, or invite your own.",
       "httpStatus": "Error {status}",
       "generic": "Something went wrong."
     },
@@ -260,7 +281,7 @@
     "step3": {
       "title": "Your partner notaire",
       "intro": "Your notaire receives a cryptographic key (Shard C) for your vault. Without them, no one can open your vault after your death. They also orchestrate the transmission to your beneficiaries.",
-      "assignNote": "We assign you a partner notaire in your department within 24 hours of the vault's creation. You can enter your department below to speed up the match.",
+      "assignNote": "You freely choose your notaire from our directory, or invite your own. They will keep the key (Shard C) to your vault.",
       "addOnsHeading": "Strengthen your support",
       "addOnsNote": "Optional · nothing is charged now",
       "totalLabel": "Estimated total",
@@ -268,6 +289,17 @@
       "totalPlenitude": "+ Plénitude {price} € · with your notaire",
       "totalConcierge": "+ Concierge {price} €",
       "departmentLabel": "Department (optional)",
+      "notaire": {
+        "label": "Your notaire",
+        "modeDirectory": "Choose from directory",
+        "modeOwn": "Invite my notaire",
+        "cityPlaceholder": "Filter by city…",
+        "loading": "Loading directory…",
+        "loadError": "Could not load the directory. Try again.",
+        "empty": "No notaire found for this search.",
+        "ownPlaceholder": "your notaire's email",
+        "ownHint": "We'll invite your notaire to join RestAssured to hold your key."
+      },
       "plenitude": { "title": "Plénitude", "desc": "Your notaire receives you at the office, conducts an estate review, generates your key in person and validates your transmission. The full amount goes to your notaire.", "rec": "In-person validation at the office, and your certified proof", "recProche": "Notarial support required for this vault" },
       "concierge": { "title": "Concierge", "desc": "Your closing letters written in advance and sent by La Poste when the time comes, without asking anything of your loved ones." }
     },
@@ -302,17 +334,30 @@
     "step5": {
       "title": "Secure your vault",
       "intro": "Choose a strong password to encrypt your master key. This password is <strong>never</strong> sent to our servers — only you can open your vault. Write it down somewhere safe.",
-      "recoveryWarning": "⚠ If you lose this password, you will need your notaire and your designated heir to reconstitute your key (2/3 protocol).",
+      "recoveryWarning": "⚠ If you lose this password, rebuilding your key takes a notaire-guided recovery from 2 of its 3 fragments (your device, RestAssured, your notaire).",
       "passwordLabel": "Vault password",
       "passwordPlaceholder": "Minimum 12 characters",
       "confirmLabel": "Confirm the password",
       "confirmPlaceholder": "Repeat the password",
       "generating": "Generating cryptographic keys…",
       "done": "✓ Ceremony complete — redirecting…",
-      "strengthAria": "Password strength: {label}"
+      "strengthAria": "Password strength: {label}",
+      "handoffWarning": "⚠ This is your notaire's key (Shard C). RestAssured keeps no copy of it — without it, no one, not even us, can open your vault. Give it to your notaire, who will keep it in their office.",
+      "handoffKeyLabel": "Shard C — to hand to your notaire",
+      "handoffCopy": "Copy",
+      "handoffDownload": "Download file",
+      "handoffConfirm": "I have given the key to my notaire — Continue"
     }
   },
   "landing": {
     "tagline": "Vault space — interface built from Session 5 onward."
+  },
+  "errors": {
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "This page doesn't exist or has moved. Check the address, or return to your dashboard.",
+    "errorTitle": "Something went wrong",
+    "errorBody": "Something went wrong on our end. You can retry, or return to your dashboard.",
+    "retry": "Try again",
+    "backHome": "Back to dashboard"
   }
 }

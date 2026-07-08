@@ -16,7 +16,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.throttling import UserRateThrottle
+from rest_framework.throttling import AnonRateThrottle, BaseThrottle, UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
@@ -26,7 +26,14 @@ from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration,
 from core.services import shard_custody
 from core.services.arweave import upload_document as _arweave_upload
 from core.services.recovery import can_release_shard_c
-from core.permissions import IsFamilyUser, IsActiveNotaire, IsActiveMJPM, IsMJPMPractitioner, IsNotaire
+from core.permissions import (
+    IsFamilyUser,
+    IsFamilyUserOnly,
+    IsActiveNotaire,
+    IsActiveMJPM,
+    IsMJPMPractitioner,
+    IsNotaire,
+)
 from core.serializers import (
     BeneficiaryCreateSerializer,
     BeneficiaryDetailSerializer,
@@ -51,6 +58,7 @@ from core.serializers import (
     RecoveryFeeCreateSerializer,
     RegisterSerializer,
     ShardCustodySerializer,
+    ShardCHashSerializer,
     VaultCheckoutSerializer,
     VaultCreateSerializer,
     VaultSummarySerializer,
@@ -92,6 +100,14 @@ def _load_shard(shard_hash: str) -> bytes | None:
     return path.read_bytes() if path.exists() else None
 
 
+def _delete_shard(shard_hash: str) -> None:
+    """Remove a stored shard blob (used by ceremony reset). No-op if absent —
+    Shard C has no stored blob (hash-only), so this only clears Shard B."""
+    path = _shard_path(shard_hash)
+    if path.exists():
+        path.unlink()
+
+
 # ---------------------------------------------------------------------------
 # Rate throttles — Session 9 key ceremony endpoints
 # ---------------------------------------------------------------------------
@@ -100,8 +116,16 @@ class ShardCeremonyThrottle(UserRateThrottle):
     scope = "shard_ceremony"
 
 
+class CeremonyCompleteThrottle(UserRateThrottle):
+    scope = "ceremony_complete"
+
+
 class ShardReleaseThrottle(UserRateThrottle):
     scope = "shard_release"
+
+
+class ShardConfirmThrottle(UserRateThrottle):
+    scope = "shard_confirm"
 
 
 # ---------------------------------------------------------------------------
@@ -125,10 +149,13 @@ def get_owned_vault(request: Request, vault_id) -> Vault:
 
 
 def _get_client_ip(request: Request) -> str | None:
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
+    """Return the client IP for audit logging, computed identically to the
+    throttle key so the two never diverge. Delegates to DRF's BaseThrottle.
+    get_ident, which honours settings.REST_FRAMEWORK["NUM_PROXIES"]: it takes the
+    NUM_PROXIES-th address from the RIGHT of X-Forwarded-For (the hop the
+    outermost trusted proxy observed). The previous split(",")[0] took the
+    LEFTMOST — client-supplied and trivially spoofable."""
+    return BaseThrottle().get_ident(request)
 
 
 def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
@@ -145,15 +172,22 @@ def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
     )
 
 
+class LoginThrottle(AnonRateThrottle):
+    scope = "auth_login"
+
+
 class CookieTokenObtainPairView(TokenObtainPairView):
     """
     POST /api/v1/auth/token/
     Returns the access token in the body and sets the refresh token as an
     HttpOnly cookie. The refresh token is stripped from the body so it never
     reaches JS-readable storage.
+
+    Throttled per trusted-hop IP (LoginThrottle) as a brute-force guard.
     """
 
     serializer_class = CustomTokenObtainPairSerializer
+    throttle_classes = [LoginThrottle]
 
     def post(self, request: Request, *args, **kwargs) -> Response:
         response = super().post(request, *args, **kwargs)
@@ -389,11 +423,19 @@ class ShardCCustodyView(APIView):
     """
     POST /api/v1/vaults/{vault_id}/shards/C/
 
-    Records Shard C (destined for the notaire étude). Stores encrypted shard
-    in the same placeholder as Shard B. delivery_method='pending_notaire_push'
-    documents that actual push to the notaire is deferred to Session 13.
+    Records the HASH of Shard C only. Shard C is the notaire's shard (SPEC §3.4
+    — "Notaire physical custody"). RestAssured MUST NOT receive or store the C
+    bytes: holding a decryptable Shard B *and* Shard C would give RA a 2-of-3
+    quorum and break the core guarantee ("neither party alone can access your
+    documents"). The shard itself is delivered to the notaire out-of-band
+    (QR/file hand-off — SPEC §3.4 Standard/Plénitude paths); only its SHA-256
+    hash is escrowed here as an integrity anchor for post-mortem reconstruction.
 
-    Security: same as ShardBCustodyView.
+    Security:
+    - IsAuthenticated + IsFamilyUser: only the vault owner
+    - get_owned_vault: ownership check → 404 for non-owners
+    - ShardCeremonyThrottle: 5 POST/hour/user
+    - The C bytes NEVER transit RA — only the hash is accepted/stored.
     """
 
     permission_classes = [IsAuthenticated, IsFamilyUser]
@@ -410,34 +452,31 @@ class ShardCCustodyView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        serializer = ShardCustodySerializer(data=request.data)
+        serializer = ShardCHashSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
         shard_hash: str = serializer.validated_data["shard_hash"]
-        shard_bytes: bytes = serializer.validated_data["_shard_bytes"]
 
-        encrypted = _encrypt_shard(shard_bytes)
-        _store_shard(shard_hash, encrypted)
-
+        # NOTE: no _encrypt_shard / _store_shard here. RA persists the hash only;
+        # the shard C bytes are held by the notaire, delivered out-of-band.
         from django.db import transaction
         with transaction.atomic():
             ShareEscrow.objects.create(
                 vault=vault,
                 shard_holder=ShareEscrow.ShardHolder.NOTAIRE,
                 shard_hash=shard_hash,
-                delivered_at=None,  # not yet pushed to notaire — Session 13
-                delivery_method="pending_notaire_push",
+                delivered_at=None,  # awaiting notaire custody confirmation
+                delivery_method="notaire_out_of_band",
             )
             AuditLog.objects.create(
                 vault=vault,
                 actor=request.user,
                 action=AuditLog.Action.SHARD_C_TRANSMITTED,
-                metadata={"shard_hash": shard_hash, "delivery_method": "pending_notaire_push"},
+                metadata={"shard_hash": shard_hash, "delivery_method": "notaire_out_of_band"},
                 ip_address=_get_client_ip(request),
             )
 
         return Response(
-            {"shard_hash": shard_hash, "status": "pending_notaire_push"},
+            {"shard_hash": shard_hash, "status": "notaire_out_of_band"},
             status=status.HTTP_201_CREATED,
         )
 
@@ -537,6 +576,59 @@ class ShardBReleaseView(APIView):
             {"shard_b64": base64.b64encode(shard_bytes).decode()},
             status=status.HTTP_200_OK,
         )
+
+
+class ShardCConfirmCustodyView(APIView):
+    """
+    POST /api/v1/notaires/vaults/{vault_id}/shards/C/confirm-custody/
+
+    Closes the notaire loop: the assigned notaire acknowledges out-of-band receipt
+    of Shard C (QR/file hand-off — SPEC §3.4). This is crypto-ADJACENT — it flips
+    the custody timestamp and writes an audit entry. It NEVER touches shard bytes,
+    encryption, or reconstruction: only ShareEscrow.delivered_at is set.
+
+    Security:
+    - IsAuthenticated + IsActiveNotaire: notaire role AND is_active_partner=True.
+      A deactivated partner must not be able to attest custody or 409-lock the
+      owner's re-key (matches death-declaration / recovery-case gating).
+    - vault.notaire == request.user.notaire_profile: assigned notaire only.
+      Returns 404 for any failure — avoids leaking which vaults exist (mirrors
+      ShardBReleaseView).
+    - ShardConfirmThrottle: 30 POST/hour/user
+    - IDEMPOTENT: a second confirm returns 200 without a duplicate audit log.
+    """
+
+    permission_classes = [IsAuthenticated, IsActiveNotaire]
+    throttle_classes = [ShardConfirmThrottle]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = _get_assigned_notaire_vault(request, vault_id)
+
+        from django.db import transaction
+        with transaction.atomic():
+            try:
+                escrow = (
+                    ShareEscrow.objects.select_for_update()
+                    .get(vault=vault, shard_holder=ShareEscrow.ShardHolder.NOTAIRE)
+                )
+            except ShareEscrow.DoesNotExist:
+                raise Http404
+
+            # Idempotent + race-safe: the row is locked for the duration of the
+            # check-and-set, so a concurrent confirm blocks here and then observes
+            # delivered_at set → 200 without a duplicate audit entry.
+            if escrow.delivered_at is None:
+                escrow.delivered_at = timezone.now()
+                escrow.save(update_fields=["delivered_at"])
+                AuditLog.objects.create(
+                    vault=vault,
+                    actor=request.user,
+                    action=AuditLog.Action.SHARD_C_CUSTODY_CONFIRMED,
+                    metadata={"confirmed_by": str(request.user.id), "shard": "C"},
+                    ip_address=_get_client_ip(request),
+                )
+
+        return Response({"status": "custody_confirmed"}, status=status.HTTP_200_OK)
 
 
 class FeatureFlagsView(APIView):
@@ -1169,35 +1261,57 @@ class CeremonyCompleteView(APIView):
     Security:
     - IsAuthenticated + IsFamilyUser: vault owner only.
     - get_owned_vault: 404 for non-owners.
-    - ShardCeremonyThrottle: shared with shard custody.
+    - CeremonyCompleteThrottle: own scope (20/hour), not shared with
+      shard_ceremony — this call is idempotent verify-and-attest, never
+      shard storage, so it doesn't need shard_ceremony's tighter budget.
+      Sharing it left no room for the frontend's own retry-on-failure loop.
     """
 
     permission_classes = [IsAuthenticated, IsFamilyUser]
-    throttle_classes = [ShardCeremonyThrottle]
+    throttle_classes = [CeremonyCompleteThrottle]
 
     def post(self, request: Request, vault_id) -> Response:
         vault = get_owned_vault(request, vault_id)
 
-        has_b = ShareEscrow.objects.filter(
-            vault=vault, shard_holder=ShareEscrow.ShardHolder.RESTASSURED
-        ).exists()
-        has_c = ShareEscrow.objects.filter(
-            vault=vault, shard_holder=ShareEscrow.ShardHolder.NOTAIRE
-        ).exists()
-
-        if not (has_b and has_c):
-            return Response(
-                {"detail": "Shards B et C doivent être escrowés avant la fin de la cérémonie."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        already_logged = AuditLog.objects.filter(
-            vault=vault, action=AuditLog.Action.MEK_GENERATED
-        ).exists()
-        if already_logged:
-            return Response({"status": "already_complete"}, status=status.HTTP_200_OK)
-
         with transaction.atomic():
+            # Lock the vault's escrow rows for the whole check-and-attest. This
+            # serializes ceremony/complete against (a) a second concurrent
+            # complete and (b) a concurrent ceremony/reset — which also takes
+            # select_for_update on these rows — so the idempotency decision and
+            # the attestation write cannot interleave.
+            escrows = list(ShareEscrow.objects.select_for_update().filter(vault=vault))
+            holders = {e.shard_holder for e in escrows}
+            has_b = ShareEscrow.ShardHolder.RESTASSURED in holders
+            has_c = ShareEscrow.ShardHolder.NOTAIRE in holders
+            if not (has_b and has_c):
+                return Response(
+                    {"detail": "Shards B et C doivent être escrowés avant la fin de la cérémonie."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Idempotency keyed on ceremony *generation*, resolved by ORDERING
+            # rather than counting: the current generation is already attested iff
+            # a MEK_GENERATED exists *after* the most recent CEREMONY_RESET (or
+            # ever, if there has been no reset). Counting (mek > reset) breaks when
+            # a reset precedes any completion — escrows are created by independent
+            # store endpoints, so a vault can be reset before ceremony/complete is
+            # ever called, permanently offsetting the counter.
+            last_reset_at = (
+                AuditLog.objects.filter(
+                    vault=vault, action=AuditLog.Action.CEREMONY_RESET
+                )
+                .order_by("-created_at")
+                .values_list("created_at", flat=True)
+                .first()
+            )
+            mek_qs = AuditLog.objects.filter(
+                vault=vault, action=AuditLog.Action.MEK_GENERATED
+            )
+            if last_reset_at is not None:
+                mek_qs = mek_qs.filter(created_at__gt=last_reset_at)
+            if mek_qs.exists():
+                return Response({"status": "already_complete"}, status=status.HTTP_200_OK)
+
             AuditLog.objects.create(
                 vault=vault,
                 actor=request.user,
@@ -1214,6 +1328,75 @@ class CeremonyCompleteView(APIView):
             )
 
         return Response({"status": "complete"}, status=status.HTTP_200_OK)
+
+
+class CeremonyResetView(APIView):
+    """
+    POST /api/v1/vaults/{vault_id}/ceremony/reset/
+
+    Recovery for an abandoned Shard C hand-off (review finding #4). If the notaire
+    never took custody of Shard C (delivered_at is null) AND the vault has no
+    documents, delete the B + C escrows so the owner can re-run the key ceremony
+    from scratch — a fresh MEK + fresh A/B/C. This is the re-sharing recovery
+    pattern (invalidate old shares, mint new): because the vault is empty, no
+    secret is ever reconstructed and no party ever holds a 2-of-3 quorum.
+
+    Refuses (409) if C custody is already confirmed, or the vault has content
+    (re-keying encrypted content would require re-encryption — not supported here).
+    Audit is append-only: the reset is recorded, prior events are preserved.
+
+    Security:
+    - IsAuthenticated + IsFamilyUser: vault owner only (get_owned_vault → 404).
+    - ShardCeremonyThrottle: 5/hour/user.
+    """
+
+    permission_classes = [IsAuthenticated, IsFamilyUser]
+    throttle_classes = [ShardCeremonyThrottle]
+
+    def post(self, request: Request, vault_id) -> Response:
+        vault = get_owned_vault(request, vault_id)
+
+        with transaction.atomic():
+            escrows = list(ShareEscrow.objects.select_for_update().filter(vault=vault))
+
+            # Empty-vault guard re-checked *inside* the locking transaction: a
+            # document uploaded between an outside-the-lock check and the escrow
+            # deletion would be encrypted under the old MEK and orphaned by the
+            # re-key. Re-keying content is not supported here — refuse (409).
+            if vault.documents.exists():
+                return Response(
+                    {"detail": "Réinitialisation impossible : le coffre contient déjà des documents."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+            c_escrow = next(
+                (e for e in escrows if e.shard_holder == ShareEscrow.ShardHolder.NOTAIRE),
+                None,
+            )
+            if c_escrow is not None and c_escrow.delivered_at is not None:
+                return Response(
+                    {"detail": "Réinitialisation impossible : la clé du notaire a déjà été remise."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+            # No escrows → nothing to reset. Don't pollute the append-only trail
+            # with a CEREMONY_RESET that reset nothing (would also desync the
+            # generation counter CeremonyCompleteView relies on).
+            if not escrows:
+                return Response({"status": "nothing_to_reset"}, status=status.HTTP_200_OK)
+
+            for e in escrows:
+                _delete_shard(e.shard_hash)  # clears the Shard B blob; C is hash-only
+                e.delete()
+            AuditLog.objects.create(
+                vault=vault,
+                actor=request.user,
+                action=AuditLog.Action.CEREMONY_RESET,
+                metadata={"reset_by": str(request.user.id)},
+                ip_address=_get_client_ip(request),
+            )
+
+        return Response({"status": "reset"}, status=status.HTTP_200_OK)
 
 
 class KycSessionView(APIView):
@@ -1278,7 +1461,7 @@ class DeathDeclarationThrottle(UserRateThrottle):
 # ---------------------------------------------------------------------------
 
 
-def _get_death_notaire_vault(request: Request, vault_id) -> Vault:
+def _get_assigned_notaire_vault(request: Request, vault_id) -> Vault:
     """
     Returns the vault if:
       1. The vault exists.
@@ -1322,7 +1505,7 @@ class DeathDeclarationView(APIView):
     throttle_classes = [DeathDeclarationThrottle]
 
     def get(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
         decls = DeathDeclaration.objects.filter(vault=vault)
         if not decls.exists():
             return Response(
@@ -1332,7 +1515,7 @@ class DeathDeclarationView(APIView):
         return Response(DeathDeclarationDetailSerializer(decls, many=True).data)
 
     def post(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
 
         # Idempotency — one declaration per notaire per vault (unique_together: vault + declared_by)
         existing = DeathDeclaration.objects.filter(vault=vault, declared_by=request.user).first()
@@ -1784,7 +1967,7 @@ class RecoveryCaseView(APIView):
     permission_classes = [IsActiveNotaire]
 
     def get(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
         try:
             rc = vault.recovery_case
         except RecoveryCase.DoesNotExist:
@@ -1795,7 +1978,7 @@ class RecoveryCaseView(APIView):
         return Response(RecoveryCaseDetailSerializer(rc).data)
 
     def post(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
 
         try:
             existing = vault.recovery_case
@@ -1848,7 +2031,7 @@ class RecoveryCaseApproveView(APIView):
     permission_classes = [IsActiveNotaire]
 
     def post(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
 
         try:
             rc = vault.recovery_case
@@ -1901,7 +2084,7 @@ class RecoveryFeeView(APIView):
     permission_classes = [IsActiveNotaire]
 
     def post(self, request: Request, vault_id) -> Response:
-        vault = _get_death_notaire_vault(request, vault_id)
+        vault = _get_assigned_notaire_vault(request, vault_id)
 
         try:
             rc = vault.recovery_case
@@ -2018,16 +2201,9 @@ class NotaireDirectoryView(APIView):
     No private fields (no stripe_connect_account_id, siret, user email).
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsFamilyUserOnly]
 
     def get(self, request: Request) -> Response:
-        profile = getattr(request.user, "profile", None)
-        if profile and profile.role in ("notaire", "mjpm_practitioner"):
-            return Response(
-                {"detail": "Accès réservé aux utilisateurs famille."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
         qs = NotairePartner.objects.filter(is_active_partner=True).order_by("city", "display_name")
 
         city = request.query_params.get("city", "").strip()

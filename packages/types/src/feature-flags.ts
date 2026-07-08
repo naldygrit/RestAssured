@@ -14,6 +14,11 @@
  *   LEMONWAY_LIVE_ESCROW   — PSP partnership signed + legal review cleared (§10.8)
  *   FRANCE_CONNECT_KYC     — Same gate as FRANCE_CONNECT
  *   MEMORY_CAPSULE_SKU     — v2 SKU ready (Stripe Price ID configured)
+ *   NOTAIRE_INAPP_C_DELIVERY — French notarial counsel (+ maybe CSN/ADSN) clears
+ *                            relaying an encrypted Shard C to the notaire; then
+ *                            owner seals C to the notaire's domain-hosted X25519
+ *                            key (WKD, RA can't substitute) and RA relays the
+ *                            opaque blob. RA never sees plaintext C.
  */
 export const FLAGS = {
   AISP_ENABLED: "aisp-enabled",
@@ -25,6 +30,7 @@ export const FLAGS = {
   LEMONWAY_LIVE_ESCROW: "lemonway-live-escrow",
   FRANCE_CONNECT_KYC: "france-connect-kyc",
   MEMORY_CAPSULE_SKU: "memory-capsule-sku",
+  NOTAIRE_INAPP_C_DELIVERY: "notaire-inapp-c-delivery",
 } as const;
 
 export type FlagKey = (typeof FLAGS)[keyof typeof FLAGS];

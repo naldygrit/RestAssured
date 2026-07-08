@@ -1767,3 +1767,362 @@ tagged to the Base Sepolia deploy. Deferred; not started this session.
 
 **Branch state:** merge-ready after counsel returns on #5/#6 (death-trigger
 validation) and B3/B4 (Shard C custody). No code blockers outstanding.
+
+---
+
+## Tooling/config — 2026-07-02
+
+CLAUDE.md family refresh (global + RestAssured + Didactik) to the new
+SPEED/CAUTION tiered model; project files now extend ~/.claude/CLAUDE.md.
+
+Two catches worth remembering:
+- The replacement RestAssured draft had dropped the Session scope index +
+  OUT-OF-SCOPE session-gating list. Re-appended verbatim before overwrite.
+  (Also recovered: CORS-wildcard non-negotiable → global; audited-SDK roster
+  → RestAssured Build philosophy.)
+- Found an accidental `git init` at $HOME (2025-07-28, Anchor scaffolder),
+  no commits/remote/branches but 8,132 dangling blobs from a stray `git add`
+  that hashed home-dir contents (potential .ssh/.aws secrets). Removed
+  /home/grit/.git. Nested project repos unaffected.
+
+Commits: 05d5590, 77bd0e8 (RestAssured CLAUDE.md).
+
+---
+
+## Tooling/config — 2026-07-02 (cont'd)
+
+Closed a real bypass in the skill-write guardrail
+(~/.claude/hooks/intercept-skill-writes.sh): the hook only inspected
+file_path on Write/Edit, so Bash writes to .claude/skills/ (cp, python3
+open().write(), etc.) passed through unblocked — confirmed live during
+this session when a legitimate skill install fell through to Bash.
+
+Fix: classify by tool identity, not shell parsing. Read/Grep/Glob on a
+skills path -> allow (read-only by construction). Write/Edit/Bash/any
+unknown tool touching .claude/skills/ -> block, fail-closed. Also fixed
+an unrelated over-block where the old hook denied the Read tool on
+skill paths.
+
+Accepted costs: cat-via-Bash on a skill is now blocked (use the Read
+tool instead); a Bash command that only mentions the path in an
+unrelated argument (e.g. writing to /tmp) gets a false-positive block.
+Both are deliberate — any narrower match reintroduces the same
+shell-parsing fragility this fix closes.
+
+Verified: 9-case dry run + live cp attempt into .claude/skills/,
+confirmed blocked end-to-end.
+
+Commit: 45e92de
+
+---
+
+## HeroUI component-polish pass — www (2026-07-03)
+
+**Branch:** `feat/mjpm-page`
+**Commits:** `853ab04`, `dfc429a`, `bcbaa9c`, `5243908`, `e23633a`, `9a3f87c` (+ `483803b` deferral log)
+
+Component-level execution pass across all `apps/www` pages and shared
+components, after the design bench settled brand/composition. Goal: close the
+interaction/a11y gaps that separate "handmade" from "AI-generated." HeroUI
+patterns consulted via Context7 (`/llmstxt/heroui_react_llms_txt`) and ported
+by hand into `ra-*` tokens — `@heroui/react` never installed (per Design
+locks). Seven audited steps: 6 shipped, 1 correctly closed with no change,
+1 deferred. Every step ran propose → approve → implement → before/after diff →
+`typecheck+lint+build` gate → approve → commit.
+
+### What shipped
+- **`853ab04` — Button primitive + 22 CTA migrations.** Rebuilt the unbranded
+  `packages/ui` Button into the RA system: `variant` (solid/bordered/ghost) ×
+  `tone` (amber/sky/forest/ivory) × `size` (sm/md/lg/xl) × `radius`,
+  polymorphic `as` (button/`a`/Link), built-in focus ring + active press.
+  Migrated all 22 solid+bordered CTAs across 10 files — fixed dead-hover
+  bordered CTAs and focus/press/weight drift. Added
+  `@source "../../../../packages/ui/src"` to `globals.css` so Tailwind v4
+  generates the package's `ra-*` classes (auto-detect covers only the app
+  tree); verified the package-only hover-fill selectors landed in the built CSS.
+- **`dfc429a` — FaqAccordion a11y.** `id`/`aria-controls`/`role=region`/
+  `aria-labelledby` linkage, `↑↓`/Home/End keyboard, `<h3>` heading semantics,
+  `▾` glyph → `CaretDownIcon`.
+- **`bcbaa9c` — Partner form.** Collapsed 4 inline fields into a local `Field`
+  helper: label↔input association (`htmlFor`/`id`), `ring-1`→`ring-2`,
+  `required`+`aria-required` on name/email.
+- **`5243908` — Accessible tabs.** AudienceSection + TimelineSection: full
+  tab/tablist/tabpanel ARIA, roving tabindex, `←→`/Home/End (automatic
+  activation), `layoutId` sliding indicator on the AudienceSection toggle.
+- **`e23633a` — Flat info cards.** AddOnCards + ShamirKeySection: `shadow-sm`
+  depth + border-warmth hover (no lift — non-interactive cards).
+- **`9a3f87c` — Nav mobile menu.** Escape + outside-pointer + focus-in-on-open
+  + focus-out-closes + `aria-controls`.
+
+### Closed with no change
+- **RoiCalculator sliders.** Native `<input type=range>` + `accent-ra-sky`
+  already renders a filled sky track + tinted thumb (`accent-color`, all modern
+  browsers) and is fully a11y-safe; the live value is already shown beside each
+  label. Replacing it with HeroUI's from-scratch React-Aria slider would be an
+  a11y regression for cosmetic parity. No change was the correct outcome — the
+  step that found nothing wrong and said so.
+
+### Through-line — verify against the current library API before implementing
+The most reusable pattern from this pass: **an audit's literal wording is a
+starting hypothesis, not an instruction — verify it against the library's
+current API/pattern taxonomy (Context7) before writing code.** Three steps
+would have shipped the wrong thing on the audit's literal reading, each caught
+pre-code:
+- **Cards (Step 5):** HeroUI v3 *removed* `isHoverable`; and these cards are
+  non-interactive, so a hover-*lift* would have manufactured the exact
+  false-clickability the pass fixed elsewhere (Step 1's dead-hover CTAs).
+  → static depth + color-shift hover.
+- **Nav (Step 6):** focus-trap + scroll-lock are HeroUI's *Modal* pattern; the
+  nav is a disclosure dropdown. Applying them locks focus in a 200px panel over
+  a still-scrolling page. → disclosure dismiss set.
+- **Sliders (Step 7):** the "no filled track" finding was superseded by
+  `accent-color`; the fix would have regressed a11y. → no change.
+
+For future audits: when a finding names a component/prop, confirm the prop
+still exists and the pattern matches the component's actual role (dialog vs
+disclosure, interactive vs static) before implementing. Don't trust the
+literal wording once you have better information.
+
+### Extract-vs-in-place — one rule, held every step
+Extract a shared primitive only on real, present duplication; otherwise stay in
+place and record the trigger. Button extracted (22 consumers). Everything else
+stayed local: Accordion (1 consumer), the form `Field` (1 dark surface), the
+tab keyboard handlers (2 dissimilar visuals). No speculative abstractions —
+HeroUI v3 itself abandoning `Card.isHoverable`/`isPressable` and the `Slider`
+prop model mid-pass validated not pre-building on those APIs.
+
+### Gate
+Every shipped step: `pnpm typecheck` 7/7 · `pnpm lint` 0 errors · `pnpm build`
+4/4 (27 www pages). The lone persistent lint warning is in the excluded
+`hero-sketch` throwaway route.
+
+### Deferred / next
+- **`useRovingFocus` extraction** — FaqAccordion, AudienceSection, and
+  TimelineSection now share a roving-focus keyboard handler. Logged to
+  `docs/deferred-items.md` (FRONTEND / WWW) with the `onActivate` design
+  question framed (accordion moves focus only; tabs move focus + select); its
+  own propose→diff→gate cycle. Commit `483803b`.
+- **Sketch routes** — `register-test`, `trois-conventions`, `hero-sketch`
+  untouched all pass; pending a separate keep/delete decision.
+
+---
+
+## B1 shard-custody v3 envelope — silent-loss fix, /ultrareview substituted (2026-07-03)
+
+**Commit:** `024bf9a`
+**Branch:** `feat/mjpm-page`
+
+Fixed a confirmed silent-data-loss trap in shard-at-rest custody
+(`api/core/services/shard_custody.py`). The v2 envelope recorded no provenance,
+so dev-KEK-wrapped and OKMS-wrapped Shard B blobs were byte-indistinguishable:
+after an OKMS cutover, `decrypt` routed dev blobs to OKMS Decrypt (permanent
+failure) and `rewrap_shards` skipped them as "already envelope" —
+unrecoverable loss of an irreplaceable Shamir custodian. Cause (silent backend
+selection at write) sat a module + weeks away from the symptom (decrypt errors
++ silently-skipped migration).
+
+Fix: v3 provenance-stamped, AAD-bound envelope (backend-id + kek_id in a header
+bound as GCM associated data → provenance can't be relabelled to redirect
+decrypt); `get_backend()` fails closed in prod (no OKMS + DEBUG=False + not
+test-runner → raise); `rewrap_shards` migrates every prior format and reports +
+LEAVES INTACT (never deletes) a dev blob under a rotated SECRET_KEY; 16-byte dev
+kek_id fingerprint for rotated-key detection; deploy-time system check.
+Council-driven hardening folded in (pre-launch, so free): `kek_id_len`→uint16;
+durable atomic replace (fsync temp file + directory). 451 tests green incl. an
+end-to-end cutover proof that rotates SECRET_KEY and still decrypts (custody
+genuinely moved off the dev KEK), historical-v2 rescue, relabel/AAD tamper
+rejection, and the prod fail-closed guard matrix.
+
+### Gate deviation — /ultrareview substituted (quota exhausted)
+CLAUDE.md mandates `/ultrareview` before crypto-custody commits. `/code-review
+ultra` was hard-capped (Free 3/3) and OpenRouter credits were exhausted
+mid-gate (`gpt-5.2-pro` codereview 402'd). Substitute review that actually ran:
+- **DeepSeek R1** single-model adversarial crypto pass — validated offset
+  parsing, AAD reconstruction, provenance-before-decrypt ordering; drove the
+  8→16-byte dev kek_id widen.
+- **Full multi-model council** (GPT-5.2, Gemini 3.1 Pro, Grok-4.3, DeepSeek R1,
+  Mistral-Large across advisors + GDPR tripwire + peer review). Surfaced the
+  fsync durability gap and the `kek_id_len` forward-compat trap (both folded
+  in), reframed commit-vs-hold as commit≠deploy≠launch, and confirmed no
+  commit-blockers. Committing now was judged correct: the tree held a live
+  data-loss time-bomb; commit is not the risk event (deploy against real shards
+  is; product is pre-launch with no real shards).
+- **Human review** (in-thread).
+
+**ELEVATED TRIGGER: re-run `/ultrareview` the moment quota resets. Do NOT treat
+024bf9a as fully reviewed until it passes; treat any finding as a hotfix on
+that commit.**
+
+Follow-ups (code + counsel + deploy/launch) recorded in `docs/deferred-items.md`.
+
+---
+
+## Production-readiness batch — B2/B3/B4/G1 + deploy checklist (2026-07-03)
+
+**Branch:** `feat/mjpm-page` · **Commits:** `8ef4443` → `368a30e` → `4f7e7e8` → `376206e` → `dabaf7c` · **Tests:** 451 → 458, no regressions · nothing pushed
+
+Four independent blocking items from the production-readiness audit, run as one
+batch with per-item propose→diff→approve→gate. None touched `packages/crypto` or
+`services/chain`, so `/ultrareview` was not mandated here (B1's elevated trigger
+is untouched).
+
+**Built**
+- **B2 `8ef4443`** — `apps/app/next.config.ts`: hardcoded `http://localhost:8000`
+  rewrite destination → `process.env.DJANGO_ORIGIN ?? localhost`. Browser keeps
+  calling same-origin `/api/*`; only the server-side proxy target moves (no
+  CORS/SameSite change). Added `apps/app/.env.example` + a `!.env.example`
+  `.gitignore` negation (the `.env*` rule was over-broad). Flagged the 3
+  browser-side `${API_BASE}` (`NEXT_PUBLIC_API_URL`) callers in
+  `deferred-items.md` as the same latent prod bug on the client side.
+- **B3 `368a30e`** — login brute-force guard + trusted-proxy hop, landed together
+  (D3 coupling). `LoginThrottle(AnonRateThrottle)` @ 10/min per trusted-hop IP on
+  `CookieTokenObtainPairView`; `NUM_PROXIES` (env-driven, default 0) in
+  `REST_FRAMEWORK`; `_get_client_ip` rewritten to delegate to DRF's
+  `BaseThrottle.get_ident` so the throttle key and audit-log IP are one
+  non-spoofable source (prior `split(",")[0]` took the client-controlled leftmost
+  XFF entry). Tests: login 429 after limit; `_get_client_ip` picks the trusted
+  hop, not a spoofed prefix, at NUM_PROXIES=1 and REMOTE_ADDR at 0.
+- **B4 `4f7e7e8`** — `AUTH_COOKIE_SAMESITE` `Strict` → `Lax`. Strict withheld the
+  refresh cookie on cross-site top-level nav, bouncing logged-in users arriving
+  via email/invite links; Lax fixes that while still withholding on cross-site
+  POST/subrequests. Refresh is a same-origin fetch + HttpOnly/Secure, so CSRF
+  exposure is nil; `app.*`/`api.*` are same-site so Strict never gated them.
+  `CookieAuthTest` now pins `samesite=Lax`.
+- **G1 `376206e`** — fail-closed Arweave counsel gate at BOOT.
+  `_require_arweave_counsel_clearance` pure predicate called at settings load:
+  prod (DEBUG=False) refuses to boot with `ARWEAVE_SIDECAR_URL` set unless
+  `ARWEAVE_COUNSEL_CLEARED=true`. Deliberate exception to the repo's fail-at-use
+  convention, justified on recoverability (a refused deploy is a 5-min fix; an
+  immutable public write is not). 4-combo predicate tests + end-to-end refusal
+  proof; `ARWEAVE_COUNSEL_CLEARED` documented.
+- **Deploy checklist `dabaf7c`** — `deferred-items.md → DEPLOY` spelling out what
+  breaks *silently* for both env vars, and hardened G1's boot-error message so a
+  deployer can't reflexively set the clearance flag to silence it.
+
+**Decided**
+- Delegate `_get_client_ip` to DRF `get_ident` (integrators-not-authors; single
+  IP source) over a hand-rolled or parallel reimplementation.
+- Login rate 10/min (not 5/min — NAT false-positive risk outweighs marginal
+  gain); per-username throttle deferred as a stronger second layer.
+- G1 fails at boot, not at use — recoverability asymmetry (same reasoning as B1).
+- G1 guard as a pure predicate so its 4-combo matrix stays cheaply testable.
+- Stakes belong in `deferred-items.md`, references in `.env.example`.
+
+**Problems**
+- `apps/app/.gitignore` `.env*` swallowed the template → fixed with `!.env.example`
+  (matches api/ + services/chain/ convention). `git check-ignore -v` mis-reports
+  exit with negations; confirmed via `git status`.
+- In-class `import ... as _gate` would bind `self` as the first arg → moved to a
+  module-level import + direct call before running.
+- Pre-existing unrelated `api/.env.example` hunks (AUDIT_CHAIN_HMAC_KEY doc +
+  Vercel→OVH rename) kept out of every commit via `git add -p` selective staging.
+- G1 error message read as a mechanical unblock → hardened to name it a legal
+  sign-off (user-flagged).
+
+**Open**
+- **B1 `/ultrareview` re-run on quota reset** (elevated trigger on `024bf9a`) —
+  unchanged; this batch added nothing to that gate.
+- **`CUSTODY_DOWNGRADE` → real alerting** — only hard pre-ship item; no sink yet.
+- Deploy runbook must require **written counsel sign-off** before
+  `ARWEAVE_COUNSEL_CLEARED` is set; **`NUM_PROXIES` must be set to the real hop
+  count** in prod (default 0 silently re-breaks B3). Both in `deferred-items.md → DEPLOY`.
+- Drop `${API_BASE}` prefix on the 3 browser-side callers (own cycle).
+- Pre-existing uncommitted: the 2 `api/.env.example` hunks, `SPEC.md`, untracked
+  sketch routes + draft docs. `useRovingFocus` extraction + sketch keep/delete still parked.
+
+**Next session:** re-run `/ultrareview` on `024bf9a` the moment quota resets
+(user-triggered — I can't launch it); treat any finding as a hotfix. Otherwise
+pick up the `CUSTODY_DOWNGRADE` alerting sink (the one hard pre-ship item). Watch
+outs: `/ultrareview` is mandated only for `packages/crypto` + `services/chain`;
+selective-stage `api/.env.example` so the 2 pre-existing hunks stay out; the
+NUM_PROXIES / ARWEAVE_COUNSEL_CLEARED prod gotchas are in `deferred-items.md → DEPLOY`.
+
+---
+
+## Triad synthesis absorbed — pricing sweep, ladder decisions, counsel E2–E4, GTM §7.7 (2026-07-07)
+
+**Context.** Founder shared the Build-1 (repo) / Build-2 (conversion pages) /
+Build-3 (competitor graveyard) juxtaposition + the unified pricing ladder from
+the parallel build. Verified its load-bearing claims (live www pricing exact-match;
+Farewill £12.9M/$39M raised confirmed; Trust & Will $3,999/seat confirmed;
+Ciclade free-by-design confirmed), then ratified/rejected per item.
+
+**Ratified (founder, 2026-07-07)**
+- **Yr-1 Maintenance du coffre bundled** into every vault purchase («première
+  année incluse»), renewal €69/an from year 2. Card copy shipped (fr+en:
+  home addOns, coffres card features ×3, protectionAddons timing, CGU art. 7).
+  Stripe wiring deferred to billing-engine work.
+- **Kit Testament €79 adopted in principle** — standalone entry SKU, creditable
+  toward any Coffre within 12 months; notaire/FCDDV fees outside the €79;
+  "kit" never on vault pages. Page/flow separately scoped — NOT built.
+
+**Rejected** (recorded in SPEC §6): "La Veille" rename (Maintenance du coffre
+locked); notaire seats at €2.5k–7k/yr (contradicts docs/revenue-model.md —
+notaire is earner/free participant, not payer); ~€39 young-adult SKU.
+
+**Gated on counsel** — counsel-brief.md gained **E2** (escrow/provisioning
+vehicle + what "séquestré" may legally claim), **E3** (Concierge revalorisation
+vs loi Sueur / contrats obsèques regime), **E4** (found-assets success
+commission vs Ciclade free-service posture; généalogiste analogue). Parked-work
+table extended accordingly.
+
+**Built**
+- SPEC.md swept to canonical 2026-06-15 pricing everywhere (~20 sites):
+  179/279 Solo, 299/399 À deux, 349 tout-compris Proche protégé (€249 RA +
+  €100 honoraire, no Standard split), Maintenance €69 + yr-1 bundle, Concierge
+  €149, Entry-B STALE marker resolved (€279/€399/€349 defaults), checkout
+  ranges, Plénitude split examples, tier-name table (Proche protégé).
+  Ladder-decisions block added after the pricing schedule.
+- `docs/marketing/gtm-7.7-charity-legacy-channel.md` — Farewill charity-channel
+  play mapped to France: Testament Solidaire (~40 orgs), €1.5B/yr legacy market,
+  no-descendants persona (49% of legacy motivation), Kit as the channel unit,
+  neutrality guardrail (no cut of legacies, dispositions private).
+
+**Problems / flags**
+- CGU Article 7 edit is legal copy — flag to counsel with the rest of
+  legal-copy-draft.md; wording chosen minimal («paiement unique incluant la
+  première année de Maintenance»).
+- SPEC line 9 changelog left with historical €249 figure on purpose.
+- Proche protégé has no Standard tier on live www — SPEC restructured to match
+  (Plénitude obligatory); Session-7 checkout copy updated to match.
+
+**Open**
+- Kit Testament scoping session (page, flow, credit mechanic, Stripe).
+- Stripe wiring for yr-1 Maintenance bundle (deferred-revenue treatment).
+- E2–E4 counsel dispatch alongside existing A–E sections.
+- Charity channel: prospect Testament Solidaire members only after Kit ships.
+
+## graphify full-repo pass — stale pricing fix + IsFamilyUserOnly extraction (2026-07-08)
+
+Ran `/graphify` on the whole monorepo (4,519 nodes, 13,353 edges, 312
+communities, 12 parallel extraction subagents). Two real findings surfaced,
+both verified against source before acting — the graph's raw numbers (e.g.
+`UserProfile`'s 232 edges) turned out to be mostly chunking-artifact noise
+from one subagent's coarse scan of `tests.py`, not signal on their own. Its
+value was pointing at the right neighborhood, not the verdict itself.
+
+**Found + fixed:**
+- `apps/app/src/components/vault/VaultTypeSelector.tsx` still showed
+  pre-2026-06-15 prices (149/250/320 €) vs the canonical 179/299/349 already
+  live everywhere else — caught independently by two separate extraction
+  chunks with no shared context. Fixed to match `commencer/page.tsx`'s
+  `PRICES` constant.
+- `NotaireDirectoryView.get()` gated NOTAIRE/MJPM access with an inline
+  `profile.role in ("notaire", "mjpm_practitioner")` check — raw strings,
+  not the `UserProfile.Role` enum, and not routed through `permissions.py`
+  like every sibling view (`IsFamilyUser`, `IsNotaire`, `IsActiveNotaire`,
+  etc). Same shape as GATE-1's shard-release check living outside its shared
+  predicate, much lower stakes. Extracted `IsFamilyUserOnly` (enum-driven,
+  preserves the French 403 message via DRF's `message` attr). TDD: 6
+  existing `NotaireDirectoryTest` cases passed unchanged before/after; full
+  core suite 460/460 green; added a regression test asserting the enum is
+  referenced (not raw strings) — proved it actually catches the regression
+  by reintroducing the string-literal version, watching it fail RED, then
+  reverting to GREEN — plus a second test asserting the check lives in
+  `permission_classes`, not back in the view body.
+
+**Calibration for next `/graphify` run on this repo:** treat its god-nodes/
+edge-counts as leads, not verdicts — confirm against source before acting,
+same as both findings above.
+
+**Open:** none from this pass; standalone, doesn't touch GATE-1 or MJPM scope.

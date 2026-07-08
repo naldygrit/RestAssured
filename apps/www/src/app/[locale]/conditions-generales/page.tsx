@@ -160,9 +160,10 @@ export default async function ConditionsGeneralesPage({
             <h2 className="text-lg font-semibold text-ra-forest mb-3">Article 7 — Tarifs et paiement</h2>
             <p className="text-slate-700">
               Les tarifs en vigueur sont affichés sur le site restassured.fr au moment
-              de la souscription. L'achat d'un coffre est un paiement unique, hors
-              maintenance annuelle. Les tarifs sont libellés en euros, toutes taxes
-              comprises (TTC).
+              de la souscription. L'achat d'un coffre est un paiement unique incluant la
+              première année de Maintenance du coffre ; au-delà, la maintenance est
+              un abonnement annuel optionnel. Les tarifs sont libellés en euros,
+              toutes taxes comprises (TTC).
             </p>
             <p className="mt-3 text-slate-700">
               Aucun remboursement n'est accordé une fois le coffre créé et le notaire

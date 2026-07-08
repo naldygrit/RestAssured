@@ -10,6 +10,7 @@ from pathlib import Path
 
 import os
 import sys
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -137,6 +138,17 @@ REST_FRAMEWORK = {
         # Session 9: key ceremony endpoints — key ceremonies are rare, seal releases rarer
         "shard_ceremony": "5/hour",
         "shard_release": "3/hour",
+        # ceremony/complete is idempotent read-and-attest (verifies B+C escrows
+        # exist, emits attestation events) — never stores/accepts shard material,
+        # unlike shard_ceremony's other endpoints. A single ceremony run already
+        # spends 2 shard_ceremony units before calling this; sharing the same
+        # 5/hour bucket left no room for the frontend's own transient-failure
+        # retry loop. Separate, more generous scope since retrying an idempotent
+        # verify-and-attest call carries none of shard_ceremony's risk.
+        "ceremony_complete": "20/hour",
+        # Notaire confirms out-of-band custody of Shard C — bounded but generous
+        # (a notaire may confirm several dossiers in one sitting)
+        "shard_confirm": "30/hour",
         # Session 10: notaire registration and Stripe session creation
         "notaire_register": "10/hour",
         "stripe_session": "20/hour",
@@ -144,6 +156,8 @@ REST_FRAMEWORK = {
         "mjpm_register": "10/hour",
         # Session 12: auth endpoints
         "auth_register": "10/hour",
+        # Login — brute-force / credential-stuffing guard, keyed per trusted-hop IP.
+        "auth_login": "10/minute",
         "password_reset": "5/hour",
         "kyc_session": "10/hour",
         # Session 13: death declaration — most sensitive action in the system
@@ -151,6 +165,13 @@ REST_FRAMEWORK = {
         # Consumer dashboard read — generous; a read, but bounded against scraping
         "vault_read": "120/minute",
     },
+    # Trusted reverse-proxy hop count. DRF (and _get_client_ip, which delegates
+    # to DRF's get_ident) picks the client IP as the NUM_PROXIES-th address from
+    # the RIGHT of X-Forwarded-For — the address the outermost trusted proxy
+    # actually observed — so a client-prepended XFF cannot spoof the throttle key
+    # or the audit-log IP. 0 (default) = no proxy, use REMOTE_ADDR. Set to the
+    # real proxy count in production (OVH/Coolify edge → typically 1).
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
 }
 
 # ---------------------------------------------------------------------------
@@ -178,7 +199,15 @@ SIMPLE_JWT = {
 # ---------------------------------------------------------------------------
 AUTH_COOKIE_NAME = "refresh_token"
 AUTH_COOKIE_SECURE = not DEBUG
-AUTH_COOKIE_SAMESITE = "Strict"
+# Lax (not Strict): the refresh cookie is the middleware's session-presence
+# signal, and Strict withholds it on cross-site top-level navigation — a
+# logged-in user arriving via an email/verify or notaire-invite link would be
+# bounced to login. Lax sends it on top-level GET nav but still withholds on
+# cross-site POST/subrequests; the refresh flow is a same-origin fetch, so CSRF
+# exposure is nil. (app.*/api.* are same-site under the shared registrable
+# domain, so Strict never gated our own subdomains — it only broke real
+# cross-site arrivals.)
+AUTH_COOKIE_SAMESITE = "Lax"
 AUTH_COOKIE_DOMAIN = os.environ.get("AUTH_COOKIE_DOMAIN") or None
 
 # ---------------------------------------------------------------------------
@@ -279,6 +308,36 @@ LA_POSTE_SANDBOX: bool = os.environ.get("LA_POSTE_SANDBOX", "false").lower() == 
 # ---------------------------------------------------------------------------
 ARWEAVE_SIDECAR_URL: str | None = os.environ.get("ARWEAVE_SIDECAR_URL")
 ARWEAVE_GATEWAY_URL: str = os.environ.get("ARWEAVE_GATEWAY_URL", "https://arweave.net")
+
+
+def _require_arweave_counsel_clearance(sidecar_url, debug, counsel_cleared):
+    """Fail closed at boot: refuse to start a production server with an Arweave
+    sidecar configured (which switches arweave.py out of mock mode into real,
+    immutable, public uploads) unless counsel has explicitly cleared the GDPR/LIL
+    right-to-erasure conflict. Deliberate exception to this repo's fail-at-use
+    convention — an immutable write cannot be walked back, so a deploy refusing to
+    boot is far cheaper than discovering the gap at a grieving heir's first upload.
+    Pure predicate so the four-combination matrix stays cheap to test without
+    reloading settings."""
+    if sidecar_url and not debug and not counsel_cleared:
+        raise ImproperlyConfigured(
+            "ARWEAVE_SIDECAR_URL is set but ARWEAVE_COUNSEL_CLEARED is not 'true'. "
+            "Real Arweave uploads are immutable and public, and collide with "
+            "GDPR/LIL right-to-erasure. This gate is a LEGAL sign-off, not a deploy "
+            "convenience. Do NOT set ARWEAVE_COUNSEL_CLEARED=true just to make this "
+            "error go away — that silently bypasses the erasure gate and commits the "
+            "product to writing un-erasable personal data to a public ledger. Either "
+            "unset ARWEAVE_SIDECAR_URL to stay in mock mode, or set the flag ONLY "
+            "after counsel has formally cleared the conflict in the deploy runbook "
+            "(pre-Session-14 gate)."
+        )
+
+
+_require_arweave_counsel_clearance(
+    ARWEAVE_SIDECAR_URL,
+    DEBUG,
+    os.environ.get("ARWEAVE_COUNSEL_CLEARED", "").lower() == "true",
+)
 
 # ---------------------------------------------------------------------------
 # Session 20/21 — Audit-log anchoring (via chain sidecar)

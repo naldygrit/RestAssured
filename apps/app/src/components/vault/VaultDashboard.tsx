@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { apiFetch } from "@/lib/api";
 import type {
   VaultSummary,
   DocumentStatus,
@@ -205,15 +207,57 @@ export function VaultDashboard({
   onLogout: () => void;
 }) {
   const t = useTranslations("dashboard");
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("overview");
   const [selected, setSelected] = useState<Selected | null>(null);
+  // Shard C recovery: when the notaire never took custody (C undelivered) and the
+  // vault is still empty, the owner can discard the abandoned hand-off and re-key.
+  // Resets server-side (ceremony/reset), then re-enters the ceremony for this vault.
+  const [regenBusy, setRegenBusy] = useState(false);
+  const [regenError, setRegenError] = useState<string | null>(null);
+  // Re-keying discards the master key: gate the POST behind an explicit confirm.
+  const [regenConfirm, setRegenConfirm] = useState(false);
+  // milestones.fragmentCReceived (backend: ShareEscrow.delivered_at for the
+  // notaire holder) is the Shard C custody signal — NOT notaire.confirmed,
+  // which means the Plénitude appointment was confirmed, a different fact.
+  // Using the wrong field here either hides "regenerate" for a Standard-path
+  // vault (notaire.confirmed is always false there) or wrongly hides it for a
+  // Plénitude vault whose appointment is confirmed but Shard C genuinely
+  // isn't yet.
+  const canRegenerate =
+    summary.notaire !== null &&
+    !summary.milestones.fragmentCReceived &&
+    summary.counts.documents === 0;
+
+  async function handleRegenerate() {
+    setRegenBusy(true);
+    setRegenError(null);
+    try {
+      const res = await apiFetch(`/api/v1/vaults/${summary.id}/ceremony/reset/`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        // 409 → C already delivered, or the vault now holds documents. Surface the
+        // server's reason; the affordance is gated but state can change under us.
+        const body = (await res.json().catch(() => ({}))) as { detail?: string };
+        throw new Error(body.detail ?? t("regenError"));
+      }
+      router.push(`/coffre/nouveau?regenerate=${summary.id}`);
+    } catch (err) {
+      setRegenError(err instanceof Error ? err.message : t("regenError"));
+      setRegenBusy(false);
+    }
+    // On success we navigate away — leave busy set so the button can't re-fire.
+  }
   // The drawer body. Set when opening (in the handler, never in an effect) and left
   // in place on close, so the content stays rendered while the panel slides out.
   const [drawerContent, setDrawerContent] = useState<Selected | null>(null);
   function openDrawer(s: Selected) {
     setDrawerContent(s);
     setSelected(s);
+    setRegenConfirm(false);
+    setRegenError(null);
   }
 
   // Esc closes the drawer.
@@ -709,6 +753,70 @@ export function VaultDashboard({
             </div>
             <div className="flex-1 overflow-y-auto px-5 py-4">
               <DrawerBody s={drawerContent} />
+              {/* Shard C recovery — only in the notaire (C) fragment drawer, and
+                  only when C is undelivered on a still-empty vault (re-key is safe
+                  when there is no encrypted content to strand). */}
+              {drawerContent.kind === "fragment" &&
+                drawerContent.data.holder === "notaire" &&
+                !drawerContent.data.held &&
+                canRegenerate && (
+                  <div
+                    className="mt-6 rounded-lg px-4 py-4"
+                    style={{ background: "rgba(180,83,9,0.08)", border: "0.5px solid rgba(180,83,9,0.25)" }}
+                  >
+                    <p className="text-[0.74rem] font-semibold" style={{ color: AMBER }}>
+                      {t("regenTitle")}
+                    </p>
+                    <p className="mt-1.5 text-[0.72rem] leading-relaxed" style={{ color: "rgba(15,26,10,0.6)" }}>
+                      {t("regenExplain")}
+                    </p>
+                    {!regenConfirm ? (
+                      <button
+                        type="button"
+                        onClick={() => setRegenConfirm(true)}
+                        className="mt-3 inline-flex items-center gap-2 rounded-md px-3.5 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90"
+                        style={{ background: "transparent", color: AMBER, border: "1px solid rgba(180,83,9,0.4)" }}
+                      >
+                        <KeyIcon size={14} weight="regular" aria-hidden="true" />
+                        {t("regenAction")}
+                      </button>
+                    ) : (
+                      <div className="mt-3 flex flex-col gap-2">
+                        <p className="text-[0.72rem] font-semibold" style={{ color: AMBER }}>
+                          {t("regenConfirmPrompt")}
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleRegenerate}
+                            disabled={regenBusy}
+                            className="inline-flex items-center gap-2 rounded-md px-3.5 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                            style={{ background: FOREST, color: "#e8d9b0" }}
+                          >
+                            {regenBusy ? t("regenBusy") : t("regenConfirmAction")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRegenConfirm(false);
+                              setRegenError(null);
+                            }}
+                            disabled={regenBusy}
+                            className="rounded-md px-3 py-2.5 text-xs font-medium transition-opacity hover:opacity-70 disabled:opacity-50"
+                            style={{ color: "rgba(15,26,10,0.55)" }}
+                          >
+                            {t("regenCancel")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {regenError && (
+                      <p className="mt-2 text-[0.72rem]" style={{ color: "#8b1a1a" }}>
+                        {regenError}
+                      </p>
+                    )}
+                  </div>
+                )}
             </div>
           </>
         )}
