@@ -5,7 +5,7 @@
 
 ## What it is
 
-A standalone €79 entry product for people not ready to buy a full Coffre. A guided questionnaire generates a personalized *testament olographe* template plus an assurance-vie beneficiary clause template, delivered as a downloadable PDF, with a checklist for the physical steps (handwriting, notaire deposit or FCDDV mail-in registration) that actually make it legal.
+A standalone €79 entry product for people not ready to buy a full Coffre. A guided questionnaire generates a personalized *testament olographe* template plus an assurance-vie beneficiary clause template, delivered as a downloadable PDF, with a checklist for the physical steps (handwriting, then mailing the signed paper to a notaire for deposit, who can register it at FCDDV on request) that actually make it legal.
 
 **Fully creditable toward any Coffre within 12 months** — the €79 comes off the vault price if the buyer later upgrades. Notaire/FCDDV fees are paid by the client directly and are never inside the €79. The word "kit" never appears on vault/Coffre pages (naming firewall, already locked).
 
@@ -19,7 +19,7 @@ The core legal fact shaping everything else: under Code civil Article 970, a *te
 
 The existing legal disclaimer already lives in `fr.json` ("Un testament numérique est-il valide en France ?") and must be reused verbatim on the Kit delivery page, not rewritten.
 
-After download: a checklist for next steps — mail-in FCDDV registration, and/or notaire deposit. No bundled notaire appointment (that's Plénitude's job).
+After download: a checklist for next steps — mail the signed paper to a notaire for deposit, who registers it at FCDDV on request. Checked against `SPEC.md` (§2.3, and the existing pre-paid-mail-to-notaire mechanism already described there): **only a notaire can register at FCDDV** — the original phrasing ("mail-in FCDDV registration, and/or notaire deposit") wrongly implied these were two independent, separable paths; they're one mechanism, not two. No bundled notaire appointment (that's Plénitude's job).
 
 ## 2. Checkout & account flow
 
@@ -46,8 +46,10 @@ KitPurchase
   purchased_at
   reserved_until (nullable, datetime)
   redeemed_at (nullable)
-  redeemed_vault (FK to Vault, nullable)
+  redeemed_vault (FK to Vault, nullable, on_delete=PROTECT)
 ```
+
+`on_delete=PROTECT` on `redeemed_vault`, not `CASCADE`: checked every existing FK from a billing/audit-trail model to `Vault` in this codebase — `MaintenanceSubscription.vault`, `AuditLog.vault`, `DeathDeclaration.vault`, `ClosureLetter.vault` — all use `PROTECT`. A vault with financial history attached must not become deletable just because something still references it; only the advisory, non-billing `INSEEDeathRecord.matched_vault` uses `SET_NULL`. `KitPurchase.redeemed_vault` is a billing record, so it follows `PROTECT`.
 
 At Coffre checkout (`VaultCheckoutView`), if `request.user` has one or more `KitPurchase` rows within 12 months of `purchased_at` that are unredeemed **and unreserved** (`redeemed_at IS NULL AND (reserved_until IS NULL OR reserved_until < now)`), take the **oldest such one (FIFO)** — stated explicitly rather than left ambiguous, since a user could plausibly have bought more than one (e.g., a gift). Reduce that vault tier's `price_data.unit_amount` by 7900 (cents) before creating the Checkout Session.
 
