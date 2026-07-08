@@ -28,6 +28,7 @@ from rest_framework.settings import api_settings
 
 from core.admin_invite import create_and_send_invite
 from core.api_views import LoginThrottle, _get_client_ip
+from core.serializers import generate_password_set_token
 from restassured_api.settings import _require_arweave_counsel_clearance
 from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, KitPurchase, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services.recovery import can_release_shard_c
@@ -6647,3 +6648,55 @@ class KitPurchaseModelTest(TestCase):
         KitPurchase.objects.create(user=user, stripe_session_id="cs_kit_dup")
         with self.assertRaises(IntegrityError):
             KitPurchase.objects.create(user=user, stripe_session_id="cs_kit_dup")
+
+
+class KitAccountActivationTest(TestCase):
+    """Setting a password on a webhook-created (unusable-password) account
+    must log KIT_ACCOUNT_ACTIVATED — never PASSWORD_RESET_COMPLETED, which
+    would claim a reset of a password that never existed. And vice versa."""
+
+    def test_unusable_password_account_logs_kit_account_activated(self):
+        user = User.objects.create_user(
+            username="kit_act@test.fr", email="kit_act@test.fr", password=None
+        )
+        token = generate_password_set_token(user)
+        resp = APIClient().post(
+            "/api/v1/auth/password-reset/confirm/",
+            {"token": token, "password": "N3wSecurePass!42"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("N3wSecurePass!42"))
+        self.assertTrue(
+            AuditLog.objects.filter(
+                actor=user, action=AuditLog.Action.KIT_ACCOUNT_ACTIVATED
+            ).exists()
+        )
+        self.assertFalse(
+            AuditLog.objects.filter(
+                actor=user, action=AuditLog.Action.PASSWORD_RESET_COMPLETED
+            ).exists()
+        )
+
+    def test_normal_reset_still_logs_password_reset_completed(self):
+        user = User.objects.create_user(
+            username="kit_rst@test.fr", email="kit_rst@test.fr", password="OldPass!123"
+        )
+        token = generate_password_set_token(user)
+        resp = APIClient().post(
+            "/api/v1/auth/password-reset/confirm/",
+            {"token": token, "password": "N3wSecurePass!42"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(
+            AuditLog.objects.filter(
+                actor=user, action=AuditLog.Action.PASSWORD_RESET_COMPLETED
+            ).exists()
+        )
+        self.assertFalse(
+            AuditLog.objects.filter(
+                actor=user, action=AuditLog.Action.KIT_ACCOUNT_ACTIVATED
+            ).exists()
+        )
