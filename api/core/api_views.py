@@ -13,7 +13,7 @@ from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, BaseThrottle, UserRateThrottle
@@ -2379,6 +2379,7 @@ _VAULT_PRICES: dict[str, int] = {
     "proche": 34900,
 }
 _PLENITUDE_PRICE_CENTS = 10000  # €100
+_KIT_PRICE_CENTS = 7900  # €79 — also the exact credit deducted at Coffre checkout
 
 
 class VaultCheckoutView(APIView):
@@ -2448,6 +2449,57 @@ class VaultCheckoutView(APIView):
             cancel_url=f"{frontend_url}/vault/checkout",
         )
 
+        return Response({"checkout_url": checkout_session["url"]})
+
+
+class KitCheckoutView(APIView):
+    """
+    POST /api/v1/kit/checkout/
+
+    Creates a Stripe Checkout session (mode=payment) for the Kit Testament (€79).
+
+    AllowAny BY DESIGN — Kit is guest checkout: Stripe's hosted page collects
+    the buyer's email; the account is created by the webhook on payment
+    completion, never before. This is the only anonymous-writable endpoint in
+    the API, throttled via stripe_session (20/h; IP-based for anonymous).
+
+    Authenticated buyers skip guest account creation: user_id in metadata
+    binds the purchase to their existing account.
+    """
+
+    permission_classes = [AllowAny]
+    throttle_classes = [StripeSessionThrottle]
+
+    def post(self, request: Request) -> Response:
+        metadata = {"purchase_type": "kit"}
+        extra_kwargs = {}
+        if request.user.is_authenticated:
+            metadata["user_id"] = str(request.user.id)
+            if request.user.email:
+                extra_kwargs["customer_email"] = request.user.email
+
+        frontend_url = getattr(settings, "FRONTEND_URL", "https://app.restassured.fr")
+        stripe.api_key = _stripe_secret_key()
+        checkout_session = stripe.checkout.Session.create(
+            mode="payment",
+            line_items=[
+                {
+                    "price_data": {
+                        "currency": "eur",
+                        "unit_amount": _KIT_PRICE_CENTS,
+                        "product_data": {
+                            "name": "RestAssured — Kit Testament",
+                            "description": "Modèle personnalisé de testament olographe + clause bénéficiaire",
+                        },
+                    },
+                    "quantity": 1,
+                }
+            ],
+            metadata=metadata,
+            success_url=f"{frontend_url}/kit/merci?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{frontend_url}/kit",
+            **extra_kwargs,
+        )
         return Response({"checkout_url": checkout_session["url"]})
 
 

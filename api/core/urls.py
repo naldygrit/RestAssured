@@ -17,6 +17,7 @@ from core.api_views import (
     EmailVerifyView,
     FeatureFlagsView,
     HealthView,
+    KitCheckoutView,
     KycSessionView,
     LogoutView,
     MaintenanceCheckoutView,
@@ -96,5 +97,6 @@ urlpatterns = [
     path("notaires/clients/invites/", ClientInviteListView.as_view(), name="notaire-client-invites"),
     path("invites/<str:token>/accept/", ClientInviteAcceptView.as_view(), name="client-invite-accept"),
     path("vaults/checkout/", VaultCheckoutView.as_view(), name="vault-checkout"),
+    path("kit/checkout/", KitCheckoutView.as_view(), name="kit-checkout"),
     path("vaults/<uuid:vault_id>/maintenance/checkout/", MaintenanceCheckoutView.as_view(), name="vault-maintenance-checkout"),
 ]

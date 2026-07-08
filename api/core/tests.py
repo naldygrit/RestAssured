@@ -27,7 +27,7 @@ from rest_framework.test import APIClient
 from rest_framework.settings import api_settings
 
 from core.admin_invite import create_and_send_invite
-from core.api_views import LoginThrottle, _get_client_ip
+from core.api_views import KitCheckoutView, LoginThrottle, StripeSessionThrottle, _get_client_ip
 from core.serializers import generate_password_set_token
 from restassured_api.settings import _require_arweave_counsel_clearance
 from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, KitPurchase, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
@@ -6700,3 +6700,42 @@ class KitAccountActivationTest(TestCase):
                 actor=user, action=AuditLog.Action.KIT_ACCOUNT_ACTIVATED
             ).exists()
         )
+
+
+class KitCheckoutTest(TestCase):
+    """POST /api/v1/kit/checkout/ — the only anonymous-writable endpoint."""
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_anonymous_checkout_creates_kit_session(self, mock_create, mock_key):
+        mock_create.return_value = {"url": "https://checkout.stripe.com/kit_test"}
+        resp = APIClient().post("/api/v1/kit/checkout/", {}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["checkout_url"], "https://checkout.stripe.com/kit_test")
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["mode"], "payment")
+        self.assertEqual(kwargs["metadata"], {"purchase_type": "kit"})
+        self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 7900)
+        self.assertNotIn("customer_email", kwargs)
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_authenticated_checkout_binds_user_id(self, mock_create, mock_key):
+        mock_create.return_value = {"url": "https://checkout.stripe.com/kit_test"}
+        user = User.objects.create_user(
+            username="kit_auth@test.fr", email="kit_auth@test.fr", password="pass!"
+        )
+        UserProfile.objects.create(
+            user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True
+        )
+        client = APIClient()
+        client.force_authenticate(user=user)
+        resp = client.post("/api/v1/kit/checkout/", {}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["metadata"]["user_id"], str(user.id))
+        self.assertEqual(kwargs["customer_email"], "kit_auth@test.fr")
+
+    def test_throttle_is_wired(self):
+        # Security-checklist fitness gate: anonymous endpoint must be throttled.
+        self.assertIn(StripeSessionThrottle, KitCheckoutView.throttle_classes)
