@@ -36,7 +36,7 @@ This is a genuinely new account-creation *code path* (guest-checkout-triggers-us
 
 ## 3. Credit mechanic & data model
 
-New `KitPurchase` model, same shape as `MaintenanceSubscription`/`RecoveryFee`:
+New `KitPurchase` model, same shape as `MaintenanceSubscription`/`RecoveryFee`, plus one field this credit mechanic specifically requires:
 
 ```
 KitPurchase
@@ -44,13 +44,18 @@ KitPurchase
   user (FK)
   stripe_session_id
   purchased_at
+  reserved_until (nullable, datetime)
   redeemed_at (nullable)
   redeemed_vault (FK to Vault, nullable)
 ```
 
-At Coffre checkout (`VaultCheckoutView`), if `request.user` has one or more unredeemed `KitPurchase` rows within 12 months of `purchased_at`, take the **oldest unredeemed one (FIFO)** — stated explicitly rather than left ambiguous, since a user could plausibly have bought more than one (e.g., a gift). Reduce that vault tier's `price_data.unit_amount` by 7900 (cents) before creating the Checkout Session.
+At Coffre checkout (`VaultCheckoutView`), if `request.user` has one or more `KitPurchase` rows within 12 months of `purchased_at` that are unredeemed **and unreserved** (`redeemed_at IS NULL AND (reserved_until IS NULL OR reserved_until < now)`), take the **oldest such one (FIFO)** — stated explicitly rather than left ambiguous, since a user could plausibly have bought more than one (e.g., a gift). Reduce that vault tier's `price_data.unit_amount` by 7900 (cents) before creating the Checkout Session.
 
-**Redemption race, and the fix — this is the same bug class as today's MJPM ward-fee Stripe sync issue, worth naming directly:** two concurrent Coffre-checkout-session creations for the same user could both read "an unredeemed KitPurchase exists," both apply the discount, and both later try to redeem the same row. On the vault-purchase webhook, wrap the redemption check in `select_for_update()` on the `KitPurchase` row inside the same `transaction.atomic()` block that creates the Vault — exactly the pattern already used for `MJPMSubscription` and `ShareEscrow` elsewhere in this file. Only mark `redeemed_at`/`redeemed_vault` once, inside that lock.
+**Redemption race, and why the fix has to sit at checkout-creation, not just at webhook time:** the discount is decided — baked into `price_data` — at session-creation, before any payment happens. The obvious first instinct is to guard this the same way `MJPMSubscription`/`ShareEscrow` guard their races elsewhere in this file: `select_for_update()` inside `transaction.atomic()` at webhook-confirmation time. That protects the *database row* from being redeemed twice, but not the *customer* from being charged twice at the discounted rate — two concurrent checkout-session creations (two tabs, two purchases close together) can both read "unredeemed Kit exists," both get the discount applied to their Stripe price, and both payments can succeed before either webhook runs. By the time the second webhook discovers the row is already claimed, Stripe has already collected the lower amount on a completed charge; there's no clean way to claw back the difference after a payment intent has succeeded.
+
+Checked against the actual code: `VaultCheckoutView.post()` today has no `transaction.atomic()` and makes no DB write at all before calling `stripe.checkout.Session.create()` — it's a pure read-then-call-Stripe-then-return method. So this is a genuinely new pattern for this codebase, not a reuse of the MJPM/ShareEscrow one, and it's worth being explicit about that rather than waving it through as "same fix as before."
+
+**The fix: reserve at checkout-creation, redeem at webhook.** Inside `transaction.atomic()`, `select_for_update()` the chosen `KitPurchase` row, re-confirm it's still unredeemed/unreserved, then set `reserved_until = now + 30 minutes` and `stripe_session_id` — all before calling Stripe. Pass `expires_at` explicitly on the Stripe Checkout Session, set to that same 30-minute window, so Stripe's session lifetime and our reservation expire together (a mismatch reopens the race in one direction or the other: if our reservation lapsed first, the row could be reassigned while the original Stripe session is still completable by the first user). On the vault-purchase webhook, redemption becomes a direct lookup by `stripe_session_id` (already bound to exactly one `KitPurchase`) rather than a fresh FIFO read — set `redeemed_at`/`redeemed_vault` there, matched against the vault created in the same transaction. An abandoned reservation needs no cleanup job: `reserved_until` simply lapses and the row becomes selectable again on the next checkout.
 
 No Stripe coupon codes, no reliance on Stripe's customer-balance feature — confirmed via Stripe's own docs that customer balance does not apply to one-time `payment`-mode Checkout Sessions (only invoice-based flows), so the discount has to be computed server-side regardless. Everything server-computed and auditable, matching this codebase's `AuditLog`-everywhere convention.
 
