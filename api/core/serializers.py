@@ -123,6 +123,21 @@ class VaultCreateSerializer(serializers.Serializer):
             )
         return partner
 
+    def validate(self, data: dict) -> dict:
+        # Notaire choice is mandatory at vault creation — pick an existing
+        # partner (notaire_id) or invite your own (own_notaire_email). Without
+        # this, a vault can complete the full Shamir ceremony with no notaire
+        # ever attached, and its Shard C custody confirmation can then never
+        # close (there is no notaire to confirm it). The wizard UI already
+        # enforces this client-side; this is the server-side backstop for any
+        # other caller (direct API use, a future client, a stale bundle).
+        if data.get("notaire_id") is None and not data.get("own_notaire_email"):
+            raise serializers.ValidationError(
+                "Un notaire est requis : choisissez un notaire partenaire "
+                "ou indiquez l'e-mail du vôtre."
+            )
+        return data
+
     def create(self, validated_data: dict) -> Vault:
         user = self.context["request"].user
         beneficiaries_data = validated_data.pop("beneficiaries", [])

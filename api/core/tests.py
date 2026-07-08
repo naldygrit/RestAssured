@@ -290,7 +290,9 @@ class VaultCreateTest(TestCase):
     def test_returns_201_with_vault_id(self):
         user = self._make_family_user("eve@restassured.fr")
         resp = self._auth_client(user).post(
-            self.URL, {"vault_type": "solo"}, format="json"
+            self.URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
         )
         self.assertEqual(resp.status_code, 201)
         self.assertIn("id", resp.data)
@@ -298,12 +300,20 @@ class VaultCreateTest(TestCase):
 
     def test_vault_record_created(self):
         user = self._make_family_user("frank@restassured.fr")
-        self._auth_client(user).post(self.URL, {"vault_type": "a_deux"}, format="json")
+        self._auth_client(user).post(
+            self.URL,
+            {"vault_type": "a_deux", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         self.assertTrue(Vault.objects.filter(owner=user, vault_type="a_deux").exists())
 
     def test_primary_vault_ownership_created(self):
         user = self._make_family_user("grace@restassured.fr")
-        self._auth_client(user).post(self.URL, {"vault_type": "solo"}, format="json")
+        self._auth_client(user).post(
+            self.URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         vault = Vault.objects.get(owner=user)
         self.assertTrue(
             VaultOwnership.objects.filter(
@@ -313,7 +323,11 @@ class VaultCreateTest(TestCase):
 
     def test_audit_log_created(self):
         user = self._make_family_user("hana@restassured.fr")
-        self._auth_client(user).post(self.URL, {"vault_type": "solo"}, format="json")
+        self._auth_client(user).post(
+            self.URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         vault = Vault.objects.get(owner=user)
         self.assertTrue(
             AuditLog.objects.filter(
@@ -325,6 +339,7 @@ class VaultCreateTest(TestCase):
         user = self._make_family_user("ivan@restassured.fr")
         payload = {
             "vault_type": "solo",
+            "own_notaire_email": "notaire@example.fr",
             "beneficiaries": [
                 {"name": "Marie Dupont", "email": "marie@ex.fr", "beneficiary_type": "heir"},
                 {"name": "Pierre Martin", "beneficiary_type": "universal_legatee"},
@@ -342,7 +357,7 @@ class VaultCreateTest(TestCase):
         # Even if someone injects owner in the body, the API ignores it
         self._auth_client(user).post(
             self.URL,
-            {"vault_type": "solo", "owner": other.pk},
+            {"vault_type": "solo", "owner": other.pk, "own_notaire_email": "notaire@example.fr"},
             format="json",
         )
         self.assertFalse(Vault.objects.filter(owner=other).exists())
@@ -358,6 +373,19 @@ class VaultCreateTest(TestCase):
     def test_requires_authentication(self):
         resp = APIClient().post(self.URL, {"vault_type": "solo"}, format="json")
         self.assertEqual(resp.status_code, 401)
+
+    def test_rejects_vault_with_no_notaire_and_no_invite(self):
+        """Notaire choice is mandatory at vault creation — pick an existing
+        notaire (notaire_id) or invite your own (own_notaire_email). Neither
+        supplied must be rejected, not silently create a notaire-less vault
+        whose Shard C can never be confirmed by anyone.
+        """
+        user = self._make_family_user("no_notaire@restassured.fr")
+        resp = self._auth_client(user).post(
+            self.URL, {"vault_type": "solo"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(Vault.objects.filter(owner=user).exists())
 
     def test_requires_family_user_role(self):
         user = User.objects.create_user(
@@ -396,6 +424,7 @@ class VaultCreateTest(TestCase):
         user = self._make_family_user("solo_cp@restassured.fr")
         payload = {
             "vault_type": "solo",
+            "own_notaire_email": "notaire@example.fr",
             "beneficiaries": [{"name": "Alice", "beneficiary_type": "heir"}],
         }
         self._auth_client(user).post(self.URL, payload, format="json")
@@ -408,6 +437,7 @@ class VaultCreateTest(TestCase):
         user = self._make_family_user("adeux_cp@restassured.fr")
         payload = {
             "vault_type": "a_deux",
+            "own_notaire_email": "notaire@example.fr",
             "beneficiaries": [{"name": "Bob", "beneficiary_type": "heir"}],
         }
         self._auth_client(user).post(self.URL, payload, format="json")
@@ -420,6 +450,7 @@ class VaultCreateTest(TestCase):
         user = self._make_family_user("gardien_cp@restassured.fr")
         payload = {
             "vault_type": "proche",
+            "own_notaire_email": "notaire@example.fr",
             "beneficiaries": [{"name": "Charlie", "beneficiary_type": "heir"}],
         }
         self._auth_client(user).post(self.URL, payload, format="json")
@@ -432,6 +463,7 @@ class VaultCreateTest(TestCase):
         user = self._make_family_user("override_cp@restassured.fr")
         payload = {
             "vault_type": "a_deux",
+            "own_notaire_email": "notaire@example.fr",
             "beneficiaries": [
                 {
                     "name": "Dana",
@@ -469,7 +501,11 @@ class BeneficiaryEndpointTest(TestCase):
 
     def _create_vault(self, user, vault_type: str = "solo") -> Vault:
         client = self._auth_client(user)
-        resp = client.post(self.VAULT_URL, {"vault_type": vault_type}, format="json")
+        resp = client.post(
+            self.VAULT_URL,
+            {"vault_type": vault_type, "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         self.assertEqual(resp.status_code, 201)
         return Vault.objects.get(id=resp.data["id"])
 
@@ -605,7 +641,11 @@ class ShardBCustodyTest(TestCase):
         return client
 
     def _create_vault(self, user) -> Vault:
-        resp = self._auth_client(user).post(self.VAULT_URL, {"vault_type": "solo"}, format="json")
+        resp = self._auth_client(user).post(
+            self.VAULT_URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         self.assertEqual(resp.status_code, 201)
         return Vault.objects.get(id=resp.data["id"])
 
@@ -717,7 +757,11 @@ class ShardCCustodyTest(TestCase):
         return client
 
     def _create_vault(self, user) -> Vault:
-        resp = self._auth_client(user).post(self.VAULT_URL, {"vault_type": "solo"}, format="json")
+        resp = self._auth_client(user).post(
+            self.VAULT_URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         self.assertEqual(resp.status_code, 201)
         return Vault.objects.get(id=resp.data["id"])
 
@@ -805,12 +849,13 @@ class ShardBReleaseTest(TestCase):
         return client
 
     def _create_vault_with_notaire(self, owner, notaire_partner) -> Vault:
-        resp = self._auth_client(owner).post(self.VAULT_URL, {"vault_type": "solo"}, format="json")
+        resp = self._auth_client(owner).post(
+            self.VAULT_URL,
+            {"vault_type": "solo", "notaire_id": str(notaire_partner.id)},
+            format="json",
+        )
         self.assertEqual(resp.status_code, 201)
-        vault = Vault.objects.get(id=resp.data["id"])
-        vault.notaire = notaire_partner
-        vault.save()
-        return vault
+        return Vault.objects.get(id=resp.data["id"])
 
     def _escrow_shard_b(self, vault, shard_hash: str = "a" * 64) -> ShareEscrow:
         return ShareEscrow.objects.create(
@@ -992,12 +1037,13 @@ class ShardCConfirmCustodyTest(TestCase):
         return client
 
     def _create_vault_with_notaire(self, owner, notaire_partner) -> Vault:
-        resp = self._auth_client(owner).post(self.VAULT_URL, {"vault_type": "solo"}, format="json")
+        resp = self._auth_client(owner).post(
+            self.VAULT_URL,
+            {"vault_type": "solo", "notaire_id": str(notaire_partner.id)},
+            format="json",
+        )
         self.assertEqual(resp.status_code, 201)
-        vault = Vault.objects.get(id=resp.data["id"])
-        vault.notaire = notaire_partner
-        vault.save()
-        return vault
+        return Vault.objects.get(id=resp.data["id"])
 
     def _escrow_shard_c(self, vault) -> ShareEscrow:
         return ShareEscrow.objects.create(
@@ -1117,7 +1163,11 @@ class CeremonyResetTest(TestCase):
         return client
 
     def _vault_with_escrows(self, owner, c_delivered=False) -> Vault:
-        resp = self._auth_client(owner).post("/api/v1/vaults/", {"vault_type": "solo"}, format="json")
+        resp = self._auth_client(owner).post(
+            "/api/v1/vaults/",
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         vault = Vault.objects.get(id=resp.data["id"])
         ShareEscrow.objects.create(
             vault=vault, shard_holder=ShareEscrow.ShardHolder.RESTASSURED,
@@ -1205,7 +1255,11 @@ class CeremonyResetTest(TestCase):
         # append-only trail with a CEREMONY_RESET that reset nothing (this also
         # keeps the generation counter CeremonyCompleteView relies on in sync).
         user = self._make_family_user("reset_noop@ra.fr")
-        resp = self._auth_client(user).post("/api/v1/vaults/", {"vault_type": "solo"}, format="json")
+        resp = self._auth_client(user).post(
+            "/api/v1/vaults/",
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         vault = Vault.objects.get(id=resp.data["id"])  # no escrows
         reset = self._auth_client(user).post(self._url(vault))
         self.assertEqual(reset.status_code, 200)
@@ -1255,13 +1309,12 @@ class ShardBReleaseGateTest(TestCase):
 
     def _vault_with_notaire(self, owner, partner) -> Vault:
         resp = self._auth_client(owner).post(
-            "/api/v1/vaults/", {"vault_type": "solo"}, format="json"
+            "/api/v1/vaults/",
+            {"vault_type": "solo", "notaire_id": str(partner.id)},
+            format="json",
         )
         self.assertEqual(resp.status_code, 201)
-        vault = Vault.objects.get(id=resp.data["id"])
-        vault.notaire = partner
-        vault.save()
-        return vault
+        return Vault.objects.get(id=resp.data["id"])
 
     def _escrow_shard_b(self, vault) -> None:
         ShareEscrow.objects.create(
@@ -2712,7 +2765,11 @@ class VaultCreateEmailGateTest(TestCase):
         user = self._make_user(verified=True)
         client = APIClient()
         client.force_authenticate(user=user)
-        resp = client.post(self.URL, {"vault_type": "solo"}, format="json")
+        resp = client.post(
+            self.URL,
+            {"vault_type": "solo", "own_notaire_email": "notaire@example.fr"},
+            format="json",
+        )
         self.assertEqual(resp.status_code, 201)
 
 
