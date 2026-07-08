@@ -61,3 +61,21 @@ class IsActiveMJPM(BasePermission):
             return False
         org = getattr(request.user, "mjpm_organisation", None)
         return org is not None and org.is_active
+
+
+class IsFamilyUserOnly(BasePermission):
+    """Denies NOTAIRE and MJPM_PRACTITIONER roles; allows every other authenticated
+    profile, including no profile at all. Used by the notaire directory, which
+    family users browse to pick their own notaire — notaires/MJPM should not see
+    a client-facing directory of their peers/competitors.
+    """
+
+    message = "Accès réservé aux utilisateurs famille."
+
+    def has_permission(self, request, view) -> bool:  # type: ignore[override]
+        if not request.user or not request.user.is_authenticated:
+            return False
+        profile = getattr(request.user, "profile", None)
+        if profile and profile.role in (UserProfile.Role.NOTAIRE, UserProfile.Role.MJPM_PRACTITIONER):
+            return False
+        return True

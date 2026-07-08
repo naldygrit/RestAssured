@@ -4209,6 +4209,34 @@ class NotaireDirectoryTest(TestCase):
         resp = APIClient().get(self.URL)
         self.assertIn(resp.status_code, [401, 403])
 
+    def test_permission_class_is_enum_driven_not_string_literals(self):
+        """Guards against regressing to a hardcoded `profile.role in ("notaire",
+        "mjpm_practitioner")` inline check (pre-IsFamilyUserOnly extraction),
+        which would silently stop matching if UserProfile.Role's string values
+        were ever renamed. The permission class must reference the enum members
+        directly, not their current string values.
+        """
+        import inspect
+        from core.permissions import IsFamilyUserOnly
+
+        source = inspect.getsource(IsFamilyUserOnly.has_permission)
+        self.assertIn("UserProfile.Role.NOTAIRE", source)
+        self.assertIn("UserProfile.Role.MJPM_PRACTITIONER", source)
+        self.assertNotIn('"notaire"', source)
+        self.assertNotIn("'notaire'", source)
+        self.assertNotIn('"mjpm_practitioner"', source)
+        self.assertNotIn("'mjpm_practitioner'", source)
+
+    def test_view_uses_dedicated_permission_class_not_inline_check(self):
+        """Guards against the role gate regressing back into the view body —
+        NotaireDirectoryView should declare the check via permission_classes,
+        not branch on request.user.profile.role inline in get().
+        """
+        from core.api_views import NotaireDirectoryView
+        from core.permissions import IsFamilyUserOnly
+
+        self.assertIn(IsFamilyUserOnly, NotaireDirectoryView.permission_classes)
+
 
 # ---------------------------------------------------------------------------
 # Session 19 — Client invite (notaire side)

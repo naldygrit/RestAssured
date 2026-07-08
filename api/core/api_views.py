@@ -26,7 +26,14 @@ from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration,
 from core.services import shard_custody
 from core.services.arweave import upload_document as _arweave_upload
 from core.services.recovery import can_release_shard_c
-from core.permissions import IsFamilyUser, IsActiveNotaire, IsActiveMJPM, IsMJPMPractitioner, IsNotaire
+from core.permissions import (
+    IsFamilyUser,
+    IsFamilyUserOnly,
+    IsActiveNotaire,
+    IsActiveMJPM,
+    IsMJPMPractitioner,
+    IsNotaire,
+)
 from core.serializers import (
     BeneficiaryCreateSerializer,
     BeneficiaryDetailSerializer,
@@ -2187,16 +2194,9 @@ class NotaireDirectoryView(APIView):
     No private fields (no stripe_connect_account_id, siret, user email).
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsFamilyUserOnly]
 
     def get(self, request: Request) -> Response:
-        profile = getattr(request.user, "profile", None)
-        if profile and profile.role in ("notaire", "mjpm_practitioner"):
-            return Response(
-                {"detail": "Accès réservé aux utilisateurs famille."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
         qs = NotairePartner.objects.filter(is_active_partner=True).order_by("city", "display_name")
 
         city = request.query_params.get("city", "").strip()
