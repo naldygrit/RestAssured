@@ -218,9 +218,16 @@ export function VaultDashboard({
   const [regenError, setRegenError] = useState<string | null>(null);
   // Re-keying discards the master key: gate the POST behind an explicit confirm.
   const [regenConfirm, setRegenConfirm] = useState(false);
+  // milestones.fragmentCReceived (backend: ShareEscrow.delivered_at for the
+  // notaire holder) is the Shard C custody signal — NOT notaire.confirmed,
+  // which means the Plénitude appointment was confirmed, a different fact.
+  // Using the wrong field here either hides "regenerate" for a Standard-path
+  // vault (notaire.confirmed is always false there) or wrongly hides it for a
+  // Plénitude vault whose appointment is confirmed but Shard C genuinely
+  // isn't yet.
   const canRegenerate =
     summary.notaire !== null &&
-    !summary.notaire.confirmed &&
+    !summary.milestones.fragmentCReceived &&
     summary.counts.documents === 0;
 
   async function handleRegenerate() {

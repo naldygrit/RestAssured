@@ -287,6 +287,13 @@ class VaultCreateTest(TestCase):
         client.force_authenticate(user=user)
         return client
 
+    def _make_active_notaire(self, email: str) -> NotairePartner:
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.NOTAIRE)
+        return NotairePartner.objects.create(
+            user=user, etude_name="Étude Existante", is_active_partner=True,
+        )
+
     def test_returns_201_with_vault_id(self):
         user = self._make_family_user("eve@restassured.fr")
         resp = self._auth_client(user).post(
@@ -419,6 +426,22 @@ class VaultCreateTest(TestCase):
         ).first()
         self.assertIsNotNone(entry)
         self.assertEqual(entry.metadata["own_notaire_email"], "maitre@etude.fr")
+
+    def test_rejects_own_notaire_email_already_an_active_partner(self):
+        """own_notaire_email is for a notaire NOT already in the directory —
+        if the email matches an existing active NotairePartner, the caller
+        should pick them via notaire_id instead. Case-insensitive, matching
+        this codebase's existing email-comparison convention.
+        """
+        self._make_active_notaire("maitre.existant@etude.fr")
+        user = self._make_family_user("own_notaire_dup@restassured.fr")
+        resp = self._auth_client(user).post(
+            self.URL,
+            {"vault_type": "solo", "own_notaire_email": "Maitre.Existant@Etude.fr"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(Vault.objects.filter(owner=user).exists())
 
     def test_conditional_permission_created_with_default_for_solo(self):
         user = self._make_family_user("solo_cp@restassured.fr")

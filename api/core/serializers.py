@@ -123,6 +123,24 @@ class VaultCreateSerializer(serializers.Serializer):
             )
         return partner
 
+    def validate_own_notaire_email(self, value: str) -> str:
+        if not value:
+            return value
+        # own_notaire_email is for a notaire NOT already in the directory —
+        # if the email belongs to an existing active partner, the user meant
+        # to pick them via notaire_id (the directory flow, which routes
+        # correctly and doesn't misfile the AuditLog trail under
+        # NOTAIRE_OWN_INVITED). This is a format/directory-membership check
+        # only, not a consent gate — NOTAIRE_INAPP_C_DELIVERY is dormant
+        # (no email automation exists yet), so there is no live path today
+        # where an arbitrary email actually gets contacted.
+        if NotairePartner.objects.filter(user__email__iexact=value, is_active_partner=True).exists():
+            raise serializers.ValidationError(
+                "Ce notaire est déjà partenaire — choisissez-le dans l'annuaire "
+                "plutôt que de l'inviter."
+            )
+        return value
+
     def validate(self, data: dict) -> dict:
         # Notaire choice is mandatory at vault creation — pick an existing
         # partner (notaire_id) or invite your own (own_notaire_email). Without

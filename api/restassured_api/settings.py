@@ -138,6 +138,14 @@ REST_FRAMEWORK = {
         # Session 9: key ceremony endpoints — key ceremonies are rare, seal releases rarer
         "shard_ceremony": "5/hour",
         "shard_release": "3/hour",
+        # ceremony/complete is idempotent read-and-attest (verifies B+C escrows
+        # exist, emits attestation events) — never stores/accepts shard material,
+        # unlike shard_ceremony's other endpoints. A single ceremony run already
+        # spends 2 shard_ceremony units before calling this; sharing the same
+        # 5/hour bucket left no room for the frontend's own transient-failure
+        # retry loop. Separate, more generous scope since retrying an idempotent
+        # verify-and-attest call carries none of shard_ceremony's risk.
+        "ceremony_complete": "20/hour",
         # Notaire confirms out-of-band custody of Shard C — bounded but generous
         # (a notaire may confirm several dossiers in one sitting)
         "shard_confirm": "30/hour",

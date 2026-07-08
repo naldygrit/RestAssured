@@ -116,6 +116,10 @@ class ShardCeremonyThrottle(UserRateThrottle):
     scope = "shard_ceremony"
 
 
+class CeremonyCompleteThrottle(UserRateThrottle):
+    scope = "ceremony_complete"
+
+
 class ShardReleaseThrottle(UserRateThrottle):
     scope = "shard_release"
 
@@ -1257,11 +1261,14 @@ class CeremonyCompleteView(APIView):
     Security:
     - IsAuthenticated + IsFamilyUser: vault owner only.
     - get_owned_vault: 404 for non-owners.
-    - ShardCeremonyThrottle: shared with shard custody.
+    - CeremonyCompleteThrottle: own scope (20/hour), not shared with
+      shard_ceremony — this call is idempotent verify-and-attest, never
+      shard storage, so it doesn't need shard_ceremony's tighter budget.
+      Sharing it left no room for the frontend's own retry-on-failure loop.
     """
 
     permission_classes = [IsAuthenticated, IsFamilyUser]
-    throttle_classes = [ShardCeremonyThrottle]
+    throttle_classes = [CeremonyCompleteThrottle]
 
     def post(self, request: Request, vault_id) -> Response:
         vault = get_owned_vault(request, vault_id)
