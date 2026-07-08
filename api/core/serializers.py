@@ -793,6 +793,14 @@ class RegisterSerializer(serializers.Serializer):
         return user
 
 
+def generate_password_set_token(user) -> str:
+    """Signed token accepted by PasswordResetConfirmView (salt='password-reset',
+    1 h expiry). Shared by the password-reset request flow and the Kit guest-
+    account welcome email — extracted at its second use."""
+    signer = signing.TimestampSigner(salt="password-reset")
+    return signer.sign(str(user.pk))
+
+
 class PasswordResetRequestSerializer(serializers.Serializer):
     """
     POST /api/v1/auth/password-reset/
@@ -814,8 +822,7 @@ class PasswordResetRequestSerializer(serializers.Serializer):
         except User.DoesNotExist:
             return  # silent — no enumeration
 
-        signer = signing.TimestampSigner(salt="password-reset")
-        token = signer.sign(str(user.pk))
+        token = generate_password_set_token(user)
         site_url = getattr(settings, "SITE_URL", "http://localhost:8000")
         reset_url = f"{site_url}/api/v1/auth/password-reset/confirm/?token={token}"
 
@@ -869,12 +876,17 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 
     def save(self) -> None:  # type: ignore[override]
         user = self.validated_data["_user"]
+        first_activation = not user.has_usable_password()
         user.set_password(self.validated_data["password"])
         user.save(update_fields=["password"])
         AuditLog.objects.create(
             vault=None,
             actor=user,
-            action=AuditLog.Action.PASSWORD_RESET_COMPLETED,
+            action=(
+                AuditLog.Action.KIT_ACCOUNT_ACTIVATED
+                if first_activation
+                else AuditLog.Action.PASSWORD_RESET_COMPLETED
+            ),
             metadata={},
         )
 

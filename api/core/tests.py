@@ -18,6 +18,7 @@ import stripe
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.db import IntegrityError
 from django.http import JsonResponse
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import path, reverse
@@ -26,9 +27,10 @@ from rest_framework.test import APIClient
 from rest_framework.settings import api_settings
 
 from core.admin_invite import create_and_send_invite
-from core.api_views import LoginThrottle, _get_client_ip
+from core.api_views import KitCheckoutView, LoginThrottle, StripeSessionThrottle, _get_client_ip
+from core.serializers import generate_password_set_token
 from restassured_api.settings import _require_arweave_counsel_clearance
-from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
+from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, KitPurchase, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services.recovery import can_release_shard_c
 from core.middleware import JurisdictionMiddleware
 from core.utils.jurisdiction import (
@@ -6629,3 +6631,460 @@ class VaultListTest(TestCase):
         self.assertTrue(row["milestones"]["beneficiariesDesignated"])
         self.assertEqual(row["assets"][0]["category"], "property")
         self.assertEqual(row["documents"][0]["status"], "secured")
+
+
+# ---------------------------------------------------------------------------
+# Kit Testament €79 — commerce spine
+# ---------------------------------------------------------------------------
+
+
+class KitPurchaseModelTest(TestCase):
+    """stripe_session_id is the idempotency key — the DB must enforce it."""
+
+    def test_stripe_session_id_is_unique(self):
+        user = User.objects.create_user(
+            username="kit_model@test.fr", email="kit_model@test.fr", password="pass!"
+        )
+        KitPurchase.objects.create(user=user, stripe_session_id="cs_kit_dup")
+        with self.assertRaises(IntegrityError):
+            KitPurchase.objects.create(user=user, stripe_session_id="cs_kit_dup")
+
+
+class KitAccountActivationTest(TestCase):
+    """Setting a password on a webhook-created (unusable-password) account
+    must log KIT_ACCOUNT_ACTIVATED — never PASSWORD_RESET_COMPLETED, which
+    would claim a reset of a password that never existed. And vice versa."""
+
+    def test_unusable_password_account_logs_kit_account_activated(self):
+        user = User.objects.create_user(
+            username="kit_act@test.fr", email="kit_act@test.fr", password=None
+        )
+        token = generate_password_set_token(user)
+        resp = APIClient().post(
+            "/api/v1/auth/password-reset/confirm/",
+            {"token": token, "password": "N3wSecurePass!42"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("N3wSecurePass!42"))
+        self.assertTrue(
+            AuditLog.objects.filter(
+                actor=user, action=AuditLog.Action.KIT_ACCOUNT_ACTIVATED
+            ).exists()
+        )
+        self.assertFalse(
+            AuditLog.objects.filter(
+                actor=user, action=AuditLog.Action.PASSWORD_RESET_COMPLETED
+            ).exists()
+        )
+
+    def test_normal_reset_still_logs_password_reset_completed(self):
+        user = User.objects.create_user(
+            username="kit_rst@test.fr", email="kit_rst@test.fr", password="OldPass!123"
+        )
+        token = generate_password_set_token(user)
+        resp = APIClient().post(
+            "/api/v1/auth/password-reset/confirm/",
+            {"token": token, "password": "N3wSecurePass!42"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(
+            AuditLog.objects.filter(
+                actor=user, action=AuditLog.Action.PASSWORD_RESET_COMPLETED
+            ).exists()
+        )
+        self.assertFalse(
+            AuditLog.objects.filter(
+                actor=user, action=AuditLog.Action.KIT_ACCOUNT_ACTIVATED
+            ).exists()
+        )
+
+
+class KitCheckoutTest(TestCase):
+    """POST /api/v1/kit/checkout/ — the only anonymous-writable endpoint."""
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_anonymous_checkout_creates_kit_session(self, mock_create, mock_key):
+        mock_create.return_value = {"url": "https://checkout.stripe.com/kit_test"}
+        resp = APIClient().post("/api/v1/kit/checkout/", {}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["checkout_url"], "https://checkout.stripe.com/kit_test")
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["mode"], "payment")
+        self.assertEqual(kwargs["metadata"], {"purchase_type": "kit"})
+        self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 7900)
+        self.assertNotIn("customer_email", kwargs)
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_authenticated_checkout_binds_user_id(self, mock_create, mock_key):
+        mock_create.return_value = {"url": "https://checkout.stripe.com/kit_test"}
+        user = User.objects.create_user(
+            username="kit_auth@test.fr", email="kit_auth@test.fr", password="pass!"
+        )
+        UserProfile.objects.create(
+            user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True
+        )
+        client = APIClient()
+        client.force_authenticate(user=user)
+        resp = client.post("/api/v1/kit/checkout/", {}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["metadata"]["user_id"], str(user.id))
+        self.assertEqual(kwargs["customer_email"], "kit_auth@test.fr")
+
+    def test_throttle_is_wired(self):
+        # Security-checklist fitness gate: anonymous endpoint must be throttled.
+        self.assertIn(StripeSessionThrottle, KitCheckoutView.throttle_classes)
+
+
+class KitPurchaseWebhookTest(TestCase):
+    """checkout.session.completed with metadata.purchase_type == 'kit'."""
+
+    def _post_event(self, event_payload):
+        import json
+        return APIClient().post(
+            "/api/v1/notaires/stripe/webhook/",
+            data=json.dumps(event_payload),
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="valid_sig",
+        )
+
+    def _kit_event(self, email="kit_buyer@test.fr", user_id="", session_id="cs_kit_wh_1"):
+        md = {"purchase_type": "kit"}
+        if user_id:
+            md["user_id"] = user_id
+        return {
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "id": session_id,
+                    "metadata": md,
+                    "customer_details": {"email": email},
+                }
+            },
+        }
+
+    @patch("core.api_views._send_email")
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_guest_purchase_creates_account_and_credit(
+        self, mock_construct, mock_key, mock_secret, mock_email
+    ):
+        event = self._kit_event()
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        user = User.objects.get(email="kit_buyer@test.fr")
+        self.assertFalse(user.has_usable_password())
+        profile = UserProfile.objects.get(user=user)
+        self.assertEqual(profile.role, UserProfile.Role.FAMILY_USER)
+        self.assertTrue(profile.email_verified)
+        self.assertTrue(
+            KitPurchase.objects.filter(user=user, stripe_session_id="cs_kit_wh_1").exists()
+        )
+        self.assertTrue(
+            AuditLog.objects.filter(
+                actor=user, action=AuditLog.Action.KIT_PURCHASE_CREATED
+            ).exists()
+        )
+        mock_email.assert_called_once()
+        self.assertIn("Bienvenue", mock_email.call_args.kwargs["subject"])
+        self.assertIn("valable 1 h", mock_email.call_args.kwargs["html"])
+
+    @patch("core.api_views._send_email")
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_webhook_retry_is_idempotent(
+        self, mock_construct, mock_key, mock_secret, mock_email
+    ):
+        event = self._kit_event(session_id="cs_kit_retry")
+        mock_construct.return_value = event
+        self._post_event(event)
+        self._post_event(event)  # Stripe at-least-once redelivery
+        self.assertEqual(User.objects.filter(email="kit_buyer@test.fr").count(), 1)
+        self.assertEqual(
+            KitPurchase.objects.filter(stripe_session_id="cs_kit_retry").count(), 1
+        )
+        self.assertEqual(
+            AuditLog.objects.filter(action=AuditLog.Action.KIT_PURCHASE_CREATED).count(), 1
+        )
+        mock_email.assert_called_once()
+
+    @patch("core.api_views._send_email")
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_existing_email_links_without_new_account_or_email(
+        self, mock_construct, mock_key, mock_secret, mock_email
+    ):
+        existing = User.objects.create_user(
+            username="kit_exist@test.fr", email="kit_exist@test.fr", password="pass!"
+        )
+        UserProfile.objects.create(
+            user=existing, role=UserProfile.Role.FAMILY_USER, email_verified=True
+        )
+        event = self._kit_event(email="KIT_EXIST@test.fr", session_id="cs_kit_link")
+        mock_construct.return_value = event
+        self._post_event(event)
+        self.assertEqual(User.objects.filter(email__iexact="kit_exist@test.fr").count(), 1)
+        kit = KitPurchase.objects.get(stripe_session_id="cs_kit_link")
+        self.assertEqual(kit.user, existing)
+        mock_email.assert_not_called()  # account existed — no password-set send
+
+    @patch("core.api_views._send_email")
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_authenticated_user_id_wins_over_email(
+        self, mock_construct, mock_key, mock_secret, mock_email
+    ):
+        buyer = User.objects.create_user(
+            username="kit_uid@test.fr", email="kit_uid@test.fr", password="pass!"
+        )
+        UserProfile.objects.create(
+            user=buyer, role=UserProfile.Role.FAMILY_USER, email_verified=True
+        )
+        event = self._kit_event(
+            email="gift_recipient@test.fr", user_id=str(buyer.id), session_id="cs_kit_uid"
+        )
+        mock_construct.return_value = event
+        self._post_event(event)
+        kit = KitPurchase.objects.get(stripe_session_id="cs_kit_uid")
+        self.assertEqual(kit.user, buyer)
+        self.assertFalse(User.objects.filter(email="gift_recipient@test.fr").exists())
+        mock_email.assert_not_called()
+
+    @patch("core.api_views._send_email")
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_no_email_no_user_id_is_noop_200(
+        self, mock_construct, mock_key, mock_secret, mock_email
+    ):
+        event = self._kit_event(email=None, session_id="cs_kit_noid")
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(KitPurchase.objects.filter(stripe_session_id="cs_kit_noid").exists())
+        mock_email.assert_not_called()
+
+
+class KitCreditReservationTest(TestCase):
+    """VaultCheckoutView applies the oldest live Kit credit, race-safely."""
+
+    def _make_family_user(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(
+            user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True
+        )
+        return user
+
+    def _make_kit(self, user, session_suffix, **overrides):
+        kit = KitPurchase.objects.create(
+            user=user, stripe_session_id=f"cs_kit_res_{session_suffix}"
+        )
+        if overrides:
+            KitPurchase.objects.filter(id=kit.id).update(**overrides)
+            kit.refresh_from_db()
+        return kit
+
+    def _checkout(self, user, mock_create):
+        mock_create.return_value = {"url": "https://checkout.stripe.com/v_test"}
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client.post("/api/v1/vaults/checkout/", {"vault_type": "solo"}, format="json")
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_unredeemed_kit_discounts_vault_price(self, mock_create, mock_key):
+        user = self._make_family_user("kit_disc@test.fr")
+        kit = self._make_kit(user, "disc")
+        resp = self._checkout(user, mock_create)
+        self.assertEqual(resp.status_code, 200)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 10000)  # 17900-7900
+        self.assertEqual(kwargs["metadata"]["kit_purchase_id"], str(kit.id))
+        self.assertIn("expires_at", kwargs)
+        kit.refresh_from_db()
+        self.assertIsNotNone(kit.reserved_until)
+        self.assertGreater(kit.reserved_until, timezone.now() + timedelta(minutes=35))
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_no_kit_full_price_unchanged(self, mock_create, mock_key):
+        user = self._make_family_user("kit_none@test.fr")
+        resp = self._checkout(user, mock_create)
+        self.assertEqual(resp.status_code, 200)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 17900)
+        self.assertNotIn("kit_purchase_id", kwargs["metadata"])
+        self.assertNotIn("expires_at", kwargs)
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_oldest_kit_wins_fifo(self, mock_create, mock_key):
+        user = self._make_family_user("kit_fifo@test.fr")
+        older = self._make_kit(
+            user, "older", purchased_at=timezone.now() - timedelta(days=200)
+        )
+        self._make_kit(user, "newer", purchased_at=timezone.now() - timedelta(days=10))
+        self._checkout(user, mock_create)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["metadata"]["kit_purchase_id"], str(older.id))
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_credit_older_than_12_months_not_used(self, mock_create, mock_key):
+        user = self._make_family_user("kit_old@test.fr")
+        self._make_kit(user, "old", purchased_at=timezone.now() - timedelta(days=400))
+        self._checkout(user, mock_create)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 17900)
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_redeemed_credit_not_reused(self, mock_create, mock_key):
+        user = self._make_family_user("kit_red@test.fr")
+        self._make_kit(user, "red", redeemed_at=timezone.now())
+        self._checkout(user, mock_create)
+        self.assertEqual(
+            mock_create.call_args.kwargs["line_items"][0]["price_data"]["unit_amount"], 17900
+        )
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_second_checkout_while_reserved_gets_full_price(self, mock_create, mock_key):
+        # The double-discount race, end to end: first checkout reserves the
+        # credit; a second concurrent-ish checkout must NOT get the discount.
+        user = self._make_family_user("kit_race@test.fr")
+        self._make_kit(user, "race")
+        self._checkout(user, mock_create)
+        self._checkout(user, mock_create)
+        second_kwargs = mock_create.call_args.kwargs
+        self.assertEqual(second_kwargs["line_items"][0]["price_data"]["unit_amount"], 17900)
+        self.assertNotIn("kit_purchase_id", second_kwargs["metadata"])
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_lapsed_reservation_is_selectable_again(self, mock_create, mock_key):
+        user = self._make_family_user("kit_lapse@test.fr")
+        kit = self._make_kit(
+            user, "lapse", reserved_until=timezone.now() - timedelta(minutes=5)
+        )
+        self._checkout(user, mock_create)
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs["metadata"]["kit_purchase_id"], str(kit.id))
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_stripe_failure_clears_reservation(self, mock_create, mock_key):
+        user = self._make_family_user("kit_fail@test.fr")
+        kit = self._make_kit(user, "fail")
+        mock_create.side_effect = stripe.error.APIError("stripe down")
+        client = APIClient()
+        client.force_authenticate(user=user)
+        with self.assertRaises(stripe.error.APIError):
+            client.post("/api/v1/vaults/checkout/", {"vault_type": "solo"}, format="json")
+        kit.refresh_from_db()
+        self.assertIsNone(kit.reserved_until)  # no dangling 40-min credit lockout
+
+
+class KitRedemptionWebhookTest(TestCase):
+    """Vault-purchase webhook redeems the reserved kit credit exactly once."""
+
+    def _post_event(self, event_payload):
+        import json
+        return APIClient().post(
+            "/api/v1/notaires/stripe/webhook/",
+            data=json.dumps(event_payload),
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="valid_sig",
+        )
+
+    def _make_family_user(self, email):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(
+            user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True
+        )
+        return user
+
+    def _vault_event(self, user, kit_purchase_id="", session_id="cs_vault_kit"):
+        md = {
+            "vault_type": "solo",
+            "user_id": str(user.id),
+            "plenitude": "false",
+            "notaire_id": "",
+        }
+        if kit_purchase_id:
+            md["kit_purchase_id"] = kit_purchase_id
+        return {
+            "type": "checkout.session.completed",
+            "data": {"object": {"id": session_id, "metadata": md}},
+        }
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_vault_webhook_redeems_kit(self, mock_construct, mock_key, mock_secret):
+        user = self._make_family_user("kit_redeem@test.fr")
+        kit = KitPurchase.objects.create(user=user, stripe_session_id="cs_kit_rdm")
+        event = self._vault_event(user, kit_purchase_id=str(kit.id))
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        kit.refresh_from_db()
+        vault = Vault.objects.get(owner=user)
+        self.assertIsNotNone(kit.redeemed_at)
+        self.assertEqual(kit.redeemed_vault, vault)
+        log = AuditLog.objects.get(action=AuditLog.Action.KIT_CREDIT_REDEEMED)
+        self.assertEqual(log.vault, vault)
+        self.assertEqual(log.metadata["discount_cents"], 7900)
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_retry_does_not_double_redeem(self, mock_construct, mock_key, mock_secret):
+        user = self._make_family_user("kit_retry2@test.fr")
+        kit = KitPurchase.objects.create(user=user, stripe_session_id="cs_kit_rt2")
+        event = self._vault_event(user, kit_purchase_id=str(kit.id))
+        mock_construct.return_value = event
+        self._post_event(event)
+        first_vault = Vault.objects.get(owner=user)
+        self._post_event(event)  # Stripe redelivery
+        kit.refresh_from_db()
+        self.assertEqual(kit.redeemed_vault, first_vault)  # still the FIRST vault
+        self.assertEqual(
+            AuditLog.objects.filter(action=AuditLog.Action.KIT_CREDIT_REDEEMED).count(), 1
+        )
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_other_users_kit_not_redeemed(self, mock_construct, mock_key, mock_secret):
+        buyer = self._make_family_user("kit_a_user@test.fr")
+        other = self._make_family_user("kit_b_user@test.fr")
+        others_kit = KitPurchase.objects.create(user=other, stripe_session_id="cs_kit_oth")
+        event = self._vault_event(buyer, kit_purchase_id=str(others_kit.id))
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        others_kit.refresh_from_db()
+        self.assertIsNone(others_kit.redeemed_at)  # untouched
+        self.assertTrue(Vault.objects.filter(owner=buyer).exists())  # vault still created
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_garbage_kit_id_ignored(self, mock_construct, mock_key, mock_secret):
+        user = self._make_family_user("kit_junk@test.fr")
+        event = self._vault_event(user, kit_purchase_id="not-a-uuid")
+        mock_construct.return_value = event
+        resp = self._post_event(event)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(Vault.objects.filter(owner=user).exists())

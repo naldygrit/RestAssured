@@ -96,6 +96,44 @@ should be deleted entirely so the dead default can't mislead.
 
 ---
 
+## API / BACKEND
+
+### Vault-purchase webhook is not idempotent — Stripe redelivery duplicates a Vault
+
+`_handle_vault_purchase_webhook` (`api/core/api_views.py`) calls
+`Vault.objects.create(...)` unconditionally on every `checkout.session.completed`
+it routes. Stripe delivers webhooks **at-least-once**, so a routine redelivery of
+one paid vault-purchase session creates a **second** `Vault` + `VaultOwnership` +
+`VAULT_CREATED` audit row for the same payment. Surfaced by the Kit Testament
+whole-branch review (2026-07-08); it is **pre-existing** — the Kit branch did not
+introduce it, and the Kit credit *redemption* embedded in this handler *is*
+correctly idempotent (guarded by `redeemed_at is None` under
+`select_for_update()`), so a redelivery does not double-redeem a credit; only the
+Vault itself duplicates.
+
+Not caught by tests today because SQLite is the test DB and the existing retry
+test (`test_retry_does_not_double_redeem`) captures `Vault.objects.get(owner=user)`
+*before* the second delivery and never re-asserts the count. On real Postgres a
+later `.get(owner=user)` would raise `MultipleObjectsReturned`.
+
+**Why deferred (not fixed in the Kit branch):** the proper fix is a schema change
+to an existing money path — add `stripe_session_id` (unique) to `Vault`, a
+migration, and switch the handler to `get_or_create(stripe_session_id=...)`,
+matching the pattern `_handle_maintenance_webhook` (`update_or_create`) and the new
+`_handle_kit_purchase_webhook` (`get_or_create`) already use. That is a distinct
+CAUTION surface from Kit and was deliberately scoped out (user decision,
+2026-07-08).
+
+**Action required (own ticket):** add `Vault.stripe_session_id` (unique) +
+migration; make vault creation `get_or_create`-keyed on it; strengthen
+`test_retry_does_not_double_redeem` to assert `Vault.objects.filter(owner=user).count() == 1`
+after the second delivery. Note the same handler's `user_id` lookup catches only
+`(User.DoesNotExist, ValueError)` — add `ValidationError` there too for the
+Postgres non-UUID case (the Kit handler's equivalent lookup was already hardened
+this way in commit `d8543c7`).
+
+---
+
 ## DEPLOY (production env config — stakes, not just var names)
 
 `.env.example` records that these variables exist and what they're called;

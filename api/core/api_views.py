@@ -2,18 +2,21 @@ import base64
 import hashlib
 import json
 import os
+from datetime import timedelta
 from pathlib import Path
 
 import stripe
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, BaseThrottle, UserRateThrottle
@@ -22,7 +25,7 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.flags import FLAGS, get_flag
-from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration, Document, Identity, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, Vault, VaultOwnership
+from core.models import AuditLog, ClientInvite, ClosureLetter, DeathDeclaration, Document, Identity, KitPurchase, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services import shard_custody
 from core.services.arweave import upload_document as _arweave_upload
 from core.services.recovery import can_release_shard_c
@@ -62,6 +65,8 @@ from core.serializers import (
     VaultCheckoutSerializer,
     VaultCreateSerializer,
     VaultSummarySerializer,
+    _send_email,
+    generate_password_set_token,
 )
 
 
@@ -1772,7 +1777,8 @@ def _route_checkout_completed(event: dict, request: Request) -> Response:
       1. recovery_case_id present → recovery fee payment
       2. vault_type present       → vault purchase (Session 19)
       3. subscription_type=maintenance → maintenance sub (Session 19)
-      4. no match                 → silently return 200
+      4. purchase_type=kit        → Kit Testament €79
+      5. no match                 → silently return 200
 
     Do NOT include recovery_case_id in vault/maintenance checkout metadata.
     """
@@ -1783,13 +1789,15 @@ def _route_checkout_completed(event: dict, request: Request) -> Response:
         return _handle_vault_purchase_webhook(event, request)
     if metadata.get("subscription_type") == "maintenance":
         return _handle_maintenance_webhook(event, request)
+    if metadata.get("purchase_type") == "kit":
+        return _handle_kit_purchase_webhook(event, request)
     return Response(status=status.HTTP_200_OK)
 
 
 def _handle_vault_purchase_webhook(event: dict, request: Request) -> Response:
     """
-    Handle checkout.session.completed where metadata contains vault_type.
-    Creates Vault, VaultOwnership, and AuditLog records for the purchaser.
+    Creates Vault, VaultOwnership, and AuditLog records for the purchaser; redeems the
+    reserved Kit credit (metadata.kit_purchase_id) exactly once.
     """
     session_obj = event.get("data", {}).get("object", {})
     metadata = session_obj.get("metadata", {})
@@ -1845,6 +1853,28 @@ def _handle_vault_purchase_webhook(event: dict, request: Request) -> Response:
                 metadata={"notaire_id": str(notaire.id), "etude_name": notaire.etude_name},
                 ip_address=_get_client_ip(request),
             )
+        kit_purchase_id = metadata.get("kit_purchase_id", "")
+        if kit_purchase_id:
+            try:
+                kit = KitPurchase.objects.select_for_update().get(
+                    id=kit_purchase_id, user=user
+                )
+            except (KitPurchase.DoesNotExist, ValidationError, ValueError):
+                kit = None
+            if kit is not None and kit.redeemed_at is None:
+                kit.redeemed_at = timezone.now()
+                kit.redeemed_vault = vault
+                kit.save(update_fields=["redeemed_at", "redeemed_vault"])
+                AuditLog.objects.create(
+                    vault=vault,
+                    actor=user,
+                    action=AuditLog.Action.KIT_CREDIT_REDEEMED,
+                    metadata={
+                        "kit_purchase_id": kit_purchase_id,
+                        "discount_cents": _KIT_PRICE_CENTS,
+                    },
+                    ip_address=_get_client_ip(request),
+                )
 
     return Response(status=status.HTTP_200_OK)
 
@@ -1880,6 +1910,84 @@ def _handle_maintenance_webhook(event: dict, request: Request) -> Response:
             action=AuditLog.Action.MAINTENANCE_SUBSCRIPTION_CREATED,
             metadata={"vault_id": str(vault.id), "stripe_session_id": stripe_session_id},
             ip_address=_get_client_ip(request),
+        )
+
+    return Response(status=status.HTTP_200_OK)
+
+
+def _handle_kit_purchase_webhook(event: dict, request: Request) -> Response:
+    """
+    Handle checkout.session.completed where metadata.purchase_type == "kit".
+
+    Creates the KitPurchase credit and, for guest checkouts, the buyer's
+    account (User + UserProfile(role=FAMILY_USER, email_verified=True)) —
+    all in one transaction. Idempotent on stripe_session_id: Stripe delivers
+    webhooks at-least-once; a retry must not mint a second purchase or user.
+    The welcome email (password-set link, 1 h) is sent only on first
+    delivery, after the transaction commits — a send failure triggers a
+    Stripe retry that lands on the idempotent path, and the buyer can always
+    recover via « Mot de passe oublié ».
+    """
+    session_obj = event.get("data", {}).get("object", {})
+    metadata = session_obj.get("metadata", {})
+    session_id = session_obj.get("id", "")
+    email = ((session_obj.get("customer_details") or {}).get("email") or "").lower()
+    user_id = metadata.get("user_id", "")
+
+    if not session_id:
+        return Response(status=status.HTTP_200_OK)
+
+    User = get_user_model()
+    user = None
+    if user_id:
+        try:
+            user = User.objects.get(id=user_id)
+        except (User.DoesNotExist, ValidationError, ValueError):
+            user = None
+
+    account_created = False
+    with transaction.atomic():
+        if user is None:
+            if not email:
+                return Response(status=status.HTTP_200_OK)
+            user = User.objects.filter(email__iexact=email).first()
+            if user is None:
+                user = User.objects.create_user(username=email, email=email, password=None)
+                UserProfile.objects.create(
+                    user=user,
+                    role=UserProfile.Role.FAMILY_USER,
+                    # Stripe payment to this email + the password-set link sent to
+                    # it is at least as strong a proof as the verification-link flow.
+                    email_verified=True,
+                )
+                account_created = True
+        kit, kit_created = KitPurchase.objects.get_or_create(
+            stripe_session_id=session_id,
+            defaults={"user": user},
+        )
+        if kit_created:
+            AuditLog.objects.create(
+                vault=None,
+                actor=user,
+                action=AuditLog.Action.KIT_PURCHASE_CREATED,
+                metadata={"stripe_session_id": session_id, "account_created": account_created},
+                ip_address=_get_client_ip(request),
+            )
+
+    if kit_created and account_created:
+        site_url = getattr(settings, "SITE_URL", "http://localhost:8000")
+        token = generate_password_set_token(user)
+        set_url = f"{site_url}/api/v1/auth/password-reset/confirm/?token={token}"
+        _send_email(
+            to=user.email,
+            subject="Bienvenue — activez votre compte RestAssured",
+            html=(
+                f"<p>Bonjour,</p>"
+                f"<p>Votre Kit Testament est payé. Définissez votre mot de passe pour "
+                f"accéder à votre compte (lien valable 1 h) :</p>"
+                f"<p><a href='{set_url}'>{set_url}</a></p>"
+                f"<p>Lien expiré ? Utilisez « Mot de passe oublié » avec cette adresse e-mail.</p>"
+            ),
         )
 
     return Response(status=status.HTTP_200_OK)
@@ -2379,6 +2487,7 @@ _VAULT_PRICES: dict[str, int] = {
     "proche": 34900,
 }
 _PLENITUDE_PRICE_CENTS = 10000  # €100
+_KIT_PRICE_CENTS = 7900  # €79 — also the exact credit deducted at Coffre checkout
 
 
 class VaultCheckoutView(APIView):
@@ -2433,21 +2542,110 @@ class VaultCheckoutView(APIView):
             })
             # TODO: Stripe Connect transfer after CSN clearance (deontologie notariale)
 
+        # Kit credit: reserve the oldest live credit BEFORE creating the Stripe
+        # session — the discount is decided here, so the race guard must be
+        # here, not (only) at webhook time. See spec §3.
+        kit_credit = None
+        now = timezone.now()
+        with transaction.atomic():
+            kit_credit = (
+                KitPurchase.objects.select_for_update()
+                .filter(
+                    user=request.user,
+                    redeemed_at__isnull=True,
+                    purchased_at__gte=now - timedelta(days=365),
+                )
+                .filter(Q(reserved_until__isnull=True) | Q(reserved_until__lt=now))
+                .order_by("purchased_at")
+                .first()
+            )
+            if kit_credit is not None:
+                # Must outlast the Stripe session (expires_at below) — never narrow.
+                kit_credit.reserved_until = now + timedelta(minutes=40)
+                kit_credit.save(update_fields=["reserved_until"])
+
+        metadata = {
+            "vault_type": vault_type,
+            "user_id": str(request.user.id),
+            "plenitude": str(plenitude).lower(),
+            "notaire_id": str(notaire.id) if notaire else "",
+        }
+        session_kwargs = {}
+        if kit_credit is not None:
+            line_items[0]["price_data"]["unit_amount"] = base_cents - _KIT_PRICE_CENTS
+            metadata["kit_purchase_id"] = str(kit_credit.id)
+            # Stripe floor is 30 min; 35 keeps latency from tripping it.
+            session_kwargs["expires_at"] = int((now + timedelta(minutes=35)).timestamp())
+
+        frontend_url = getattr(settings, "FRONTEND_URL", "https://app.restassured.fr")
+        stripe.api_key = _stripe_secret_key()
+        try:
+            checkout_session = stripe.checkout.Session.create(
+                mode="payment",
+                line_items=line_items,
+                metadata=metadata,
+                success_url=f"{frontend_url}/vault/success?session_id={{CHECKOUT_SESSION_ID}}",
+                cancel_url=f"{frontend_url}/vault/checkout",
+                **session_kwargs,
+            )
+        except Exception:
+            # A dangling reservation would silently cost the buyer their credit
+            # on retry for 40 minutes.
+            if kit_credit is not None:
+                KitPurchase.objects.filter(id=kit_credit.id).update(reserved_until=None)
+            raise
+
+        return Response({"checkout_url": checkout_session["url"]})
+
+
+class KitCheckoutView(APIView):
+    """
+    POST /api/v1/kit/checkout/
+
+    Creates a Stripe Checkout session (mode=payment) for the Kit Testament (€79).
+
+    AllowAny BY DESIGN — Kit is guest checkout: Stripe's hosted page collects
+    the buyer's email; the account is created by the webhook on payment
+    completion, never before. This is the only anonymous-writable endpoint in
+    the API, throttled via stripe_session (20/h; IP-based for anonymous).
+
+    Authenticated buyers skip guest account creation: user_id in metadata
+    binds the purchase to their existing account.
+    """
+
+    permission_classes = [AllowAny]
+    throttle_classes = [StripeSessionThrottle]
+
+    def post(self, request: Request) -> Response:
+        metadata = {"purchase_type": "kit"}
+        extra_kwargs = {}
+        if request.user.is_authenticated:
+            metadata["user_id"] = str(request.user.id)
+            if request.user.email:
+                extra_kwargs["customer_email"] = request.user.email
+
         frontend_url = getattr(settings, "FRONTEND_URL", "https://app.restassured.fr")
         stripe.api_key = _stripe_secret_key()
         checkout_session = stripe.checkout.Session.create(
             mode="payment",
-            line_items=line_items,
-            metadata={
-                "vault_type": vault_type,
-                "user_id": str(request.user.id),
-                "plenitude": str(plenitude).lower(),
-                "notaire_id": str(notaire.id) if notaire else "",
-            },
-            success_url=f"{frontend_url}/vault/success?session_id={{CHECKOUT_SESSION_ID}}",
-            cancel_url=f"{frontend_url}/vault/checkout",
+            line_items=[
+                {
+                    "price_data": {
+                        "currency": "eur",
+                        "unit_amount": _KIT_PRICE_CENTS,
+                        "product_data": {
+                            "name": "RestAssured — Kit Testament",
+                            "description": "Modèle personnalisé de testament olographe + clause bénéficiaire",
+                        },
+                    },
+                    "quantity": 1,
+                }
+            ],
+            metadata=metadata,
+            success_url=f"{frontend_url}/kit/merci?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{frontend_url}/kit",
+            **extra_kwargs,
         )
-
         return Response({"checkout_url": checkout_session["url"]})
 
 

@@ -726,6 +726,54 @@ class MaintenanceSubscription(models.Model):
 
 
 # ---------------------------------------------------------------------------
+# Kit Testament €79 — standalone entry product + Coffre credit
+# ---------------------------------------------------------------------------
+
+
+class KitPurchase(models.Model):
+    """
+    Kit Testament €79 one-time purchase (Stripe checkout mode: "payment").
+
+    Fully creditable toward any Coffre within 12 months of purchased_at.
+    reserved_until marks a live vault-checkout reservation (Stripe session
+    expires_at + 5 min margin); redeemed_at/redeemed_vault are set exactly
+    once by the vault-purchase webhook.
+
+    stripe_session_id is the Kit's OWN checkout session — immutable, and the
+    idempotency key against Stripe's at-least-once webhook delivery. Vault
+    checkout binds to this row via Stripe session metadata.kit_purchase_id,
+    never by overwriting this field.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        get_user_model(),
+        on_delete=models.PROTECT,
+        related_name="kit_purchases",
+    )
+    stripe_session_id = models.CharField(max_length=100, unique=True)
+    purchased_at = models.DateTimeField(auto_now_add=True)
+    reserved_until = models.DateTimeField(null=True, blank=True)
+    redeemed_at = models.DateTimeField(null=True, blank=True)
+    redeemed_vault = models.ForeignKey(
+        Vault,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="kit_redemptions",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Kit Testament Purchase"
+        verbose_name_plural = "Kit Testament Purchases"
+
+    def __str__(self) -> str:
+        state = "redeemed" if self.redeemed_at else "credit available"
+        return f"Kit €79 — {self.user} ({state})"
+
+
+# ---------------------------------------------------------------------------
 # Session 5 — Document
 # ---------------------------------------------------------------------------
 
@@ -1003,6 +1051,10 @@ class AuditLog(models.Model):
         NOTAIRE_OWN_INVITED = "notaire_own_invited", "Notaire personnel invité par le client"
         VAULT_PURCHASE_COMPLETED = "vault_purchase_completed", "Achat de coffre complété (Stripe)"
         MAINTENANCE_SUBSCRIPTION_CREATED = "maintenance_subscription_created", "Abonnement maintenance créé"
+        # Kit Testament €79 (spec 2026-07-08)
+        KIT_PURCHASE_CREATED = "kit_purchase_created", "Kit Testament acheté (Stripe)"
+        KIT_ACCOUNT_ACTIVATED = "kit_account_activated", "Compte Kit activé (mot de passe défini)"
+        KIT_CREDIT_REDEEMED = "kit_credit_redeemed", "Crédit Kit déduit d'un achat de coffre"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     vault = models.ForeignKey(
