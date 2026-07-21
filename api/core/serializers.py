@@ -715,6 +715,13 @@ class MJPMDashboardMeasureSerializer(serializers.ModelSerializer):
         ).exists()
 
 
+class MJPMWardCreateSerializer(serializers.Serializer):
+    """POST /api/v1/mjpm/wards/ — input validation only, view does the create."""
+
+    ward_name = serializers.CharField(max_length=200)
+    mandate_type = serializers.ChoiceField(choices=MJPMMeasure.MandateType.choices)
+
+
 # ---------------------------------------------------------------------------
 # Session 12 — Registration + email verification + password reset
 # ---------------------------------------------------------------------------

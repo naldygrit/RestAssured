@@ -28,7 +28,7 @@ from rest_framework.settings import api_settings
 from core.admin_invite import create_and_send_invite
 from core.api_views import LoginThrottle, _get_client_ip
 from restassured_api.settings import _require_arweave_counsel_clearance
-from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
+from core.models import AdminInvitation, AuditAnchor, AuditLog, Beneficiary, ClientInvite, ClosureLetter, ConditionalPermission, DeathDeclaration, Document, Identity, INSEEDeathRecord, JurisdictionConfig, MaintenanceSubscription, MJPMMeasure, MJPMOrganisation, MJPMSubscription, NotairePartner, RecoveryCase, RecoveryFee, ShareEscrow, UserProfile, Vault, VaultOwnership
 from core.services.recovery import can_release_shard_c
 from core.middleware import JurisdictionMiddleware
 from core.utils.jurisdiction import (
@@ -2529,6 +2529,377 @@ class MJPMDashboardTest(TestCase):
         self.assertTrue(
             AuditLog.objects.filter(actor=user, action=AuditLog.Action.MJPM_REGISTERED).exists()
         )
+
+
+class MJPMSubscriptionBillingTest(TestCase):
+    """MJPM recurring billing: checkout, ward add/close Stripe sync, webhooks."""
+
+    def _make_mjpm_user(self, email: str, is_active: bool = True):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.MJPM_PRACTITIONER)
+        MJPMOrganisation.objects.create(
+            name="Test Org", siret="12345678901234", primary_contact=user, is_active=is_active,
+        )
+        return user
+
+    def _make_family_user(self, email: str):
+        user = User.objects.create_user(username=email, email=email, password="pass!")
+        UserProfile.objects.create(user=user, role=UserProfile.Role.FAMILY_USER, email_verified=True)
+        return user
+
+    def _auth_client(self, user):
+        c = APIClient()
+        c.force_authenticate(user=user)
+        return c
+
+    def _make_subscription(self, org, ward_fee_item_id="", active_ward_count=0):
+        return MJPMSubscription.objects.create(
+            organisation=org,
+            stripe_customer_id="cus_test",
+            stripe_subscription_id="sub_test",
+            org_fee_stripe_item_id="si_org_test",
+            ward_fee_stripe_item_id=ward_fee_item_id,
+            active_ward_count=active_ward_count,
+        )
+
+    # -- Checkout --------------------------------------------------------
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_checkout_creates_session_with_org_fee_only(self, mock_create, mock_key):
+        mock_create.return_value = {"url": "https://checkout.stripe.com/test"}
+        user = self._make_mjpm_user("mjpm_checkout@restassured.fr")
+        resp = self._auth_client(user).post("/api/v1/mjpm/subscription/checkout/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["checkout_url"], "https://checkout.stripe.com/test")
+        call_kwargs = mock_create.call_args.kwargs
+        self.assertEqual(call_kwargs["mode"], "subscription")
+        self.assertEqual(len(call_kwargs["line_items"]), 1)
+        self.assertEqual(call_kwargs["line_items"][0]["price_data"]["unit_amount"], 2500)
+        self.assertEqual(call_kwargs["metadata"]["subscription_type"], "mjpm_org")
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.checkout.Session.create")
+    def test_checkout_400_if_already_active(self, mock_create, mock_key):
+        user = self._make_mjpm_user("mjpm_checkout_dup@restassured.fr")
+        self._make_subscription(user.mjpm_organisation)
+        resp = self._auth_client(user).post("/api/v1/mjpm/subscription/checkout/")
+        self.assertEqual(resp.status_code, 400)
+        mock_create.assert_not_called()
+
+    def test_checkout_requires_mjpm_role(self):
+        user = self._make_family_user("fam_mjpm_checkout@restassured.fr")
+        resp = self._auth_client(user).post("/api/v1/mjpm/subscription/checkout/")
+        self.assertEqual(resp.status_code, 403)
+
+    def test_checkout_requires_auth(self):
+        resp = APIClient().post("/api/v1/mjpm/subscription/checkout/")
+        self.assertEqual(resp.status_code, 401)
+
+    # -- Checkout webhook --------------------------------------------------
+
+    def _post_webhook(self, event_payload: dict):
+        import json
+        return APIClient().post(
+            "/api/v1/notaires/stripe/webhook/",
+            data=json.dumps(event_payload),
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="valid_sig",
+        )
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Subscription.retrieve")
+    @patch("stripe.Webhook.construct_event")
+    def test_webhook_creates_mjpm_subscription(self, mock_construct, mock_retrieve, mock_key, mock_secret):
+        user = self._make_mjpm_user("mjpm_webhook@restassured.fr")
+        org = user.mjpm_organisation
+        mock_retrieve.return_value = {"items": {"data": [{"id": "si_org_new"}]}}
+        event = {
+            "type": "checkout.session.completed",
+            "data": {"object": {
+                "id": "cs_test", "subscription": "sub_new", "customer": "cus_new",
+                "metadata": {"org_id": str(org.id), "subscription_type": "mjpm_org"},
+            }},
+        }
+        mock_construct.return_value = event
+        resp = self._post_webhook(event)
+        self.assertEqual(resp.status_code, 200)
+        sub = MJPMSubscription.objects.get(organisation=org)
+        self.assertEqual(sub.status, MJPMSubscription.Status.ACTIVE)
+        self.assertEqual(sub.stripe_subscription_id, "sub_new")
+        self.assertEqual(sub.stripe_customer_id, "cus_new")
+        self.assertEqual(sub.org_fee_stripe_item_id, "si_org_new")
+        self.assertTrue(
+            AuditLog.objects.filter(action=AuditLog.Action.MJPM_SUBSCRIPTION_CREATED).exists()
+        )
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Subscription.retrieve")
+    @patch("stripe.Webhook.construct_event")
+    def test_webhook_does_not_reactivate_already_cancelled_subscription(
+        self, mock_construct, mock_retrieve, mock_key, mock_secret
+    ):
+        """Stripe does not guarantee webhook delivery order. A late/redelivered
+        checkout.session.completed must not flip an already-CANCELLED
+        subscription (set by an earlier-processed customer.subscription.deleted)
+        back to ACTIVE.
+        """
+        user = self._make_mjpm_user("mjpm_webhook_late@restassured.fr")
+        org = user.mjpm_organisation
+        sub = self._make_subscription(org)
+        sub.status = MJPMSubscription.Status.CANCELLED
+        sub.cancelled_at = timezone.now()
+        sub.save(update_fields=["status", "cancelled_at"])
+
+        mock_retrieve.return_value = {"items": {"data": [{"id": "si_org_late"}]}}
+        event = {
+            "type": "checkout.session.completed",
+            "data": {"object": {
+                "id": "cs_test", "subscription": "sub_test", "customer": "cus_test",
+                "metadata": {"org_id": str(org.id), "subscription_type": "mjpm_org"},
+            }},
+        }
+        mock_construct.return_value = event
+        resp = self._post_webhook(event)
+        self.assertEqual(resp.status_code, 200)
+        sub.refresh_from_db()
+        self.assertEqual(sub.status, MJPMSubscription.Status.CANCELLED)
+
+    # -- Ward create --------------------------------------------------------
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("core.api_views._stripe_price_mjpm_ward_fee", return_value="price_ward_test")
+    @patch("stripe.SubscriptionItem.create")
+    def test_ward_create_creates_stripe_item_on_first_ward(self, mock_item_create, mock_price, mock_key):
+        mock_item_create.return_value = {"id": "si_ward_new"}
+        user = self._make_mjpm_user("mjpm_ward1@restassured.fr")
+        org = user.mjpm_organisation
+        self._make_subscription(org, ward_fee_item_id="", active_ward_count=0)
+
+        resp = self._auth_client(user).post(
+            "/api/v1/mjpm/wards/",
+            {"ward_name": "Marie Dupont", "mandate_type": MJPMMeasure.MandateType.MJPM_PROFESSIONAL},
+        )
+        self.assertEqual(resp.status_code, 201)
+        mock_item_create.assert_called_once_with(
+            subscription="sub_test", price="price_ward_test", quantity=1,
+        )
+        org.subscription.refresh_from_db()
+        self.assertEqual(org.subscription.ward_fee_stripe_item_id, "si_ward_new")
+        self.assertEqual(org.subscription.active_ward_count, 1)
+        measure = MJPMMeasure.objects.get(organisation=org)
+        self.assertEqual(measure.vault.ward_name, "Marie Dupont")
+        self.assertEqual(measure.vault.vault_type, Vault.VaultType.MJPM)
+        self.assertTrue(
+            AuditLog.objects.filter(vault=measure.vault, action=AuditLog.Action.MJPM_WARD_ADDED).exists()
+        )
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.SubscriptionItem.modify")
+    def test_ward_create_increments_existing_stripe_item(self, mock_item_modify, mock_key):
+        user = self._make_mjpm_user("mjpm_ward2@restassured.fr")
+        org = user.mjpm_organisation
+        self._make_subscription(org, ward_fee_item_id="si_ward_existing", active_ward_count=1)
+        existing_owner = self._make_family_user("existing_ward_owner@restassured.fr")
+        Vault.objects.create(
+            vault_type=Vault.VaultType.MJPM, owner=existing_owner,
+            ward_name="First Ward", mjpm_organisation=org,
+        )
+        MJPMMeasure.objects.create(
+            organisation=org,
+            vault=Vault.objects.get(owner=existing_owner),
+            mandate_type=MJPMMeasure.MandateType.TUTELLE,
+        )
+
+        resp = self._auth_client(user).post(
+            "/api/v1/mjpm/wards/",
+            {"ward_name": "Second Ward", "mandate_type": MJPMMeasure.MandateType.TUTELLE},
+        )
+        self.assertEqual(resp.status_code, 201)
+        mock_item_modify.assert_called_once_with("si_ward_existing", quantity=2)
+        org.subscription.refresh_from_db()
+        self.assertEqual(org.subscription.active_ward_count, 2)
+
+    def test_ward_create_requires_active_mjpm(self):
+        """IsActiveMJPM: org must be is_active=True, not just role."""
+        user = self._make_mjpm_user("mjpm_inactive_ward@restassured.fr", is_active=False)
+        resp = self._auth_client(user).post(
+            "/api/v1/mjpm/wards/",
+            {"ward_name": "X", "mandate_type": MJPMMeasure.MandateType.TUTELLE},
+        )
+        self.assertEqual(resp.status_code, 403)
+
+    def test_ward_create_requires_auth(self):
+        resp = APIClient().post(
+            "/api/v1/mjpm/wards/",
+            {"ward_name": "X", "mandate_type": MJPMMeasure.MandateType.TUTELLE},
+        )
+        self.assertEqual(resp.status_code, 401)
+
+    def test_ward_create_no_subscription_is_noop_for_billing(self):
+        """No MJPMSubscription yet (never completed checkout) — ward is still
+        created, billing sync is just skipped rather than erroring."""
+        user = self._make_mjpm_user("mjpm_nosub@restassured.fr")
+        resp = self._auth_client(user).post(
+            "/api/v1/mjpm/wards/",
+            {"ward_name": "No Sub Ward", "mandate_type": MJPMMeasure.MandateType.TUTELLE},
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertFalse(MJPMSubscription.objects.filter(organisation=user.mjpm_organisation).exists())
+
+    def test_sync_ward_fee_locks_subscription_row(self):
+        """Guards against regressing the select_for_update() lock in
+        _sync_mjpm_ward_fee. Without it, two concurrent ward-create/close
+        requests for the same org can both read active_ward_count before
+        either commits and both create/delete a Stripe item independently —
+        SQLite (the test DB) can't exercise that race directly, so this
+        source-level check is the regression guard instead.
+        """
+        import inspect
+        from core.api_views import _sync_mjpm_ward_fee
+
+        source = inspect.getsource(_sync_mjpm_ward_fee)
+        self.assertIn("select_for_update()", source)
+
+    # -- Ward close --------------------------------------------------------
+
+    def _create_ward(self, org):
+        import uuid as _uuid
+        owner = self._make_family_user(f"ward_owner_{_uuid.uuid4().hex}@restassured.fr")
+        vault = Vault.objects.create(
+            vault_type=Vault.VaultType.MJPM, owner=owner, ward_name="Test Ward", mjpm_organisation=org,
+        )
+        return MJPMMeasure.objects.create(
+            organisation=org, vault=vault, mandate_type=MJPMMeasure.MandateType.TUTELLE,
+        )
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.SubscriptionItem.delete")
+    def test_ward_close_deletes_stripe_item_when_last_ward(self, mock_item_delete, mock_key):
+        user = self._make_mjpm_user("mjpm_close1@restassured.fr")
+        org = user.mjpm_organisation
+        measure = self._create_ward(org)
+        self._make_subscription(org, ward_fee_item_id="si_ward_only", active_ward_count=1)
+
+        resp = self._auth_client(user).post(
+            f"/api/v1/mjpm/wards/{measure.id}/close/", {"reason": "death"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        mock_item_delete.assert_called_once_with("si_ward_only")
+        measure.refresh_from_db()
+        self.assertEqual(measure.status, MJPMMeasure.MeasureStatus.CLOSED_DEATH)
+        self.assertIsNotNone(measure.closed_at)
+        org.subscription.refresh_from_db()
+        self.assertEqual(org.subscription.ward_fee_stripe_item_id, "")
+        self.assertEqual(org.subscription.active_ward_count, 0)
+        self.assertTrue(
+            AuditLog.objects.filter(vault=measure.vault, action=AuditLog.Action.MJPM_WARD_CLOSED).exists()
+        )
+
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.SubscriptionItem.modify")
+    def test_ward_close_decrements_stripe_item_when_others_remain(self, mock_item_modify, mock_key):
+        user = self._make_mjpm_user("mjpm_close2@restassured.fr")
+        org = user.mjpm_organisation
+        measure1 = self._create_ward(org)
+        self._create_ward(org)
+        self._make_subscription(org, ward_fee_item_id="si_ward_shared", active_ward_count=2)
+
+        resp = self._auth_client(user).post(
+            f"/api/v1/mjpm/wards/{measure1.id}/close/", {"reason": "recovery"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        mock_item_modify.assert_called_once_with("si_ward_shared", quantity=1)
+        org.subscription.refresh_from_db()
+        self.assertEqual(org.subscription.active_ward_count, 1)
+
+    def test_ward_close_404_for_other_org(self):
+        user1 = self._make_mjpm_user("mjpm_close_a@restassured.fr")
+        user2 = self._make_mjpm_user("mjpm_close_b@restassured.fr")
+        measure = self._create_ward(user2.mjpm_organisation)
+        resp = self._auth_client(user1).post(
+            f"/api/v1/mjpm/wards/{measure.id}/close/", {"reason": "death"},
+        )
+        self.assertEqual(resp.status_code, 404)
+
+    def test_ward_close_requires_auth(self):
+        user = self._make_mjpm_user("mjpm_close_auth@restassured.fr")
+        measure = self._create_ward(user.mjpm_organisation)
+        resp = APIClient().post(f"/api/v1/mjpm/wards/{measure.id}/close/", {"reason": "death"})
+        self.assertEqual(resp.status_code, 401)
+
+    def test_ward_close_400_if_already_closed(self):
+        user = self._make_mjpm_user("mjpm_close3@restassured.fr")
+        org = user.mjpm_organisation
+        measure = self._create_ward(org)
+        measure.status = MJPMMeasure.MeasureStatus.CLOSED_OTHER
+        measure.save(update_fields=["status"])
+        resp = self._auth_client(user).post(
+            f"/api/v1/mjpm/wards/{measure.id}/close/", {"reason": "death"},
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_ward_close_400_invalid_reason(self):
+        user = self._make_mjpm_user("mjpm_close4@restassured.fr")
+        org = user.mjpm_organisation
+        measure = self._create_ward(org)
+        resp = self._auth_client(user).post(
+            f"/api/v1/mjpm/wards/{measure.id}/close/", {"reason": "bogus"},
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    # -- Subscription lifecycle webhook -------------------------------------
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_lifecycle_webhook_marks_cancelled_on_deletion(self, mock_construct, mock_key, mock_secret):
+        user = self._make_mjpm_user("mjpm_lifecycle1@restassured.fr")
+        org = user.mjpm_organisation
+        self._make_subscription(org)
+        event = {
+            "type": "customer.subscription.deleted",
+            "data": {"object": {"id": "sub_test", "status": "canceled"}},
+        }
+        mock_construct.return_value = event
+        resp = self._post_webhook(event)
+        self.assertEqual(resp.status_code, 200)
+        org.subscription.refresh_from_db()
+        self.assertEqual(org.subscription.status, MJPMSubscription.Status.CANCELLED)
+        self.assertIsNotNone(org.subscription.cancelled_at)
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_lifecycle_webhook_marks_past_due_on_update(self, mock_construct, mock_key, mock_secret):
+        user = self._make_mjpm_user("mjpm_lifecycle2@restassured.fr")
+        org = user.mjpm_organisation
+        self._make_subscription(org)
+        event = {
+            "type": "customer.subscription.updated",
+            "data": {"object": {"id": "sub_test", "status": "past_due"}},
+        }
+        mock_construct.return_value = event
+        resp = self._post_webhook(event)
+        self.assertEqual(resp.status_code, 200)
+        org.subscription.refresh_from_db()
+        self.assertEqual(org.subscription.status, MJPMSubscription.Status.PAST_DUE)
+
+    @patch("core.api_views._stripe_webhook_secret", return_value="whsec_test")
+    @patch("core.api_views._stripe_secret_key", return_value="sk_test")
+    @patch("stripe.Webhook.construct_event")
+    def test_lifecycle_webhook_ignores_unknown_subscription(self, mock_construct, mock_key, mock_secret):
+        """Event for a subscription ID that matches no MJPMSubscription (e.g.
+        belongs to a MaintenanceSubscription instead) is silently ignored."""
+        event = {
+            "type": "customer.subscription.updated",
+            "data": {"object": {"id": "sub_not_mjpm", "status": "active"}},
+        }
+        mock_construct.return_value = event
+        resp = self._post_webhook(event)
+        self.assertEqual(resp.status_code, 200)
 
 
 # ===========================================================================

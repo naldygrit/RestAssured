@@ -382,7 +382,10 @@ class NotairePartner(models.Model):
 class MJPMOrganisation(models.Model):
     """
     MJPM organisation (professional practitioner or association).
-    Billing: B2B invoice — €29 per measure, billed at death closure only.
+    Billing: recurring Stripe subscription — €25/mois flat org access fee +
+    €2,50/mois per active ward (Maintenance du coffre + Concierge bundled
+    in). See MJPMSubscription. Replaces the retired one-time
+    €29-at-death-closure invoice model.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -1003,6 +1006,11 @@ class AuditLog(models.Model):
         NOTAIRE_OWN_INVITED = "notaire_own_invited", "Notaire personnel invité par le client"
         VAULT_PURCHASE_COMPLETED = "vault_purchase_completed", "Achat de coffre complété (Stripe)"
         MAINTENANCE_SUBSCRIPTION_CREATED = "maintenance_subscription_created", "Abonnement maintenance créé"
+        # Session: MJPM recurring billing
+        MJPM_SUBSCRIPTION_CREATED = "mjpm_subscription_created", "Abonnement MJPM créé"
+        MJPM_SUBSCRIPTION_STATUS_CHANGED = "mjpm_subscription_status_changed", "Statut abonnement MJPM modifié"
+        MJPM_WARD_ADDED = "mjpm_ward_added", "Pupille MJPM ajouté"
+        MJPM_WARD_CLOSED = "mjpm_ward_closed", "Pupille MJPM clôturé"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     vault = models.ForeignKey(
@@ -1242,9 +1250,12 @@ class MJPMMeasure(models.Model):
     """
     Individual ward measure managed by an MJPMOrganisation.
 
-    Billing logic: €29 is invoiced only when status transitions to CLOSED_DEATH.
-    closure_invoice_sent tracks whether the B2B invoice has been generated.
-    PSP integration (Lemonway/Mangopay) wired in Session 19.
+    Billing: recurring, not per-closure. Each ACTIVE measure counts toward
+    the organisation's MJPMSubscription ward-fee quantity (€2,50/mois); the
+    fee stops accruing the moment status transitions away from ACTIVE (see
+    MJPMWardCloseView / _sync_mjpm_ward_fee in api_views.py). The prior
+    one-time €29-at-CLOSED_DEATH invoice model (closure_amount_cents,
+    closure_invoice_sent) is retired.
     """
 
     class MandateType(models.TextChoices):
@@ -1281,9 +1292,6 @@ class MJPMMeasure(models.Model):
         default=MeasureStatus.ACTIVE,
     )
     closed_at = models.DateTimeField(null=True, blank=True)
-    # Billing: €29 per CLOSED_DEATH only
-    closure_invoice_sent = models.BooleanField(default=False)
-    closure_amount_cents = models.PositiveIntegerField(default=2900)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1293,6 +1301,53 @@ class MJPMMeasure(models.Model):
 
     def __str__(self) -> str:
         return f"{self.organisation} — {self.get_mandate_type_display()} ({self.status})"
+
+
+class MJPMSubscription(models.Model):
+    """
+    Recurring Stripe subscription for an MJPM organisation's billing: a flat
+    monthly org-access fee plus a per-active-ward monthly fee (Maintenance
+    du coffre + Concierge bundled into the ward fee). Locked pricing per the
+    2026-06-15 pricing council: €25/mois org fee + €2,50/mois per ward.
+
+    Two Stripe subscription items: org_fee_stripe_item_id (quantity always
+    1) and ward_fee_stripe_item_id, which does NOT exist while
+    active_ward_count is 0 — Stripe subscription items cannot have
+    quantity=0 (the API requires deleting the item instead), so
+    _sync_mjpm_ward_fee() in api_views.py creates/deletes this item as the
+    ward count crosses zero rather than ever setting its quantity to 0.
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        PAST_DUE = "past_due", "Paiement en retard"
+        CANCELLED = "cancelled", "Résiliée"
+        TRIALING = "trialing", "Période d'essai"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organisation = models.OneToOneField(
+        MJPMOrganisation,
+        on_delete=models.PROTECT,
+        related_name="subscription",
+    )
+    stripe_customer_id = models.CharField(max_length=100, blank=True)
+    stripe_subscription_id = models.CharField(max_length=100, blank=True)
+    org_fee_stripe_item_id = models.CharField(max_length=100, blank=True)
+    ward_fee_stripe_item_id = models.CharField(max_length=100, blank=True)
+    active_ward_count = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    current_period_start = models.DateTimeField(null=True, blank=True)
+    current_period_end = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "MJPM Subscription"
+        verbose_name_plural = "MJPM Subscriptions"
+
+    def __str__(self) -> str:
+        return f"{self.organisation} — {self.status} ({self.active_ward_count} wards)"
 
 
 # ---------------------------------------------------------------------------
